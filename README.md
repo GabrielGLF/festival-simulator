@@ -13,7 +13,7 @@ em feixes/halos/pools, LED e wash com corte seco, troca de campo de cor
 que TERMINA no downbeat (blend nos últimos 0,5 beat antes da fronteira,
 nos dois modos), redraw de telão/parede na virada do beat (texto pop no
 downbeat) e rótulo de estado do HUD no mesmo frame da declaração.
-Prova em `qa/sync82-*.png` (beat 0.0/0.1/0.5). Fase anterior:
+Prova em `qa/sync82-*.png` (beat 0.0/0.1/0.5). A placa frontal da cabine virou letreiro LED de matriz de pontos com artista - título da faixa tocando (get_title/artist do VirtualDJ via Music Engine), rolagem contínua quando longo, cor do campo, fallback FESTIVAL sem faixa/demo. Fase anterior:
 **Fase 8.1 — Refinamento visual por screenshots**: feixes
 definidos sem lavar o quadro (bug dos cones gigantes corrigido: os cones
 originais eram ressuscitados pela troca de modo), telão LED pontilhado no
