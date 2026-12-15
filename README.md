@@ -1,0 +1,222 @@
+# Show3D — Festival interativo (Rust + Bevy → WebAssembly)
+
+Show virtual de festival open air estilo Tomorrowland (mainstage ao
+entardecer/noite) que, nas próximas fases, reagirá à música do Gabriel
+no VirtualDJ: público chegando, luzes sincronizadas, hype subindo e
+descendo com o set.
+
+**Estado atual: Fase 2 — Crowd Engine + passada visual** — multidão
+de 700 pessoas reagindo à música (chegada com a energia acumulada do
+set, pulo no beat, mãos no buildup, reação coletiva no drop,
+lanterninhas no breakdown) e direção de arte refeita a partir da foto
+real do Gabriel: noite azul-marinho com estrelas, chão escuro, palco
+monumental, bandeiras desenhadas, letreiro FESTIVAL, asas LED.
+Estrutura do palco **rígida**: o pulso do beat fica só no brilho do
+conteúdo LED, nos feixes/wash e no pulo da multidão (feedback dele:
+nada de efeito gelatinoso; câmera com deriva suave, sem respirar no
+beat; calibração de fase intacta). Base: marco FIRST BEAT (Bridge +
+protocolo + HUD), validado no PC dele com VirtualDJ real. Arquitetura
+em [docs/ARQUITETURA.md](docs/ARQUITETURA.md).
+
+## Jogar (endereço fixo, sem baixar nada)
+
+O jogo mora em **https://gabrielglf.github.io/festival-simulator/**.
+Para jogar com a música real: dois cliques em
+`bridge/Festival Simulator.bat` (abre o jogo e liga o Bridge), VirtualDJ
+tocando, pronto. Versão nova do jogo entra com **F5** na página; o
+Bridge se auto-atualiza pelo GitHub ao ligar.
+
+## Publicação (como uma versão nova vai ao ar)
+
+Repositório: `GabrielGLF/festival-simulator` (público). O fluxo é:
+push na `main` → GitHub Actions (`.github/workflows/deploy.yml`)
+instala Rust, compila o wasm, gera o glue com wasm-bindgen 0.2.130
+(mesma versão do `Cargo.lock`) e publica no GitHub Pages. O wasm
+**não** vai no repositório (binário grande); quem compila é o Actions,
+com cache de cargo para builds seguintes serem rápidos. O
+`index.html` da raiz do repo é a página do jogo; `dist/` local é só
+para teste na VM/PC e está no `.gitignore`, junto com `target/`,
+`tools/` e zips.
+
+## Stack e versões
+
+| Peça | Versão | Observação |
+|---|---|---|
+| Rust (rustc/cargo) | 1.100.1 stable | via rustup, perfil mínimo |
+| Target | `wasm32-unknown-unknown` | |
+| Bevy | **0.20.1** (fixado com `=0.20.1`) | estável atual em dez/2026 |
+| Backend gráfico | WebGL2 (`webgl2`) | alcance máximo de navegadores nesta fase; WebGPU fica para o polimento |
+| wasm-bindgen (crate + CLI) | 0.2.130 | CLI pré-compilada em `tools/` |
+| Features do Bevy | conjunto mínimo 3D web | `default-features = false`: sem áudio, UI, glTF, clips de animação, picking etc. |
+
+Por que features mínimas: menos dependências = compilação muito mais
+leve (importante nesta VM: 4 CPUs, ~8 GB RAM com boa parte em uso) e
+wasm menor. Features são adicionadas conforme as fases pedirem
+(ex.: `bevy_audio`/Web Audio na fase de áudio, `bevy_gltf` se entrarmos
+com modelos 3D externos).
+
+Perfil de release: `opt-level = 2`, `codegen-units = 16`, sem LTO,
+`panic = "abort"`, `strip = true`. Compilação com
+`CARGO_BUILD_JOBS=2` para não estourar a memória.
+
+## Como buildar
+
+Pré-requisitos: rustup com target wasm32 e a CLI do wasm-bindgen na
+mesma versão do `Cargo.lock` (aqui: 0.2.130, já em `tools/`).
+
+```bash
+export PATH="$HOME/.cargo/bin:$PATH"
+cd ~/workspace/show3d
+
+# 1) compilar (primeira vez: ~10 min nesta VM; depois, segundos)
+CARGO_BUILD_JOBS=2 cargo build --release --target wasm32-unknown-unknown
+
+# 2) gerar o pacote web em dist/
+./tools/wasm-bindgen-0.2.130-x86_64-unknown-linux-musl/wasm-bindgen \
+  --target web --out-dir dist --out-name show3d \
+  target/wasm32-unknown-unknown/release/show3d.wasm
+```
+
+## Como servir / testar
+
+Qualquer servidor estático serve (precisa ser HTTP, não `file://`):
+
+```bash
+cd ~/workspace/show3d/dist
+python3 -m http.server 8000
+# abrir http://localhost:8000/  (porta que funcionou no PC do Gabriel)
+```
+
+Tamanhos atuais do build: `show3d_bg.wasm` ≈ 36,9 MB (≈ 8,3 MB com
+gzip). É o tamanho típico de um Bevy release sem `wasm-opt`; otimizar
+com Binaryen (`wasm-opt -Oz`) e/ou servir com Brotli é um passo de
+polimento já mapeado.
+
+Verificação feita nesta fase: página servida localmente e aberta em
+Chrome headless (SwiftShader/WebGL2). O Bevy inicializou, criou a
+janela e o adaptador WebGL2, a tela de loading saiu em ~5–6 s e não
+houve exceções nem panics no console — só warnings esperados de
+fallback do WebGL2 (sem compute: OIT/SSAO/atmosfera desligados,
+clustering de luzes na CPU) e um aviso de que o WebGL2 aceita só 1 luz
+direcional (a cena usa 2; uma pode ser ignorada — corrigir na Fase 1).
+
+Screenshot da cena **não** foi obtido nesta VM: o Chrome headless
+antigo (headless-shell) não produz frames capturáveis aqui
+(`captureScreenshot`, screencast e `beginFrame` travam; o Chrome
+completo crasha na VM). A verificação visual da cena fica para o
+primeiro teste no PC do Gabriel. Os scripts de captura usados estão
+em `tools/shot*.py` para reaproveitar.
+
+## O que já existe na cena (`src/main.rs` + `src/crowd.rs` + `src/music.rs`)
+
+- Céu de noite de festival: azul-marinho profundo, roxo no meio,
+  brilho magenta/laranja só colado no horizonte, estrelas geradas em
+  código + fog azulada de distância. (Texturas geradas aparecem
+  invertidas verticalmente nos meshes — confirmado na foto da Fase 1;
+  céu, telão e letreiro já são gerados compensando isso.)
+- Mainstage monumental (câmera mais perto, z≈25): plataforma com faixa
+  de LED, torres de truss com painéis LED, **asas LED laterais
+  anguladas** com gradiente, viga + telhado, letreiro **FESTIVAL** em
+  fonte bitmap desenhada em código, fileira de lâmpadas no truss,
+  line arrays.
+- Telão LED central synthwave (sol com fendas + grade neon) pulsando
+  **só o brilho do conteúdo** no beat; painéis/asas/faixa idem.
+  Geometria do palco nunca escala/mexe com a música.
+- Cabine de DJ com frente luminosa, decks e figura do DJ estilizada
+  (fone neon, braços erguidos) pulando no beat.
+- 6 feixes de moving head varrendo a pista e ciclando de cor;
+  intensidade segue energia suavizada + pulso contido.
+- Wash colorido (magenta/roxo/ciano) sobre pista e multidão, sem
+  estourar o chão; luar azulado (única direcional — WebGL2).
+- Chão escuro de festival: gramado quase preto + pista índigo com
+  grade neon discreta, sem material espelhado.
+- Bandeiras com desenho (listras/sol/chevron/losango por cor),
+  cordões de luz cintilantes (8 materiais compartilhados),
+  roda-gigante com 12 cabines coloridas e anel interno, árvores em
+  silhueta com copas empilhadas.
+- **Multidão (`src/crowd.rs`)**: 700 pessoas estilizadas (pernas,
+  tronco, cabeça, braços com pivô no ombro; paletas de roupa/pele/
+  cabelo/calça), meshes/materiais compartilhados low-poly — o Bevy
+  agrupa em draws instanciados; animação procedural no CPU.
+  Comportamentos: balanço idle, dança, pulo pousando no beat com
+  variação individual, mãos pra cima em buildup/energia alta, palmas,
+  reação coletiva sincronizada no drop, lanterninhas de celular
+  (~18–30% perto/meio) em breakdown/energia baixa. Nível de multidão
+  acumula com a energia do set: gente entra caminhando das
+  laterais/fundo sem pop-in e sai devagar se a energia cair.
+- Câmera na posição do público, atrás da multidão, com deriva
+  cinematográfica lenta (sem respirar no beat), bloom e AgX.
+
+## Limitações conhecidas
+
+- Multidão estilizada de primitivas (sem modelos/animações esqueléticas);
+  contagem padrão 700 (`CROWD_COUNT` em `src/crowd.rs`) — desempenho
+  real só a RTX 5060 do Gabriel valida; no Chrome headless da VM
+  (SwiftShader) o frame rate é ~1 fps **igual ao build anterior sem
+  multidão** (limite do renderizador por software, não regressão).
+- WebGL2 apenas (sem compute shaders; lasers volumétricos de verdade e
+  multidão gigante via GPU pedem WebGPU — decisão para o polimento).
+- Wasm grande (36,9 MB / 8,3 MB gzip) sem `wasm-opt` ainda.
+- Cena em um único `main.rs` com primitivas (blockout): modelos,
+  texturas e materiais de verdade entram nas fases seguintes.
+- Compilação inicial longa nesta VM (~16 min somando as duas rodadas;
+  incremental é rápido). Memória apertada: manter `CARGO_BUILD_JOBS=2`.
+
+## Marco FIRST BEAT (música → festival)
+
+- `bridge/festival_bridge.py` — Bridge em Python (só stdlib
+  obrigatória) servindo `GET http://127.0.0.1:5001/music` (protocolo
+  `music_update` v1). Fontes com fallback automático: VirtualDJ via
+  NetworkControlPlugin (`deck N get_bpm absolute` / `get_beatpos` /
+  `play`), áudio do sistema via WASAPI loopback opcional
+  (pyaudiowpatch+numpy), demo sintético rotulado. Instruções em
+  [bridge/README.md](bridge/README.md).
+- `src/music.rs` — cliente: polling ~12 Hz com `ehttp`, interpolação
+  local da fase do beat, demo interno sem Bridge, HUD em HTML
+  alimentado pelo estado do jogo.
+- Reações: telão pulsa no beat, feixes/wash seguem `overall_energy`,
+  DJ pula no beat, câmera aproxima com a energia, HUD mostra
+  BPM/estado/energia/fonte (borda rosa no drop).
+- Verificado nesta VM: Bridge em demo e contra mock do
+  NetworkControlPlugin; jogo carregando em Chrome headless.
+  VirtualDJ real e WASAPI só o PC do Gabriel valida.
+- Pacote de teste: `show3d-firstbeat.zip` (dist/ + bridge/ +
+  LEIA-ME-FIRSTBEAT.txt com passo a passo).
+
+## Próximos passos sugeridos
+
+1. ~~**Fase 2 — Multidão**~~ feita (700 pessoas, ver acima); validar
+   visual/desempenho no PC do Gabriel e calibrar contagem/energia.
+2. **Fase 3 — Reactive+**: estados musicais completos, presets de luz
+   por gênero, telão procedural reativo, energia real via WASAPI.
+3. **Fase 4 — Cinematic/Polimento**: Camera Director com cortes,
+   drop show (confete, fumaça, strobo, fogos, lasers), `wasm-opt`,
+   avaliar WebGPU e build nativo Windows, modelos/texturas melhores.
+
+## Estrutura
+
+```
+show3d/
+├── Cargo.toml          # Bevy 0.20.1 fixado, features mínimas, perfis
+├── Cargo.lock
+├── src/main.rs         # cena (mainstage) + reações à música
+├── src/crowd.rs        # Crowd Engine (multidão procedural, Fase 2)
+├── src/music.rs        # Music Engine cliente (polling/interpolação/HUD)
+├── bridge/             # Festival Bridge (Python) + README
+├── docs/ARQUITETURA.md # spec traduzida, protocolo, pesquisa de API
+├── dist/               # página servível (index.html + show3d.js + wasm)
+├── tools/              # wasm-bindgen CLI, chrome headless, shot*.py
+└── README.md
+```
+
+## Fase 2 — Crowd + passada visual (14–15/12/2026)
+
+- `src/crowd.rs` novo; `main.rs` com direção de arte refeita e palco
+  rígido (ver "O que já existe na cena"). Bridge e protocolo intactos.
+- Verificado nesta VM: build wasm release OK; jogo + Bridge demo em
+  Chrome headless por 30–45 s, HUD ciclando estados
+  (BUILDUP/HIGH ENERGY/DROP/BREAKDOWN), **zero erros/exceções**;
+  frame rate headless igual ao build First Beat (SwiftShader).
+  Screenshot segue impossível na VM — validação visual é do Gabriel.
+- Pacote de teste: `show3d-crowd.zip` (dist/ + bridge/ +
+  LEIA-ME-CROWD.txt, porta 8000 como padrão).
