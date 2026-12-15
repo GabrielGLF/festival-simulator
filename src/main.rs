@@ -14,7 +14,10 @@ use std::f32::consts::PI;
 
 mod crowd;
 mod light;
+#[allow(dead_code)]
+mod meshkit;
 mod music;
+mod scenery;
 use crowd::CrowdPlugin;
 use light::LightPlugin;
 use music::{Music, MusicPlugin};
@@ -39,10 +42,10 @@ fn main() {
                 }),
         )
         .insert_resource(ClearColor(Color::srgb(0.012, 0.014, 0.05)))
-        .add_plugins((MusicPlugin, CrowdPlugin, LightPlugin))
+        .add_plugins((MusicPlugin, CrowdPlugin, LightPlugin, scenery::SceneryPlugin))
         .add_systems(Startup, setup)
         // Luz, telao, efeitos e camera: Light Engine (src/light.rs).
-        .add_systems(Update, (rotate_ferris, sway_flags, twinkle_bulbs, bob_dj))
+        .add_systems(Update, (rotate_ferris, sway_flags, twinkle_bulbs, bob_dj, rotate_gears))
         .run();
 }
 
@@ -50,6 +53,7 @@ fn main() {
 #[derive(Component)]
 pub(crate) struct BeamPivot {
     pub idx: usize,
+    pub row: u8,
     pub phase: f32,
     pub base_tilt: f32,
     pub mat: Handle<StandardMaterial>,
@@ -97,6 +101,11 @@ struct BulbMat {
 
 #[derive(Component)]
 struct DjFigure;
+
+#[derive(Component)]
+struct GearDecor {
+    dir: f32,
+}
 
 #[derive(Component)]
 pub(crate) struct WashLight {
@@ -349,7 +358,7 @@ fn setup(
             },
             ..default()
         },
-        Transform::from_xyz(0.0, 5.4, 25.0).looking_at(Vec3::new(0.0, 9.2, -30.0), Vec3::Y),
+        Transform::from_xyz(0.0, 7.0, 36.0).looking_at(Vec3::new(0.0, 12.5, -30.0), Vec3::Y),
     ));
 
     // ---- luzes base ----
@@ -365,9 +374,9 @@ fn setup(
     // wash colorido do palco sobre a pista e a multidao (intensidade
     // moderada: na Fase 1 ele transformava o chao numa laje espelhada)
     for (idx, (x, color)) in [
-        (-14.0, Color::srgb(1.0, 0.15, 0.65)),
+        (-20.0, Color::srgb(1.0, 0.15, 0.65)),
         (0.0, Color::srgb(0.55, 0.25, 1.0)),
-        (14.0, Color::srgb(0.10, 0.75, 1.0)),
+        (20.0, Color::srgb(0.10, 0.75, 1.0)),
     ]
     .into_iter()
     .enumerate()
@@ -375,15 +384,15 @@ fn setup(
         commands.spawn((
             PointLight {
                 color,
-                intensity: 320_000.0,
-                range: 78.0,
+                intensity: 520_000.0,
+                range: 105.0,
                 ..default()
             },
             WashLight {
-                base_intensity: 320_000.0,
+                base_intensity: 520_000.0,
                 idx,
             },
-            Transform::from_xyz(x, 16.0, -23.0),
+            Transform::from_xyz(x, 24.0, -20.0),
         ));
     }
 
@@ -436,7 +445,7 @@ fn setup(
     ));
     // pista em frente ao palco (sob a multidao)
     commands.spawn((
-        Mesh3d(meshes.add(Cuboid::new(54.0, 0.06, 48.0))),
+        Mesh3d(meshes.add(Cuboid::new(72.0, 0.06, 56.0))),
         MeshMaterial3d(dancefloor),
         Transform::from_xyz(0.0, 0.03, 0.0),
     ));
@@ -445,9 +454,15 @@ fn setup(
     let stage_z = -30.0;
     // plataforma
     commands.spawn((
-        Mesh3d(meshes.add(Cuboid::new(38.0, 2.0, 13.0))),
+        Mesh3d(meshes.add(Cuboid::new(58.0, 2.4, 16.0))),
         MeshMaterial3d(dark_metal.clone()),
-        Transform::from_xyz(0.0, 1.0, stage_z),
+        Transform::from_xyz(0.0, 1.2, stage_z),
+    ));
+    // degrau frontal largo (base monumental em camadas)
+    commands.spawn((
+        Mesh3d(meshes.add(Cuboid::new(66.0, 1.0, 5.0))),
+        MeshMaterial3d(dark_metal.clone()),
+        Transform::from_xyz(0.0, 0.5, stage_z + 10.0),
     ));
     // faixa de LED na borda da plataforma
     let edge_mat = materials.add(StandardMaterial {
@@ -457,7 +472,7 @@ fn setup(
         ..default()
     });
     commands.spawn((
-        Mesh3d(meshes.add(Cuboid::new(38.0, 0.18, 0.18))),
+        Mesh3d(meshes.add(Cuboid::new(58.0, 0.22, 0.22))),
         MeshMaterial3d(edge_mat.clone()),
         LedPulseMat {
             mat: edge_mat,
@@ -465,25 +480,25 @@ fn setup(
             order: 2.0,
             kind: 2,
         },
-        Transform::from_xyz(0.0, 2.05, stage_z + 6.5),
+        Transform::from_xyz(0.0, 2.5, stage_z + 8.0),
     ));
 
     // torres laterais (truss) + paineis LED verticais
     for side in [-1.0f32, 1.0] {
-        let tx = side * 17.5;
+        let tx = side * 25.0;
         for dx in [-0.9, 0.9] {
             for dz in [-0.9, 0.9] {
                 commands.spawn((
-                    Mesh3d(meshes.add(Cylinder::new(0.14, 19.0).mesh().resolution(12))),
+                    Mesh3d(meshes.add(Cylinder::new(0.20, 28.0).mesh().resolution(12))),
                     MeshMaterial3d(truss_mat.clone()),
-                    Transform::from_xyz(tx + dx, 9.5, stage_z + dz),
+                    Transform::from_xyz(tx + dx * 1.6, 14.0, stage_z + dz * 1.6),
                 ));
             }
         }
-        for i in 0..6 {
-            let y = 1.6 + i as f32 * 3.1;
+        for i in 0..9 {
+            let y = 1.8 + i as f32 * 3.2;
             commands.spawn((
-                Mesh3d(meshes.add(Cuboid::new(2.1, 0.16, 2.1))),
+                Mesh3d(meshes.add(Cuboid::new(3.4, 0.20, 3.4))),
                 MeshMaterial3d(truss_mat.clone()),
                 Transform::from_xyz(tx, y, stage_z),
             ));
@@ -496,7 +511,7 @@ fn setup(
             ..default()
         });
         commands.spawn((
-            Mesh3d(meshes.add(Cuboid::new(1.5, 15.0, 0.25))),
+            Mesh3d(meshes.add(Cuboid::new(2.2, 22.0, 0.3))),
             MeshMaterial3d(panel_mat.clone()),
             LedPulseMat {
                 mat: panel_mat,
@@ -504,26 +519,26 @@ fn setup(
                 order: if side < 0.0 { 1.0 } else { 3.0 },
                 kind: 0,
             },
-            Transform::from_xyz(tx, 9.0, stage_z + 1.15),
+            Transform::from_xyz(tx, 13.0, stage_z + 1.8),
         ));
         // caixa de som (line array) pendurada
         commands.spawn((
-            Mesh3d(meshes.add(Cuboid::new(1.6, 6.5, 1.8))),
+            Mesh3d(meshes.add(Cuboid::new(2.2, 10.0, 2.4))),
             MeshMaterial3d(dark_metal.clone()),
-            Transform::from_xyz(side * 21.5, 11.0, stage_z + 2.0),
+            Transform::from_xyz(side * 30.5, 16.0, stage_z + 2.5),
         ));
     }
 
     // viga superior (truss do teto) + telhado leve
     commands.spawn((
-        Mesh3d(meshes.add(Cuboid::new(38.0, 1.1, 2.2))),
+        Mesh3d(meshes.add(Cuboid::new(56.0, 1.5, 2.8))),
         MeshMaterial3d(truss_mat.clone()),
-        Transform::from_xyz(0.0, 18.6, stage_z),
+        Transform::from_xyz(0.0, 27.2, stage_z),
     ));
     commands.spawn((
-        Mesh3d(meshes.add(Cuboid::new(40.0, 0.35, 9.0))),
+        Mesh3d(meshes.add(Cuboid::new(60.0, 0.45, 12.0))),
         MeshMaterial3d(dark_metal.clone()),
-        Transform::from_xyz(0.0, 19.6, stage_z - 1.0)
+        Transform::from_xyz(0.0, 28.6, stage_z - 1.5)
             .with_rotation(Quat::from_rotation_x(0.10)),
     ));
     // letreiro luminoso no topo, com texto desenhado em codigo
@@ -536,13 +551,13 @@ fn setup(
         ..default()
     });
     commands.spawn((
-        Mesh3d(meshes.add(Cuboid::new(15.0, 1.9, 0.3))),
+        Mesh3d(meshes.add(Cuboid::new(24.0, 3.0, 0.4))),
         MeshMaterial3d(sign_mat),
-        Transform::from_xyz(0.0, 20.9, stage_z + 1.2),
+        Transform::from_xyz(0.0, 31.2, stage_z + 1.6),
     ));
     // fileira de luzes brancas/rosa no truss superior
-    for i in 0..11 {
-        let lx = -16.0 + i as f32 * 3.2;
+    for i in 0..15 {
+        let lx = -24.5 + i as f32 * 3.5;
         let (r, g, b) = if i % 2 == 0 {
             (2.6, 2.4, 2.2)
         } else {
@@ -555,34 +570,62 @@ fn setup(
             ..default()
         });
         commands.spawn((
-            Mesh3d(meshes.add(Sphere::new(0.30).mesh().uv(14, 10))),
+            Mesh3d(meshes.add(Sphere::new(0.42).mesh().uv(14, 10))),
             MeshMaterial3d(lamp.clone()),
             BlinderMat { mat: lamp, idx: i },
-            Transform::from_xyz(lx, 17.75, stage_z + 1.35),
+            Transform::from_xyz(lx, 26.1, stage_z + 1.7),
         ));
     }
-    // asas LED laterais anguladas (palco mais largo e monumental)
+    // asas LED escalonadas em 3 camadas por lado: fachada monumental
+    // em degraus descendo do centro para as pontas (identidade propria)
     let wing_tex = images.add(wing_texture());
     for side in [-1.0f32, 1.0] {
-        let wing_mat = materials.add(StandardMaterial {
-            base_color_texture: Some(wing_tex.clone()),
-            emissive_texture: Some(wing_tex.clone()),
-            emissive: LinearRgba::new(1.5, 1.5, 1.5, 1.0),
-            unlit: true,
-            ..default()
-        });
-        commands.spawn((
-            Mesh3d(meshes.add(Cuboid::new(7.5, 14.5, 0.35))),
-            MeshMaterial3d(wing_mat.clone()),
-            LedPulseMat {
-                mat: wing_mat,
-                base: LinearRgba::new(1.5, 1.5, 1.5, 1.0),
-                order: if side < 0.0 { 0.0 } else { 4.0 },
-                kind: 1,
-            },
-            Transform::from_xyz(side * 23.5, 9.2, stage_z + 1.6)
-                .with_rotation(Quat::from_rotation_y(side * -0.42)),
-        ));
+        // (distancia do centro, largura, altura, ordem no chase)
+        let layers = [
+            (31.0f32, 8.0f32, 21.0f32, if side < 0.0 { 0.5 } else { 3.5 }),
+            (37.5, 7.0, 16.0, if side < 0.0 { 0.25 } else { 3.75 }),
+            (43.0, 6.0, 11.0, if side < 0.0 { 0.0 } else { 4.0 }),
+        ];
+        for (dist, w, h, order) in layers {
+            let wing_mat = materials.add(StandardMaterial {
+                base_color_texture: Some(wing_tex.clone()),
+                emissive_texture: Some(wing_tex.clone()),
+                emissive: LinearRgba::new(1.5, 1.5, 1.5, 1.0),
+                unlit: true,
+                ..default()
+            });
+            commands.spawn((
+                Mesh3d(meshes.add(Cuboid::new(w, h, 0.4))),
+                MeshMaterial3d(wing_mat.clone()),
+                LedPulseMat {
+                    mat: wing_mat,
+                    base: LinearRgba::new(1.5, 1.5, 1.5, 1.0),
+                    order,
+                    kind: 1,
+                },
+                Transform::from_xyz(side * dist, h / 2.0 + 1.2, stage_z + 1.0)
+                    .with_rotation(Quat::from_rotation_y(side * -0.38)),
+            ));
+            // contorno luminoso no topo de cada camada
+            let trim_mat = materials.add(StandardMaterial {
+                base_color: Color::srgb(1.0, 0.75, 0.25),
+                emissive: LinearRgba::new(2.4, 1.5, 0.35, 1.0),
+                unlit: true,
+                ..default()
+            });
+            commands.spawn((
+                Mesh3d(meshes.add(Cuboid::new(w + 0.3, 0.28, 0.5))),
+                MeshMaterial3d(trim_mat.clone()),
+                LedPulseMat {
+                    mat: trim_mat,
+                    base: LinearRgba::new(2.4, 1.5, 0.35, 1.0),
+                    order,
+                    kind: 0,
+                },
+                Transform::from_xyz(side * dist, h + 1.35, stage_z + 1.0)
+                    .with_rotation(Quat::from_rotation_y(side * -0.38)),
+            ));
+        }
     }
 
     // ---- telao LED central ----
@@ -596,25 +639,25 @@ fn setup(
     });
     // moldura
     commands.spawn((
-        Mesh3d(meshes.add(Cuboid::new(21.6, 10.6, 0.5))),
+        Mesh3d(meshes.add(Cuboid::new(30.5, 15.0, 0.6))),
         MeshMaterial3d(dark_metal.clone()),
-        Transform::from_xyz(0.0, 9.6, stage_z - 1.6),
+        Transform::from_xyz(0.0, 13.2, stage_z - 2.0),
     ));
     commands.spawn((
-        Mesh3d(meshes.add(Cuboid::new(20.8, 9.8, 0.3))),
+        Mesh3d(meshes.add(Cuboid::new(29.4, 13.9, 0.35))),
         MeshMaterial3d(screen_mat.clone()),
         ScreenMat {
             mat: screen_mat,
             image: screen_image,
         },
-        Transform::from_xyz(0.0, 9.6, stage_z - 1.25),
+        Transform::from_xyz(0.0, 13.2, stage_z - 1.6),
     ));
 
     // ---- cabine do DJ + figura do DJ ----
     commands.spawn((
-        Mesh3d(meshes.add(Cuboid::new(5.2, 1.25, 1.6))),
+        Mesh3d(meshes.add(Cuboid::new(7.5, 1.5, 2.0))),
         MeshMaterial3d(dark_metal.clone()),
-        Transform::from_xyz(0.0, 2.65, stage_z + 4.6),
+        Transform::from_xyz(0.0, 3.15, stage_z + 5.2),
     ));
     let booth_front = materials.add(StandardMaterial {
         base_color: Color::srgb(0.35, 0.1, 0.9),
@@ -623,16 +666,16 @@ fn setup(
         ..default()
     });
     commands.spawn((
-        Mesh3d(meshes.add(Cuboid::new(5.2, 1.05, 0.12))),
+        Mesh3d(meshes.add(Cuboid::new(7.5, 1.3, 0.14))),
         MeshMaterial3d(booth_front),
-        Transform::from_xyz(0.0, 2.65, stage_z + 5.45),
+        Transform::from_xyz(0.0, 3.15, stage_z + 6.25),
     ));
     // decks sobre a cabine
-    for dx in [-1.35, 1.35] {
+    for dx in [-1.9, 1.9] {
         commands.spawn((
             Mesh3d(meshes.add(Cylinder::new(0.55, 0.12).mesh().resolution(12))),
             MeshMaterial3d(truss_mat.clone()),
-            Transform::from_xyz(dx, 3.36, stage_z + 4.6),
+            Transform::from_xyz(dx, 3.98, stage_z + 5.2),
         ));
     }
     // DJ (silhueta estilizada, balanca no ritmo depois)
@@ -650,7 +693,7 @@ fn setup(
     commands
         .spawn((
             DjFigure,
-            Transform::from_xyz(0.0, 2.0, stage_z + 3.4),
+            Transform::from_xyz(0.0, 2.4, stage_z + 3.8).with_scale(Vec3::splat(1.45)),
             Visibility::default(),
         ))
         .with_children(|p| {
@@ -686,7 +729,283 @@ fn setup(
             }
         });
 
-    // ---- feixes de luz (moving heads) ----
+    // ---- PORTAL MONUMENTAL: arco, pilares, petalas, cristais ----
+    // Fachada de fantasia em camadas em volta do telao (identidade
+    // propria, sem copiar cenario protegido). Tudo rigido; so o
+    // brilho dos contornos LED reage a musica.
+    let arch_mat = materials.add(StandardMaterial {
+        base_color: Color::srgb(0.10, 0.07, 0.20),
+        perceptual_roughness: 0.5,
+        metallic: 0.35,
+        ..default()
+    });
+    // aneis/halo atras do telao
+    for (radius, tube, glow, order) in [
+        (17.5f32, 0.65f32, (2.6, 0.35, 2.0), 2.0f32),
+        (15.6, 0.38, (0.2, 2.2, 2.8), 2.0),
+    ] {
+        let ring_mat = materials.add(StandardMaterial {
+            base_color: Color::srgb(0.9, 0.4, 0.9),
+            emissive: LinearRgba::new(glow.0, glow.1, glow.2, 1.0),
+            unlit: true,
+            ..default()
+        });
+        commands.spawn((
+            Mesh3d(meshes.add(Torus {
+                minor_radius: tube,
+                major_radius: radius,
+            })),
+            MeshMaterial3d(ring_mat.clone()),
+            LedPulseMat {
+                mat: ring_mat,
+                base: LinearRgba::new(glow.0, glow.1, glow.2, 1.0),
+                order,
+                kind: 0,
+            },
+            Transform::from_xyz(0.0, 14.5, stage_z - 3.4),
+        ));
+    }
+    // pilares do portal + faixa LED vertical
+    for side in [-1.0f32, 1.0] {
+        commands.spawn((
+            Mesh3d(meshes.add(Cuboid::new(2.6, 28.0, 2.6))),
+            MeshMaterial3d(arch_mat.clone()),
+            Transform::from_xyz(side * 16.8, 14.0, stage_z - 0.5),
+        ));
+        let strip_mat = materials.add(StandardMaterial {
+            base_color: Color::srgb(1.0, 0.75, 0.25),
+            emissive: LinearRgba::new(2.6, 1.6, 0.4, 1.0),
+            unlit: true,
+            ..default()
+        });
+        commands.spawn((
+            Mesh3d(meshes.add(Cuboid::new(0.35, 26.0, 0.35))),
+            MeshMaterial3d(strip_mat.clone()),
+            LedPulseMat {
+                mat: strip_mat,
+                base: LinearRgba::new(2.6, 1.6, 0.4, 1.0),
+                order: if side < 0.0 { 1.0 } else { 3.0 },
+                kind: 0,
+            },
+            Transform::from_xyz(side * 15.4, 14.0, stage_z + 0.9),
+        ));
+        // coroa luminosa no topo da torre: anel + espinhos + orbe
+        let crown_mat = materials.add(StandardMaterial {
+            base_color: Color::srgb(1.0, 0.8, 0.3),
+            emissive: LinearRgba::new(2.8, 1.9, 0.5, 1.0),
+            unlit: true,
+            ..default()
+        });
+        commands.spawn((
+            Mesh3d(meshes.add(Torus {
+                minor_radius: 0.28,
+                major_radius: 2.6,
+            })),
+            MeshMaterial3d(crown_mat.clone()),
+            LedPulseMat {
+                mat: crown_mat.clone(),
+                base: LinearRgba::new(2.8, 1.9, 0.5, 1.0),
+                order: if side < 0.0 { 1.0 } else { 3.0 },
+                kind: 0,
+            },
+            Transform::from_xyz(side * 25.0, 29.2, stage_z)
+                .with_rotation(Quat::from_rotation_x(PI / 2.0)),
+        ));
+        for k in 0..7 {
+            let a = k as f32 / 7.0 * PI * 2.0;
+            commands.spawn((
+                Mesh3d(meshes.add(Cone::new(0.42, 2.6).mesh().resolution(8))),
+                MeshMaterial3d(crown_mat.clone()),
+                Transform::from_xyz(
+                    side * 25.0 + a.cos() * 2.6,
+                    30.4,
+                    stage_z + a.sin() * 2.6,
+                ),
+            ));
+        }
+        commands.spawn((
+            Mesh3d(meshes.add(Sphere::new(0.85).mesh().uv(16, 12))),
+            MeshMaterial3d(crown_mat),
+            Transform::from_xyz(side * 25.0, 30.6, stage_z),
+        ));
+        // engrenagem decorativa girando devagar na torre
+        let gear_mat = materials.add(StandardMaterial {
+            base_color: Color::srgb(0.55, 0.38, 0.14),
+            emissive: LinearRgba::new(0.55, 0.34, 0.08, 1.0),
+            perceptual_roughness: 0.4,
+            metallic: 0.8,
+            ..default()
+        });
+        commands
+            .spawn((
+                GearDecor { dir: side },
+                Transform::from_xyz(side * 25.0, 23.5, stage_z + 2.2),
+                Visibility::default(),
+            ))
+            .with_children(|p| {
+                p.spawn((
+                    Mesh3d(meshes.add(Torus {
+                        minor_radius: 0.55,
+                        major_radius: 2.3,
+                    })),
+                    MeshMaterial3d(gear_mat.clone()),
+                    Transform::default(),
+                ));
+                for k in 0..8 {
+                    let a = k as f32 / 8.0 * PI * 2.0;
+                    p.spawn((
+                        Mesh3d(meshes.add(Cuboid::new(0.85, 1.15, 0.7))),
+                        MeshMaterial3d(gear_mat.clone()),
+                        Transform::from_xyz(a.cos() * 2.85, a.sin() * 2.85, 0.0)
+                            .with_rotation(Quat::from_rotation_z(a)),
+                    ));
+                }
+            });
+        // cristais luminosos flanqueando o palco
+        for (dx, h, tilt, glow) in [
+            (34.0f32, 15.0f32, 0.16f32, (0.15, 1.7, 2.4)),
+            (39.5, 10.5, -0.22, (2.4, 0.4, 1.9)),
+            (46.0, 7.5, 0.30, (0.4, 2.2, 1.2)),
+        ] {
+            let cry_mat = materials.add(StandardMaterial {
+                base_color: Color::srgba(0.55, 0.8, 1.0, 0.72),
+                emissive: LinearRgba::new(glow.0, glow.1, glow.2, 1.0),
+                unlit: true,
+                alpha_mode: AlphaMode::Blend,
+                ..default()
+            });
+            commands.spawn((
+                Mesh3d(meshes.add(Cone::new(1.7, h).mesh().resolution(6))),
+                MeshMaterial3d(cry_mat),
+                Transform::from_xyz(side * dx, h / 2.0 - 0.5, stage_z + 4.0)
+                    .with_rotation(Quat::from_rotation_z(side * tilt)),
+            ));
+        }
+    }
+    // torres-espiral de fantasia modeladas por lathe (meshkit):
+    // perfil torneado com bulbos e ponta, flanqueando o portal
+    let spire_profile: [(f32, f32); 11] = [
+        (0.0, 0.0),
+        (2.6, 0.0),
+        (2.2, 2.5),
+        (1.5, 7.0),
+        (1.9, 11.0),
+        (1.2, 16.0),
+        (1.6, 20.5),
+        (0.9, 25.0),
+        (1.15, 28.5),
+        (0.45, 32.0),
+        (0.0, 35.0),
+    ];
+    let spire_mesh = meshes.add(meshkit::lathe(&spire_profile, 24, meshkit::Normals::Smooth));
+    for side in [-1.0f32, 1.0] {
+        commands.spawn((
+            Mesh3d(spire_mesh.clone()),
+            MeshMaterial3d(arch_mat.clone()),
+            Transform::from_xyz(side * 20.5, 0.0, stage_z - 4.5),
+        ));
+        // orbe luminoso no bulbo superior da espiral
+        let orb_mat = materials.add(StandardMaterial {
+            base_color: Color::srgb(0.4, 0.95, 1.0),
+            emissive: LinearRgba::new(0.4, 2.4, 2.8, 1.0),
+            unlit: true,
+            ..default()
+        });
+        commands.spawn((
+            Mesh3d(meshes.add(Sphere::new(0.95).mesh().uv(16, 12))),
+            MeshMaterial3d(orb_mat.clone()),
+            LedPulseMat {
+                mat: orb_mat,
+                base: LinearRgba::new(0.4, 2.4, 2.8, 1.0),
+                order: if side < 0.0 { 1.0 } else { 3.0 },
+                kind: 0,
+            },
+            Transform::from_xyz(side * 20.5, 28.5, stage_z - 4.5),
+        ));
+    }
+    // petalas estilizadas ao redor do arco (esferas achatadas)
+    let petal_colors = [
+        (2.4, 0.5, 1.5),
+        (1.0, 0.6, 2.4),
+        (0.3, 1.9, 2.4),
+        (2.6, 1.5, 0.4),
+    ];
+    for i in 0..12 {
+        let a = PI * (0.06 + 0.88 * i as f32 / 11.0); // arco superior
+        let (gx, gy, gz) = petal_colors[i % 4];
+        let petal_mat = materials.add(StandardMaterial {
+            base_color: Color::srgb(0.9, 0.5, 0.9),
+            emissive: LinearRgba::new(gx, gy, gz, 1.0),
+            unlit: true,
+            ..default()
+        });
+        commands.spawn((
+            Mesh3d(meshes.add(Sphere::new(1.0).mesh().uv(14, 10))),
+            MeshMaterial3d(petal_mat.clone()),
+            LedPulseMat {
+                mat: petal_mat,
+                base: LinearRgba::new(gx, gy, gz, 1.0),
+                order: (i % 5) as f32,
+                kind: 0,
+            },
+            Transform::from_xyz(a.cos() * 19.6, 14.5 + a.sin() * 19.6, stage_z - 2.6)
+                .with_rotation(Quat::from_rotation_z(a - PI / 2.0))
+                .with_scale(Vec3::new(1.15, 2.9, 0.45)),
+        ));
+    }
+    // lampadas do arco (entram no chase/blinder)
+    for i in 0..17 {
+        let a = PI * i as f32 / 16.0;
+        let lamp = materials.add(StandardMaterial {
+            base_color: Color::srgb(1.0, 1.0, 1.0),
+            emissive: LinearRgba::new(2.6, 2.4, 2.2, 1.0),
+            unlit: true,
+            ..default()
+        });
+        commands.spawn((
+            Mesh3d(meshes.add(Sphere::new(0.40).mesh().uv(12, 9))),
+            MeshMaterial3d(lamp.clone()),
+            BlinderMat {
+                mat: lamp,
+                idx: 20 + i,
+            },
+            Transform::from_xyz(a.cos() * 17.5, 14.5 + a.sin() * 17.5, stage_z - 2.4),
+        ));
+    }
+    // pavilhoes secundarios ao fundo (profundidade)
+    for side in [-1.0f32, 1.0] {
+        commands.spawn((
+            Mesh3d(meshes.add(Cuboid::new(13.0, 7.0, 10.0))),
+            MeshMaterial3d(arch_mat.clone()),
+            Transform::from_xyz(side * 52.0, 3.5, stage_z - 14.0),
+        ));
+        commands.spawn((
+            Mesh3d(meshes.add(Cone::new(9.5, 6.0).mesh().resolution(4))),
+            MeshMaterial3d(dark_metal.clone()),
+            Transform::from_xyz(side * 52.0, 10.0, stage_z - 14.0)
+                .with_rotation(Quat::from_rotation_y(PI / 4.0)),
+        ));
+        let trim_mat = materials.add(StandardMaterial {
+            base_color: Color::srgb(0.2, 0.9, 1.0),
+            emissive: LinearRgba::new(0.3, 2.0, 2.6, 1.0),
+            unlit: true,
+            ..default()
+        });
+        commands.spawn((
+            Mesh3d(meshes.add(Cuboid::new(13.4, 0.3, 10.4))),
+            MeshMaterial3d(trim_mat.clone()),
+            LedPulseMat {
+                mat: trim_mat,
+                base: LinearRgba::new(0.3, 2.0, 2.6, 1.0),
+                order: if side < 0.0 { 0.0 } else { 4.0 },
+                kind: 0,
+            },
+            Transform::from_xyz(side * 52.0, 7.1, stage_z - 14.0),
+        ));
+    }
+
+    // ---- feixes de luz (moving heads): 3 fileiras, 24 feixes ----
+    // cones translucidos baratos, sem luz dinamica por feixe.
     let beam_colors = [
         (1.0, 0.2, 0.8),
         (0.2, 0.8, 1.0),
@@ -695,43 +1014,57 @@ fn setup(
         (0.2, 1.0, 0.75),
         (1.0, 0.25, 0.45),
     ];
-    for (i, (r, g, b)) in beam_colors.iter().enumerate() {
-        let fx = -15.0 + i as f32 * 6.0;
-        // fixture
-        commands.spawn((
-            Mesh3d(meshes.add(Sphere::new(0.42).mesh().uv(14, 10))),
-            MeshMaterial3d(dark_metal.clone()),
-            Transform::from_xyz(fx, 17.9, stage_z + 1.2),
-        ));
-        let mat = materials.add(StandardMaterial {
-            base_color: Color::srgba(*r, *g, *b, 0.16),
-            emissive: LinearRgba::new(r * 1.6, g * 1.6, b * 1.6, 1.0),
-            unlit: true,
-            alpha_mode: AlphaMode::Blend,
-            cull_mode: None,
-            fog_enabled: false,
-            ..default()
-        });
-        let len = 46.0;
-        commands
-            .spawn((
-                BeamPivot {
-                    idx: i,
-                    phase: i as f32 * 1.05,
-                    base_tilt: 0.55,
-                    mat: mat.clone(),
-                },
-                Transform::from_xyz(fx, 17.9, stage_z + 1.2),
-                Visibility::default(),
-            ))
-            .with_children(|p| {
-                p.spawn((
-                    Mesh3d(meshes.add(Cone::new(3.4, len).mesh().resolution(20))),
-                    MeshMaterial3d(mat),
-                    // ponta do cone no pivot (fixture), abrindo para baixo
-                    Transform::from_xyz(0.0, -len / 2.0, 0.0),
-                ));
+    // (fileira, quantidade, x inicial, passo, y, z, raio, comprimento)
+    let beam_rows: [(u8, usize, f32, f32, f32, f32, f32, f32); 3] = [
+        (0, 12, -22.0, 4.0, 26.2, stage_z + 1.6, 2.5, 58.0), // truss
+        (1, 6, -25.0, 10.0, 19.5, stage_z + 2.2, 2.1, 52.0), // torres/pilares
+        (2, 8, -21.0, 6.0, 2.9, stage_z + 8.6, 1.9, 46.0),   // chao do palco
+    ];
+    let mut beam_idx = 0usize;
+    for (row, count, x0, step, by, bz, radius, len) in beam_rows {
+        for i in 0..count {
+            let fx = if row == 1 {
+                // torres e pilares: -25,-16.8,-8,8,16.8,25
+                [-25.0, -16.8, -8.0, 8.0, 16.8, 25.0][i]
+            } else {
+                x0 + i as f32 * step
+            };
+            let (r, g, b) = beam_colors[beam_idx % 6];
+            commands.spawn((
+                Mesh3d(meshes.add(Sphere::new(0.40).mesh().uv(12, 9))),
+                MeshMaterial3d(dark_metal.clone()),
+                Transform::from_xyz(fx, by, bz),
+            ));
+            let mat = materials.add(StandardMaterial {
+                base_color: Color::srgba(r, g, b, 0.13),
+                emissive: LinearRgba::new(r * 1.6, g * 1.6, b * 1.6, 1.0),
+                unlit: true,
+                alpha_mode: AlphaMode::Blend,
+                cull_mode: None,
+                fog_enabled: false,
+                ..default()
             });
+            commands
+                .spawn((
+                    BeamPivot {
+                        idx: beam_idx,
+                        row,
+                        phase: beam_idx as f32 * 0.7,
+                        base_tilt: 0.55,
+                        mat: mat.clone(),
+                    },
+                    Transform::from_xyz(fx, by, bz),
+                    Visibility::default(),
+                ))
+                .with_children(|p| {
+                    p.spawn((
+                        Mesh3d(meshes.add(Cone::new(radius, len).mesh().resolution(16))),
+                        MeshMaterial3d(mat),
+                        Transform::from_xyz(0.0, -len / 2.0, 0.0),
+                    ));
+                });
+            beam_idx += 1;
+        }
     }
 
     // ---- bandeiras de festival nas laterais ----
@@ -744,7 +1077,7 @@ fn setup(
     ];
     for i in 0..5 {
         for side in [-1.0f32, 1.0] {
-            let px = side * (26.0 + i as f32 * 2.5);
+            let px = side * (40.0 + i as f32 * 3.0);
             let pz = 16.0 - i as f32 * 11.0;
             commands.spawn((
                 Mesh3d(meshes.add(Cylinder::new(0.09, 9.5).mesh().resolution(12))),
@@ -787,7 +1120,7 @@ fn setup(
     for side in [-1.0f32, 1.0] {
         for row in 0..3 {
             let z0 = 20.0 - row as f32 * 16.0;
-            let x = side * 24.0;
+            let x = side * 34.0;
             // postes
             for pz in [z0, z0 - 16.0] {
                 commands.spawn((
@@ -979,8 +1312,14 @@ fn bob_dj(time: Res<Time>, music: Res<Music>, mut q: Query<&mut Transform, With<
     for mut tr in &mut q {
         // pulo sincronizado com o beat; amplitude cresce com a energia
         let jump = (music.beat_phase * PI).sin() * (0.05 + 0.17 * music.overall);
-        tr.translation.y = 2.0 + if music.playing { jump } else { 0.0 };
+        tr.translation.y = 2.4 + if music.playing { jump } else { 0.0 };
         tr.rotation = Quat::from_rotation_y((t * 0.8).sin() * 0.22);
     }
 }
 
+
+fn rotate_gears(time: Res<Time>, mut q: Query<(&GearDecor, &mut Transform)>) {
+    for (gear, mut tr) in &mut q {
+        tr.rotation = Quat::from_rotation_z(time.elapsed_secs() * 0.12 * gear.dir);
+    }
+}
