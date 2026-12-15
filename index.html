@@ -48,6 +48,8 @@
   <div class="state" id="hud-state">CONECTANDO…</div>
   <div class="bar"><div id="hud-energy" style="width:0%"></div></div>
   <div class="src" id="hud-src">procurando o Festival Bridge…</div>
+  <div class="src" id="hud-extra"></div>
+  <div class="src" style="opacity:.55">teclas 1-4 preset · C câmera · V ângulo</div>
 </div>
 <script>
   // Chamado pelo jogo (Rust) ~4x/s com o estado musical atual.
@@ -69,6 +71,7 @@
       document.getElementById('hud-src').textContent =
         labels[m.source] || ('fonte: ' + m.source);
       document.getElementById('hud').classList.toggle('drop', !!m.drop);
+      document.getElementById('hud-extra').textContent = m.extra || '';
     } catch (e) { /* HUD nunca quebra o jogo */ }
   };
 </script>
