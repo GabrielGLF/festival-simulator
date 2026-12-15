@@ -116,6 +116,8 @@ impl Music {
 struct MusicUpdate {
     #[serde(default)]
     timestamp: f64,
+    #[serde(default)]
+    beat_number: i64,
     source: String,
     playing: bool,
     bpm: f32,
@@ -219,7 +221,7 @@ pub(crate) fn update_music(
             // PROJECAO: a fase do JSON vale para upd.timestamp (relogio
             // do mesmo PC); projeta pela idade do dado ate agora e
             // aplica o atraso manual de calibracao.
-            let age_s = if upd.timestamp > 0.0 {
+            let age_s = if upd.timestamp > 0.0 && upd.playing {
                 ((epoch_now_s() - upd.timestamp) as f32).clamp(0.0, 0.5)
             } else {
                 0.0
@@ -238,6 +240,11 @@ pub(crate) fn update_music(
             }
             if diff.abs() > 0.22 {
                 music.beat_phase = target;
+                // seek/troca de musica: realinha tambem a parte inteira
+                // do grid para o downbeat nao ficar deslocado
+                if upd.beat_number != 0 {
+                    music.beat_total = upd.beat_number as f32 + target;
+                }
             } else {
                 music.beat_phase = (music.beat_phase + diff * 0.85).rem_euclid(1.0);
             }
