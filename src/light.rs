@@ -16,6 +16,21 @@
 //! Teclas: 1-4 presets de gênero, C câmera auto/manual, V próximo
 //! ângulo (manual).
 //!
+//! Fase 9 — o diretor consome o scheduler lookahead do music.rs
+//! (cues executados no cruzamento do beat calibrado): BlackoutStart
+//! trava o alvo do drop (a rampa de blackout não oscila com jitter
+//! de payload), DropImpact/SilenceEnd explodem, PhraseBoundary
+//! dispara o CO2 de frase, BarBoundary realinha o chase. Silêncio
+//! = master ~0,03 com corte rápido, feixes/lasers zerados, chase
+//! congelado (music.chase_beat) e explosão na saída. Instrumentos
+//! reforçam fixtures sem quebrar o campo único: kick→blinders/
+//! wash/feixes, snare→avanço+pulso do chase/painéis, hat→lasers,
+//! bass→asas, vocal→telão (main.rs). Mão do DJ: filter tinge o
+//! campo em field_colors (lowpass avermelha/escurece, highpass
+//! clareia), crossfader desloca o gradiente campo→acento
+//! lateralmente, eq_low manda em asas/blinders, deck_volume no
+//! master. Ganhos calibrados p/ neutro = visual da Fase 8.2.
+//!
 //! Fase 5 — luz volumétrica SEM shader customizado (decisão de risco:
 //! WESL/WebGL2 do Bevy 0.20 sem poder compilar aqui; o caminho abaixo
 //! entrega o mesmo visual com primitivas do StandardMaterial):
@@ -152,7 +167,7 @@ use bevy::render::mesh::{Indices, PrimitiveTopology};
 use bevy::render::render_resource::{Extent3d, TextureDimension, TextureFormat};
 use std::f32::consts::PI;
 
-use crate::music::Music;
+use crate::music::{CueKind, Music};
 use crate::pyramid::{ModeState, VisualMode};
 use crate::{BeamPivot, BlinderMat, LedPulseMat, ScreenMat, WashLight};
 
@@ -253,7 +268,6 @@ struct LightShow {
     firework_cooldown_until: f32,
     co2_until_beat: f32,
     co2_cooldown_until_beat: f32,
-    last_bar: i64,
     /// Blackout pré-drop 0..1 (rampa nos últimos 2 beats armados).
     blackout: f32,
     /// Convergência do leque 0..1 entre 8 e 2 beats do drop.
@@ -263,6 +277,16 @@ struct LightShow {
     /// Explosão do impacto 1→0 em ~2 beats após o drop_edge.
     impact: f32,
     impact_beat: f32,
+    /// Master do silêncio: 1 normal, ~0,03 no blackout dramático
+    /// (corte ~40 ms; volta instantâneo na explosão de saída).
+    silence_k: f32,
+    /// Alvo do drop travado no BlackoutStart do scheduler.
+    locked_drop_beat: Option<f32>,
+    /// Envelope do snare p/ pulso dos painéis.
+    snare_env: f32,
+    /// Avanço acumulado do chase por snare (beats; realinha 50%
+    /// a cada compasso via BarBoundary).
+    chase_offset: f32,
     pending_confetti: bool,
     pending_fireworks: bool,
     rng: u64,
@@ -294,12 +318,15 @@ impl Default for LightShow {
             firework_cooldown_until: 0.0,
             co2_until_beat: -100.0,
             co2_cooldown_until_beat: -100.0,
-            last_bar: -1,
             blackout: 0.0,
             pre_drop: 0.0,
             master: 1.0,
             impact: 0.0,
             impact_beat: -100.0,
+            silence_k: 1.0,
+            locked_drop_beat: None,
+            snare_env: 0.0,
+            chase_offset: 0.0,
             pending_confetti: false,
             pending_fireworks: false,
             rng: 0x1EAF_2026_1214,
@@ -415,13 +442,17 @@ fn field_colors(show: &LightShow, music: &Music, st: Show) -> ([f32; 3], [f32; 3
     };
     let pos = music.beat_total.rem_euclid(period_beats);
     let (f0, a0) = field_colors_seq(show, music, st, 0);
-    if music.playing && pos > period_beats - 0.5 {
+    let (f, a) = if music.playing && pos > period_beats - 0.5 {
         let (f1, a1) = field_colors_seq(show, music, st, 1);
         let x = (pos - (period_beats - 0.5)) / 0.5;
         let k = x * x * (3.0 - 2.0 * x);
-        return (mix(f0, f1, k), mix(a0, a1, k));
-    }
-    (f0, a0)
+        (mix(f0, f1, k), mix(a0, a1, k))
+    } else {
+        (f0, a0)
+    };
+    // Fase 9: filter na cor do campo (todos os consumidores e o
+    // FieldColors publicado herdam; acento tinge menos)
+    (music.hand.tint(f, 1.0), music.hand.tint(a, 0.6))
 }
 
 fn field_colors_seq(show: &LightShow, music: &Music, st: Show, ahead: i64) -> ([f32; 3], [f32; 3]) {
@@ -1373,10 +1404,31 @@ fn light_director(
         show.palette[i] = mix(show.palette[i], preset.palette[i], k);
     }
 
-    // ---- gatilhos de drop / frase ----
-    let bar = music.bar();
-    let new_bar = bar != show.last_bar;
+    // ---- gatilhos de drop / frase (scheduler lookahead) ----
+    if music.fired(CueKind::BlackoutStart) {
+        // trava o alvo: a rampa de blackout segue o beat agendado,
+        // não a contagem oscilante dos próximos payloads
+        show.locked_drop_beat = music.next_drop_target.or(Some(music.beat_total + 2.0));
+    }
+    if music.fired(CueKind::BarBoundary) {
+        show.chase_offset *= 0.5; // chase realinha ao grid
+    }
+    if music.snare_edge {
+        show.chase_offset = (show.chase_offset + 0.125).min(0.5);
+    }
+    show.snare_env = (show.snare_env * (-dt * 7.0).exp()).max(music.instruments.snare);
+    if music.impact_edge && !music.drop_edge {
+        // saída do silêncio: explosão sem confete/câmera de drop
+        show.impact_beat = music.beat_total;
+        show.silence_k = 1.0;
+        if now > show.strobe_cooldown_until {
+            show.strobe_until_beat = music.beat_total + 2.0;
+            show.strobe_cooldown_until = now + 12.0;
+        }
+    }
     if music.drop_edge {
+        show.locked_drop_beat = None;
+        show.silence_k = 1.0; // drop saindo do silêncio explode já
         // show de drop dura 4 compassos a partir do impacto
         show.drop_until_beat = music.beat_total + 16.0;
         show.impact_beat = music.beat_total;
@@ -1411,20 +1463,42 @@ fn light_director(
     let (fc, ac) = field_colors(&show, &music, st_now);
     field_colors_res.field = fc;
     field_colors_res.accent = ac;
-    show.blackout = match music.beats_to_drop {
+    // beats restantes pelo alvo do scheduler (travado a <=2 beats;
+    // cue nomeado ou analysis — quem alimentou foi o music.rs)
+    if show.locked_drop_beat
+        .map(|t| music.beat_total - t > 0.5 || t - music.beat_total > 8.5)
+        .unwrap_or(false)
+    {
+        show.locked_drop_beat = None; // passou ou seek p/ longe
+    }
+    let remaining = show.locked_drop_beat
+        .map(|t| t - music.beat_total)
+        .or_else(|| music.drop_beats_remaining());
+    show.blackout = match remaining {
         Some(b) if music.playing && st_now != Show::Drop && b > 0.0 && b <= 2.0 => {
             let x = 1.0 - b / 2.0;
             x * x * (3.0 - 2.0 * x)
         }
         _ => 0.0,
     };
-    show.pre_drop = match music.beats_to_drop {
+    show.pre_drop = match remaining {
         Some(b) if music.playing && st_now != Show::Drop && b > 2.0 && b <= 8.0 => {
             1.0 - (b - 2.0) / 6.0
         }
         _ => 0.0,
     };
-    show.master = 1.0 - 0.97 * show.blackout;
+    // silêncio: corte dramático p/ piloto de 3% em ~40 ms
+    {
+        let target = if music.silence { 0.03 } else { 1.0 };
+        let rate = if target < show.silence_k { 25.0 } else { 14.0 };
+        show.silence_k += (target - show.silence_k) * (1.0 - (-dt * rate).exp());
+    }
+    // master: blackout pré-drop x silêncio x mão do DJ
+    // (deck_volume modula, filter abafa/abre)
+    show.master = (1.0 - 0.97 * show.blackout)
+        * show.silence_k
+        * music.hand.deck_k()
+        * music.hand.filter_k();
     let since_impact = music.beat_total - show.impact_beat;
     show.impact = if music.playing && since_impact >= 0.0 {
         (-since_impact * 1.7).exp()
@@ -1432,9 +1506,10 @@ fn light_director(
         0.0
     };
 
-    // CO2 também em downbeat de frase com energia alta (sem abusar)
-    if new_bar
-        && bar.rem_euclid(4) == 0
+    // CO2 também no downbeat de frase (cue do scheduler) com
+    // energia alta, sem abusar — e nunca no silêncio
+    if music.fired(CueKind::PhraseBoundary)
+        && !music.silence
         && energy > 0.82
         && music.beat_total > show.co2_cooldown_until_beat
         && music.playing
@@ -1442,7 +1517,6 @@ fn light_director(
         show.co2_until_beat = music.beat_total + 1.5;
         show.co2_cooldown_until_beat = music.beat_total + 32.0;
     }
-    show.last_bar = bar;
 
     // HUD: modo visual + preset + câmera (Fase 7: tecla 5/P alterna)
     let pyr = mode.mode == VisualMode::Pyramid;
@@ -1484,7 +1558,10 @@ fn beams_and_lasers(
     let energy = show.smooth_energy;
     let preset = &PRESETS[show.preset];
     let kick = kick_env(&music);
-    let rig_k = if mode.mode == VisualMode::Pyramid { 0.0 } else { 1.0 };
+    // silêncio: feixes/lasers APAGADOS (não piloto) nos dois modos
+    let rig_k = if mode.mode == VisualMode::Pyramid || music.silence { 0.0 } else { 1.0 };
+    let kick_i = music.instruments.kick;
+    let hat_i = music.instruments.hat;
 
     // parâmetros por estado (rodada 3, mira em alvo):
     // (taxa do sweep em ciclos/beat, spread = |tx| do feixe externo
@@ -1608,7 +1685,9 @@ fn beams_and_lasers(
         // momento, só um gradiente mínimo pro acento nas pontas do
         // leque (sem feixe em acento puro) e um toque de branco no
         // pico do kick do drop — 0.10, não 0.38 (era o pastel).
-        let grad = u.abs() * 0.03; // rodada 5: campo estrito
+        // rodada 5: campo estrito; Fase 9: crossfader desloca o
+        // gradiente campo->acento p/ o lado do deck audível
+        let grad = (u.abs() * 0.03 + music.hand.gradient(u)).clamp(0.0, 0.9);
         let mut c = mix(field, accent, grad);
         if st == Show::Drop && beam.idx % 3 == 0 {
             c = mix(c, [1.0, 0.98, 0.95], kick * kick * kick * 0.05);
@@ -1622,7 +1701,8 @@ fn beams_and_lasers(
         } else {
             1.0
         };
-        let k = beam_k * rig_k * gate * row_k * (0.82 + 0.45 * kick);
+        // kick do instrumento reforça o envelope do grid
+        let k = beam_k * rig_k * gate * row_k * (0.78 + 0.30 * kick + 0.35 * kick_i);
         if beam.idx < 26 {
             beam_state[beam.idx] = (c, k, pos, dir, beam.row);
         }
@@ -1760,7 +1840,9 @@ fn beams_and_lasers(
         Show::High => (0.50, 8.0, 0.72, 0.33, 8.0),
         Show::Drop => (1.0, 9.0, 0.92, 0.42, 4.0),
     };
-    let laser_k = laser_k * preset.laser_k * master * (1.0 + 0.7 * impact);
+    // hat cintila os lasers; eq_high fechado apaga o brilho
+    let laser_k = laser_k * preset.laser_k * master * (1.0 + 0.7 * impact)
+        * (0.85 + 0.45 * hat_i) * music.hand.eq_high_k();
     // (cor, intensidade, posição, direção) por laser p/ o impacto
     let mut laser_state: [([f32; 3], f32, Vec3, Vec3); 12] =
         [([0.0; 3], 0.0, Vec3::ZERO, Vec3::NEG_Y); 12];
@@ -1779,9 +1861,8 @@ fn beams_and_lasers(
         let dir = (target - pos).normalize();
         tr.rotation = Quat::from_rotation_arc(Vec3::NEG_Y, dir);
         // monocromático estrito (rodada 5): laser só na cor do
-        // campo, sem acento nem fio branco — a linha lê pela
-        // saturação, não por brilho
-        let c = field;
+        // campo; Fase 9: só o gradiente do crossfader tinge o lado
+        let c = mix(field, accent, music.hand.gradient(u) * 0.8);
         let pair_idx = laser.idx.min(11 - laser.idx) as f32;
         let gate = rotating_gate(
             (pair_idx * 0.381_966).fract(),
@@ -1789,7 +1870,7 @@ fn beams_and_lasers(
             laser_period,
             laser_density,
         );
-        let k = laser_k * rig_k * gate * (0.85 + 0.40 * kick);
+        let k = laser_k * rig_k * gate * (0.82 + 0.28 * kick + 0.30 * kick_i);
         let ks = soft_k(k);
         let kn = ks.clamp(0.0, 1.4);
         // núcleo fino saturado + glow de dispersão. RODADA 6:
@@ -1889,10 +1970,15 @@ fn led_chase_and_blinders(
     let impact = show.impact;
     let chase_k = chase_k * master * (1.0 + 0.6 * impact);
     let (field, accent) = field_colors(&show, &music, st);
+    // fase do chase: congela no silêncio (music.chase_beat) e
+    // avança a cada snare (show.chase_offset)
+    let chase_mt = music.chase_beat + show.chase_offset;
+    let bass_i = music.instruments.bass;
+    let eq_low_k = music.hand.eq_low_k();
 
     for led in &leds {
         // onda do chase: pico quando a subdivisão passa pela posição
-        let pos = (mt * subdiv - led.order * 0.25).fract();
+        let pos = (chase_mt * subdiv - led.order * 0.25).fract();
         let wave = (1.0 - pos).powi(3);
         if let Some(mut m) = materials.get_mut(&led.mat) {
             match led.kind {
@@ -1904,15 +1990,20 @@ fn led_chase_and_blinders(
                     } else {
                         field
                     };
-                    let k = (0.35 + 1.4 * wave) * chase_k + 0.25 * kick * master; // rodada 5: pico buildup ~5.1 -> ~2.2
+                    // snare pulsa os painéis junto da onda do chase
+                    let k = (0.35 + 1.4 * wave) * chase_k + 0.25 * kick * master
+                        + 0.80 * show.snare_env * master;
                     m.emissive = emissive(c, k); // 8.2: ataque no beat, sem lerp (~70 ms de atraso)
                 }
                 1 => {
                     // asa: textura rola em subdivisões + tinte do campo
                     m.uv_transform.translation.y =
-                        (mt * subdiv * 0.25 + led.order * 0.13).fract();
+                        (chase_mt * subdiv * 0.25 + led.order * 0.13).fract();
                     let c = mix([1.0, 1.0, 1.0], field, 0.82); // rodada 3: asa na cor do campo, não pastel
-                    let k = (0.50 + 0.55 * wave) * chase_k;
+                    // bass sustentado pulsa as asas; eq_low baixo
+                    // (kill de grave na mão) recolhe asas junto
+                    let k = (0.50 + 0.55 * wave) * chase_k
+                        * (0.65 + 0.75 * bass_i) * eq_low_k.clamp(0.15, 1.20);
                     m.emissive = emissive(c, 0.28 * k); // asa contida: fundo, nao protagonista
                 }
                 _ => {
@@ -1927,7 +2018,7 @@ fn led_chase_and_blinders(
     }
 
     // blinders + strobe controlado
-    let strobe_on = mt < show.strobe_until_beat && music.playing;
+    let strobe_on = mt < show.strobe_until_beat && music.playing && !music.silence;
     let strobe_wave = if strobe_on && (mt * 2.0).fract() < 0.5 {
         1.0
     } else {
@@ -1961,7 +2052,11 @@ fn led_chase_and_blinders(
         // é o que faz o blinder parecer lâmpada de verdade
         // rodada 4: envelope (0.16 + 2.7) -> (0.10 + 1.85): pico
         // no buildup ~7.9 -> ~3.9 HDR, ainda bem acima do bloom
-        let mut k = blinder_base * alt * (0.08 + 1.25 * kick.powf(1.8)) * master; // rodada 5: pico buildup ~3.9 -> ~1.7
+        // kick do instrumento reforça o envelope; eq_low baixo
+        // recolhe os blinders (a mão matou o grave, a luz obedece)
+        let mut k = blinder_base * alt
+            * (0.08 + 0.85 * kick.powf(1.8) + 0.65 * music.instruments.kick.powf(1.5))
+            * master * eq_low_k.clamp(0.20, 1.15);
         if strobe_on {
             k = if strobe_wave > 0.0 {
                 2.4 * preset.strobe_k * master // rodada 5: era 4.2
@@ -1969,8 +2064,9 @@ fn led_chase_and_blinders(
                 0.05
             };
         }
-        // explosão do impacto: todas as lâmpadas juntas, sem alternar
-        k += 1.6 * impact; // rodada 5: era 3.2
+        // explosão do impacto: todas as lâmpadas juntas, sem
+        // alternar (silence_k segura o piloto no blackout)
+        k += 1.6 * impact * show.silence_k;
         // branco quente; no breakdown puxa pra cor do campo
         let c = if st == Show::Breakdown || st == Show::Low {
             mix([1.0, 0.92, 0.80], field, 0.45)
@@ -2023,17 +2119,20 @@ fn led_chase_and_blinders(
     for (w, mut light) in &mut wash {
         // key (3/4) e palco na cor pura do campo; rim (5/6) puxa
         // pro acento p/ separar a borda do fundo da frente
-        let c = match w.idx {
-            1 => mix(field, accent, 0.18),
-            5 | 6 => mix(field, accent, 0.35),
-            _ => field,
+        let base_mix: f32 = match w.idx {
+            1 => 0.18,
+            5 | 6 => 0.35,
+            _ => 0.0,
         };
+        // crossfader: wash do lado audível puxa p/ o acento
+        let wash_u = match w.idx { 0 | 3 | 5 => -0.7, 2 | 4 | 6 => 0.7, _ => 0.0 };
+        let c = mix(field, accent, (base_mix + music.hand.gradient(wash_u)).clamp(0.0, 0.9));
         let target = Color::srgb(c[0], c[1], c[2]);
         light.color = target; // 8.2: sem fade pos-beat (~200 ms); campo pre-transiciona
         let blinder_boost = match st {
-            Show::Drop | Show::High => kick * 0.25, // rodada 5: era 0.70
-            Show::Buildup => kick * 0.15,
-            _ => kick * 0.07,
+            Show::Drop | Show::High => kick * 0.18 + music.instruments.kick * 0.12,
+            Show::Buildup => kick * 0.10 + music.instruments.kick * 0.07,
+            _ => kick * 0.05 + music.instruments.kick * 0.03,
         };
         let strobe_boost = if strobe_on { strobe_wave * 0.18 } else { 0.0 }; // era 0.5
         // ganhos por papel. RODADA 6: wash da multidão -30% —
@@ -2079,7 +2178,7 @@ fn led_chase_and_blinders(
             &mut materials,
             &pool.mat,
             c,
-            (0.18 + 0.16 * energy + 0.10 * kick + 0.25 * impact) * master,
+            (0.18 + 0.16 * energy + 0.06 * kick + 0.08 * bass_i + 0.25 * impact) * master,
             (0.016 + 0.016 * energy + 0.008 * kick) * master,
             (dt * 7.0).min(1.0),
         );
@@ -2136,8 +2235,11 @@ fn screen_procedural(
     // visível), não retângulo clipado somando com os feixes
     // rodada 5: telão -30% (conteúdo legível, não retângulo
     // clipado somando com os feixes na frente do palco)
-    let k = if music.playing {
+    let k = if music.silence {
+        0.30 // telão quase preto: só o contorno do grafismo
+    } else if music.playing {
         (1.35 + kick_env(&music) * (0.25 + 0.45 * music.low)
+            + 0.30 * music.instruments.kick
             + if st == Show::Drop { 0.40 } else { 0.0 }
             + 0.9 * show.impact)
             * show.master
@@ -2384,7 +2486,7 @@ fn fx_particles(
 
     // --- CO2: envelope de escala/alfa por beat ---
     let co2_left = show.co2_until_beat - music.beat_total;
-    let co2_env = if co2_left > 0.0 && music.playing {
+    let co2_env = if co2_left > 0.0 && music.playing && !music.silence {
         // sobe rápido (primeiros 0.3 beats) e desce até o fim
         let total = 2.0;
         let age = total - co2_left;
