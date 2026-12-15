@@ -220,3 +220,10 @@ show3d/
   Screenshot segue impossível na VM — validação visual é do Gabriel.
 - Pacote de teste: `show3d-crowd.zip` (dist/ + bridge/ +
   LEIA-ME-CROWD.txt, porta 8000 como padrão).
+
+## Status de publicação
+
+Publicado no endereço fixo https://gabrielglf.github.io/festival-simulator/
+(GitHub Pages, deploy automático a cada push na main). Ritual de uso:
+dois cliques em `bridge/Festival Simulator.bat`, VirtualDJ tocando,
+versão nova entra com F5.
