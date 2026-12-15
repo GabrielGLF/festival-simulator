@@ -5,7 +5,16 @@ entardecer/noite) que, nas próximas fases, reagirá à música do Gabriel
 no VirtualDJ: público chegando, luzes sincronizadas, hype subindo e
 descendo com o set.
 
-**Estado atual: Fase 8.1 — Refinamento visual por screenshots**: feixes
+**Estado atual: Fase 8.2 — Sincronia dos LEDs**: o telão já pulsava no
+beat, mas LEDs/textos atrasavam por suavizações em tempo de parede
+(wash ~200 ms, LED ~70 ms, cor da pirâmide ~110 ms, HUD 250 ms, redraw
+20 Hz sem alinhar ao beat). Agora: ataque instantâneo com release suave
+em feixes/halos/pools, LED e wash com corte seco, troca de campo de cor
+que TERMINA no downbeat (blend nos últimos 0,5 beat antes da fronteira,
+nos dois modos), redraw de telão/parede na virada do beat (texto pop no
+downbeat) e rótulo de estado do HUD no mesmo frame da declaração.
+Prova em `qa/sync82-*.png` (beat 0.0/0.1/0.5). Fase anterior:
+**Fase 8.1 — Refinamento visual por screenshots**: feixes
 definidos sem lavar o quadro (bug dos cones gigantes corrigido: os cones
 originais eram ressuscitados pela troca de modo), telão LED pontilhado no
 campo de cor do momento com grafismo próprio (sem "ALIVE"), composição
