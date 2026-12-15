@@ -13,8 +13,10 @@ use bevy::render::render_resource::{Extent3d, TextureDimension, TextureFormat};
 use std::f32::consts::PI;
 
 mod crowd;
+mod light;
 mod music;
 use crowd::CrowdPlugin;
+use light::LightPlugin;
 use music::{Music, MusicPlugin};
 
 fn main() {
@@ -37,31 +39,20 @@ fn main() {
                 }),
         )
         .insert_resource(ClearColor(Color::srgb(0.012, 0.014, 0.05)))
-        .add_plugins((MusicPlugin, CrowdPlugin))
+        .add_plugins((MusicPlugin, CrowdPlugin, LightPlugin))
         .add_systems(Startup, setup)
-        .add_systems(
-            Update,
-            (
-                camera_drift,
-                animate_beams,
-                rotate_ferris,
-                sway_flags,
-                pulse_screen,
-                pulse_leds,
-                twinkle_bulbs,
-                bob_dj,
-                wash_react,
-            ),
-        )
+        // Luz, telao, efeitos e camera: Light Engine (src/light.rs).
+        .add_systems(Update, (rotate_ferris, sway_flags, twinkle_bulbs, bob_dj))
         .run();
 }
 
 // ---------- marcadores ----------
 #[derive(Component)]
-struct BeamPivot {
-    phase: f32,
-    base_tilt: f32,
-    mat: Handle<StandardMaterial>,
+pub(crate) struct BeamPivot {
+    pub idx: usize,
+    pub phase: f32,
+    pub base_tilt: f32,
+    pub mat: Handle<StandardMaterial>,
 }
 
 #[derive(Component)]
@@ -73,15 +64,29 @@ struct Flag {
 }
 
 #[derive(Component)]
-struct ScreenMat(Handle<StandardMaterial>);
+pub(crate) struct ScreenMat {
+    pub mat: Handle<StandardMaterial>,
+    pub image: Handle<Image>,
+}
 
 /// Painel LED (torres, asas, faixa da plataforma): pulsa so o brilho
 /// do conteudo no beat. A geometria do palco NUNCA escala/mexe com a
 /// musica (feedback do Gabriel: estrutura rigida, nada gelatinoso).
 #[derive(Component)]
-struct LedPulseMat {
-    mat: Handle<StandardMaterial>,
-    base: LinearRgba,
+pub(crate) struct LedPulseMat {
+    pub mat: Handle<StandardMaterial>,
+    pub base: LinearRgba,
+    /// Posicao na sequencia do chase (0=asa esq ... 4=asa dir).
+    pub order: f32,
+    /// 0 = painel da torre (cor solida), 1 = asa (textura), 2 = faixa.
+    pub kind: u8,
+}
+
+/// Lampada do truss que vira blinder (flash branco no kick/drop).
+#[derive(Component)]
+pub(crate) struct BlinderMat {
+    pub mat: Handle<StandardMaterial>,
+    pub idx: usize,
 }
 
 #[derive(Component)]
@@ -94,8 +99,9 @@ struct BulbMat {
 struct DjFigure;
 
 #[derive(Component)]
-struct WashLight {
-    base_intensity: f32,
+pub(crate) struct WashLight {
+    pub base_intensity: f32,
+    pub idx: usize,
 }
 
 // ---------- texturas geradas em codigo ----------
@@ -358,11 +364,14 @@ fn setup(
     ));
     // wash colorido do palco sobre a pista e a multidao (intensidade
     // moderada: na Fase 1 ele transformava o chao numa laje espelhada)
-    for (x, color) in [
+    for (idx, (x, color)) in [
         (-14.0, Color::srgb(1.0, 0.15, 0.65)),
         (0.0, Color::srgb(0.55, 0.25, 1.0)),
         (14.0, Color::srgb(0.10, 0.75, 1.0)),
-    ] {
+    ]
+    .into_iter()
+    .enumerate()
+    {
         commands.spawn((
             PointLight {
                 color,
@@ -372,6 +381,7 @@ fn setup(
             },
             WashLight {
                 base_intensity: 320_000.0,
+                idx,
             },
             Transform::from_xyz(x, 16.0, -23.0),
         ));
@@ -452,6 +462,8 @@ fn setup(
         LedPulseMat {
             mat: edge_mat,
             base: LinearRgba::new(0.0, 2.2, 2.8, 1.0),
+            order: 2.0,
+            kind: 2,
         },
         Transform::from_xyz(0.0, 2.05, stage_z + 6.5),
     ));
@@ -489,6 +501,8 @@ fn setup(
             LedPulseMat {
                 mat: panel_mat,
                 base: LinearRgba::new(2.4, 0.25, 1.9, 1.0),
+                order: if side < 0.0 { 1.0 } else { 3.0 },
+                kind: 0,
             },
             Transform::from_xyz(tx, 9.0, stage_z + 1.15),
         ));
@@ -542,7 +556,8 @@ fn setup(
         });
         commands.spawn((
             Mesh3d(meshes.add(Sphere::new(0.30).mesh().uv(14, 10))),
-            MeshMaterial3d(lamp),
+            MeshMaterial3d(lamp.clone()),
+            BlinderMat { mat: lamp, idx: i },
             Transform::from_xyz(lx, 17.75, stage_z + 1.35),
         ));
     }
@@ -562,6 +577,8 @@ fn setup(
             LedPulseMat {
                 mat: wing_mat,
                 base: LinearRgba::new(1.5, 1.5, 1.5, 1.0),
+                order: if side < 0.0 { 0.0 } else { 4.0 },
+                kind: 1,
             },
             Transform::from_xyz(side * 23.5, 9.2, stage_z + 1.6)
                 .with_rotation(Quat::from_rotation_y(side * -0.42)),
@@ -569,9 +586,10 @@ fn setup(
     }
 
     // ---- telao LED central ----
+    let screen_image = images.add(screen_texture());
     let screen_mat = materials.add(StandardMaterial {
-        base_color_texture: Some(images.add(screen_texture())),
-        emissive_texture: None,
+        base_color: Color::BLACK,
+        emissive_texture: Some(screen_image.clone()),
         emissive: LinearRgba::new(1.6, 1.6, 1.6, 1.0),
         unlit: true,
         ..default()
@@ -585,7 +603,10 @@ fn setup(
     commands.spawn((
         Mesh3d(meshes.add(Cuboid::new(20.8, 9.8, 0.3))),
         MeshMaterial3d(screen_mat.clone()),
-        ScreenMat(screen_mat),
+        ScreenMat {
+            mat: screen_mat,
+            image: screen_image,
+        },
         Transform::from_xyz(0.0, 9.6, stage_z - 1.25),
     ));
 
@@ -695,6 +716,7 @@ fn setup(
         commands
             .spawn((
                 BeamPivot {
+                    idx: i,
                     phase: i as f32 * 1.05,
                     base_tilt: 0.55,
                     mat: mat.clone(),
@@ -911,47 +933,7 @@ fn setup(
 }
 
 // ---------- animacao ----------
-fn camera_drift(time: Res<Time>, mut q: Query<&mut Transform, With<Camera3d>>) {
-    // Deriva cinematografica lenta e continua. NADA de aproximar no
-    // beat/energia: camera respirando = efeito gelatinoso (feedback
-    // do Gabriel). A reacao a musica fica no conteudo LED e na pista.
-    let t = time.elapsed_secs();
-    for mut tr in &mut q {
-        let x = (t * 0.055).sin() * 5.5;
-        let y = 5.4 + (t * 0.037).sin() * 1.1;
-        let z = 25.0 + (t * 0.021).sin() * 2.2;
-        tr.translation = Vec3::new(x, y, z);
-        tr.look_at(Vec3::new(x * 0.25, 9.2, -30.0), Vec3::Y);
-    }
-}
 
-fn animate_beams(
-    time: Res<Time>,
-    music: Res<Music>,
-    mut q: Query<(&BeamPivot, &mut Transform)>,
-    mut materials: ResMut<Assets<StandardMaterial>>,
-    mut smooth_overall: Local<f32>,
-) {
-    let t = time.elapsed_secs();
-    *smooth_overall += (music.overall - *smooth_overall) * (time.delta_secs() * 2.5).min(1.0);
-    let overall = *smooth_overall;
-    for (beam, mut tr) in &mut q {
-        let sway_z = (t * 0.45 + beam.phase).sin() * 0.38;
-        let sway_x = beam.base_tilt + (t * 0.32 + beam.phase * 1.7).sin() * 0.16;
-        tr.rotation = Quat::from_euler(EulerRot::XYZ, sway_x, 0.0, sway_z);
-        // ciclo de cor lento (hue rotation manual)
-        let hue = (t * 0.03 + beam.phase * 0.16).fract();
-        let c = Color::hsl(hue * 360.0, 0.95, 0.60);
-        if let Some(mut m) = materials.get_mut(&beam.mat) {
-            let lin = c.to_linear();
-            // intensidade dos feixes segue a energia + pulso do beat
-            let k = 0.45 + 1.75 * overall + 0.35 * music.pulse();
-            let alpha = 0.06 + 0.15 * overall + 0.025 * music.pulse();
-            m.base_color = Color::srgba(lin.red, lin.green, lin.blue, alpha);
-            m.emissive = LinearRgba::new(lin.red * k, lin.green * k, lin.blue * k, 1.0);
-        }
-    }
-}
 
 fn rotate_ferris(time: Res<Time>, mut q: Query<&mut Transform, With<FerrisWheel>>) {
     for mut tr in &mut q {
@@ -971,47 +953,7 @@ fn sway_flags(time: Res<Time>, mut q: Query<(&Flag, &mut Transform)>) {
     }
 }
 
-fn pulse_screen(
-    music: Res<Music>,
-    q: Query<&ScreenMat>,
-    mut materials: ResMut<Assets<StandardMaterial>>,
-) {
-    // pulso no beat real (Bridge) ou no demo interno
-    let k = if music.playing {
-        1.38 + music.pulse() * (0.22 + 0.38 * music.overall)
-            + if music.drop { 0.35 } else { 0.0 }
-    } else {
-        1.05
-    };
-    for s in &q {
-        if let Some(mut m) = materials.get_mut(&s.0) {
-            m.emissive = LinearRgba::new(k, k, k, 1.0);
-        }
-    }
-}
 
-fn pulse_leds(
-    music: Res<Music>,
-    q: Query<&LedPulseMat>,
-    mut materials: ResMut<Assets<StandardMaterial>>,
-) {
-    let k = if music.playing {
-        0.82 + music.pulse() * (0.30 + 0.45 * music.overall)
-            + if music.drop { 0.30 } else { 0.0 }
-    } else {
-        0.72
-    };
-    for led in &q {
-        if let Some(mut m) = materials.get_mut(&led.mat) {
-            m.emissive = LinearRgba::new(
-                led.base.red * k,
-                led.base.green * k,
-                led.base.blue * k,
-                1.0,
-            );
-        }
-    }
-}
 
 fn twinkle_bulbs(
     time: Res<Time>,
@@ -1042,14 +984,3 @@ fn bob_dj(time: Res<Time>, music: Res<Music>, mut q: Query<&mut Transform, With<
     }
 }
 
-fn wash_react(
-    time: Res<Time>,
-    music: Res<Music>,
-    mut q: Query<(&WashLight, &mut PointLight)>,
-    mut smooth_overall: Local<f32>,
-) {
-    *smooth_overall += (music.overall - *smooth_overall) * (time.delta_secs() * 2.5).min(1.0);
-    for (wash, mut light) in &mut q {
-        light.intensity = wash.base_intensity * (0.30 + 1.15 * *smooth_overall);
-    }
-}
