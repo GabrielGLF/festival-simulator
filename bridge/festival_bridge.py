@@ -119,17 +119,20 @@ class MusicState:
             "drop_detected": False,    # pulso no instante do drop
             "energy_estimated": True,  # true quando não há análise de áudio real
             "deck": None,
+            "source_timestamp": 0.0,  # quando a fase foi lida na fonte
+            "beat_age_ms": 0.0,       # idade da leitura ao publicar
         }
         # dados brutos das fontes
         self.vdj = {"connected": False, "playing": False, "bpm": 0.0,
                     "beat_phase": 0.0, "beat_number": 0, "deck": None,
-                    "updated_at": 0.0}
+                    "updated_at": 0.0, "beat_ts": 0.0}
         self.audio = {"available": False, "signal": False,
                       "low": 0.0, "mid": 0.0, "high": 0.0, "overall": 0.0,
                       "bpm": 0.0, "beat_phase": 0.0, "beat_number": 0,
                       "updated_at": 0.0}
         self.demo = {"beat_phase": 0.0, "beat_number": 0,
-                     "low": 0.0, "mid": 0.0, "high": 0.0, "overall": 0.0}
+                     "low": 0.0, "mid": 0.0, "high": 0.0, "overall": 0.0,
+                     "updated_at": 0.0}
         # memória do Energy Engine / detector de drop
         self._energy_smooth = 0.0
         self._overall_history = []     # (t, overall)
@@ -187,10 +190,12 @@ def vdj_thread():
                                   do get_beatpos entre consultas)
     """
     bpm_cache = {1: 0.0, 2: 0.0}
+    play_cache = {1: False, 2: False}
     last_beatpos = {1: None, 2: None}
     last_poll = {1: 0.0, 2: 0.0}
     was_connected = False
     next_bpm_poll = 0.0
+    next_play_poll = 0.0
 
     while True:
         if FORCE_DEMO:
@@ -198,19 +203,38 @@ def vdj_thread():
             continue
         try:
             now = time.time()
+            # play/pause muda pouco: consulta a 2,5 Hz, nao a cada ciclo.
+            # Antes eram 4 consultas HTTP sequenciais por ciclo e a fase
+            # chegava velha (100-250 ms) ao jogo: luz atras do kick.
+            if now >= next_play_poll:
+                next_play_poll = now + 0.4
+                for deck in (1, 2):
+                    playing = _parse_bool(vdj_query("deck %d play" % deck))
+                    if playing is not None:
+                        play_cache[deck] = playing
             decks = {}
             for deck in (1, 2):
                 beatpos = _parse_float(vdj_query("deck %d get_beatpos" % deck))
-                playing = _parse_bool(vdj_query("deck %d play" % deck))
-                if beatpos is not None and playing is None:
-                    # inferência: beatpos avançando => tocando
-                    prev, prev_t = last_beatpos[deck], last_poll[deck]
-                    if prev is not None and now > prev_t:
-                        playing = (beatpos - prev) > 0.01
+                # timestamp do instante em que a leitura CHEGOU (a fase
+                # vale para este momento; a fusao projeta ate o agora)
+                read_ts = time.time()
+                playing = play_cache[deck]
+                if beatpos is not None and last_beatpos[deck] is not None:
+                    # beatpos avancando confirma tocando mesmo se o
+                    # script "play" nao responder como esperado; parado
+                    # por mais de 1 s confirma pausa pelo mesmo caminho
+                    if (beatpos - last_beatpos[deck]) > 0.01:
+                        playing = True
+                        play_cache[deck] = True
+                    elif read_ts - last_poll[deck] > 1.0 and \
+                            abs(beatpos - last_beatpos[deck]) < 0.001:
+                        playing = False
+                        play_cache[deck] = False
                 if beatpos is not None:
                     last_beatpos[deck] = beatpos
-                    last_poll[deck] = now
-                decks[deck] = {"beatpos": beatpos, "playing": bool(playing)}
+                    last_poll[deck] = read_ts
+                decks[deck] = {"beatpos": beatpos, "playing": bool(playing),
+                               "read_ts": read_ts}
             if now >= next_bpm_poll:
                 next_bpm_poll = now + 0.5
                 for deck in (1, 2):
@@ -236,7 +260,8 @@ def vdj_thread():
                         bpm=bpm_cache[active],
                         beat_phase=beatpos - math.floor(beatpos),
                         beat_number=int(math.floor(beatpos)),
-                        deck=active, updated_at=now)
+                        deck=active, updated_at=now,
+                        beat_ts=decks[active]["read_ts"])
             else:
                 # conectado, mas nada tocando: mantém último BPM conhecido
                 any_bpm = max(bpm_cache.values())
@@ -248,7 +273,7 @@ def vdj_thread():
                 log("VirtualDJ conectado (NetworkControlPlugin %s:%d)."
                     % (VDJ_HOST, VDJ_PORT))
                 was_connected = True
-            time.sleep(0.1)  # ~10 Hz de fase; o cliente interpola
+            time.sleep(0.033)  # ~25-30 Hz de fase; cliente projeta/interpola
         except Exception:
             if was_connected:
                 log("VirtualDJ desconectou; tentando reconectar em segundo plano.")
@@ -415,7 +440,7 @@ def demo_thread():
         with STATE.lock:
             STATE.demo.update(beat_phase=phase, beat_number=beat_number,
                               low=low, mid=mid, high=high, overall=overall,
-                              state_hint=state_hint)
+                              state_hint=state_hint, updated_at=now)
         time.sleep(0.02)
 
 
@@ -452,18 +477,32 @@ def fusion_thread():
                 phase = vdj["beat_phase"]
                 beat_number = vdj["beat_number"]
                 deck = vdj["deck"]
+                source_ts = vdj.get("beat_ts") or vdj["updated_at"]
             elif source == "audio":
                 playing = True
                 bpm = audio["bpm"]
                 phase = audio["beat_phase"]
                 beat_number = audio["beat_number"]
                 deck = None
+                source_ts = audio["updated_at"]
             else:
                 playing = True
                 bpm = DEMO_BPM
                 phase = demo["beat_phase"]
                 beat_number = demo["beat_number"]
                 deck = None
+                source_ts = demo.get("updated_at") or now
+
+            # PROJECAO DE FASE: a fase lida vale para source_ts; avanca
+            # ate o instante de publicacao para a luz pousar no kick
+            # audivel, nao no kick de 100+ ms atras.
+            beat_age_ms = max(0.0, (now - source_ts) * 1000.0)
+            if playing and bpm and bpm > 20.0 and source_ts > 0:
+                advance = (now - source_ts) * bpm / 60.0
+                if 0.0 <= advance < 2.0:
+                    total = beat_number + phase + advance
+                    beat_number = int(math.floor(total))
+                    phase = total - beat_number
 
             if audio_fresh and source != "demo":
                 low, mid, high = audio["low"], audio["mid"], audio["high"]
@@ -533,12 +572,14 @@ def fusion_thread():
                 overall_energy=round(float(overall), 4),
                 festival_energy=round(float(festival_energy), 1),
                 musical_state=musical, drop_detected=bool(drop),
-                energy_estimated=bool(estimated), deck=deck)
+                energy_estimated=bool(estimated), deck=deck,
+                source_timestamp=round(float(source_ts), 4),
+                beat_age_ms=round(float(beat_age_ms), 1))
 
         if source != last_source:
             log("Fonte de dados ativa: %s" % source)
             last_source = source
-        time.sleep(0.05)  # fusão a 20 Hz
+        time.sleep(0.02)  # fusao a 50 Hz (fase fresca)
 
 
 # ---------------------------------------------------------------------------
