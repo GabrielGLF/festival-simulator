@@ -5,7 +5,23 @@ entardecer/noite) que, nas próximas fases, reagirá à música do Gabriel
 no VirtualDJ: público chegando, luzes sincronizadas, hype subindo e
 descendo com o set.
 
-**Estado atual: Fase 9 — Pacote de sincronia**: silêncio como evento
+**Estado atual: Fase 10 — Lasers coreografados, silêncio conservador,
+telão vivo**: lasers viraram figuras geométricas travadas no grid
+(leque/varredura/túnel/X/paralelos/onda/scan, troca em fronteira de
+compasso/frase chegando formada no downbeat, envelope com ataque no
+beat e respiro entre, chimbal só modula brilho ±10%; densidade por
+estado, dramaturgia por frase) nos dois modos. Silêncio em dois
+estágios e conservador: respiro (dim ~35%) só após ≥2 kicks perdidos
++ ≥1,75 beat/0,85 s quieto, blackout só com ≥2,5 beats E ≥1,35 s —
+entre batidas nunca é silêncio (consenso máximo das fontes + grade de
+kicks esperados; corte pré-drop de 2 beats vira no máximo respiro).
+Telão/parede com repertório de 12 programas procedurais na matriz de
+pontos (losango, equalizador, onda, anéis/túnel, xadrez, listras, sol
+synthwave, radial, constelação, tipografia, espectro circular, chase
+de moldura), famílias por estado, rotação por slot de 8/16 beats com
+wipe no downbeat, escritor único; QA força programa com
+`?qa=1,state=drop,cam=0,program=0..11`. Prova em `qa/fase10-*.png`.
+Fase anterior: **Fase 9 — Pacote de sincronia**: silêncio como evento
 (blackout dramático, chase congelado, explosão no retorno), cada
 instrumento mandando num LED (kick→blinders, caixa→chase, chimbal→laser,
 grave→asas, vocal→texto), luz seguindo a mão (filtro/EQ/crossfader/
