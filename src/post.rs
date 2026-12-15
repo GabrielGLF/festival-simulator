@@ -9,22 +9,13 @@
 //! O que entra:
 //! - Camera: HDR + AgX + exposicao calibrada p/ show noturno +
 //!   color grading filmico (sombras/midtones/highlights) +
-//!   deband dither (o ceu noturno e onde o banding mais aparece).
+//!   deband dither DESLIGADO (suspeito junto do grao nas listras).
 //! - Bloom contido: prefilter com threshold alto, entao so LED /
 //!   laser / blinder (emissive > ~1.5) florescem; ceu, multidao e
-//!   chao nao viram nevoa brilhante. Leve esticada horizontal
-//!   (anamorfico discreto, lente de cinema).
-//! - Vinheta azul-marinho (nao preta pura), aberracao cromatica
-//!   leve nas bordas e distorcao de lente minima — os tres sao o
-//!   "effect stack" nativo do bevy_post_process, um unico passe
-//!   fullscreen antes do tonemapping.
-//! - Grao de filme sutil: nao ha grao nativo no Bevy 0.20, entao
-//!   vai um passe fullscreen proprio via `FullscreenMaterial`
-//!   (caminho oficial do bevy_core_pipeline), DEPOIS do
-//!   tonemapping, como FXAA/SMAA fazem. Shader WGSL simples
-//!   (hash por pixel, sem compute, sem storage buffer): compila
-//!   em WebGL2. Se um dia der problema, remover `FilmGrain` do
-//!   bundle da camera desliga o passe inteiro sem tocar no resto.
+//!   chao nao viram nevoa brilhante. Escala neutra (sem anamorfico).
+//! - SEM vinheta/aberracao/distorcao/grao: o Gabriel viu listras
+//!   verticais do passe de grao no Chrome real e odiou o filtro
+//!   (feedback 15/12). Imagem limpa, sem textura por cima.
 //! - Atmosfera: `DistanceFog` em modo Atmospheric (extincao e
 //!   inscattering por canal — o azul atravessa mais, como no ar
 //!   real) + cartoes de haze aditivos suaves sobre palco/pista
@@ -61,51 +52,33 @@
 //! cameras C/V ou na estrutura rigida do palco: pos e atmosfera
 //! sao camadas por cima da cena, nao animam geometria do palco.
 
-use bevy::asset::{AssetApp as _, RenderAssetUsages};
+use bevy::asset::RenderAssetUsages;
 use bevy::camera::{Exposure, Hdr};
-use bevy::core_pipeline::fullscreen_material::{FullscreenMaterial, FullscreenMaterialPlugin};
 use bevy::core_pipeline::tonemapping::{DebandDither, Tonemapping};
-use bevy::core_pipeline::Core3dSystems;
-use bevy::ecs::schedule::{IntoScheduleConfigs as _, ScheduleConfigs};
-use bevy::ecs::system::BoxedSystem;
 use bevy::light::{CascadeShadowConfig, CascadeShadowConfigBuilder, DirectionalLightShadowMap};
 use bevy::post_process::bloom::{Bloom, BloomCompositeMode, BloomPrefilter};
-use bevy::post_process::effect_stack::{ChromaticAberration, LensDistortion, Vignette};
 use bevy::prelude::*;
-use bevy::render::extract_component::ExtractComponent;
 use bevy::render::render_resource::{Extent3d, ShaderType, TextureDimension, TextureFormat};
 use bevy::render::view::{ColorGrading, ColorGradingGlobal, ColorGradingSection};
-use bevy::render::RenderApp;
-use bevy::shader::{Shader, ShaderRef};
 use std::f32::consts::PI;
-use std::sync::OnceLock;
 
 // ================= parametros ajustaveis =================
 // Um lugar so para calibrar no PC do Gabriel (RTX 5060).
 // Mexer aqui, nao espalhado pelo arquivo.
 
 /// Exposicao EV100. Default do Bevy (Blender) = 9.7. Show noturno
-/// com ambient rebaixado pede ~+0.4 stop: 9.3. Menor = mais claro.
-/// Faixa util aqui: 8.8 (claro, LED estoura) .. 9.8 (fechado).
-pub const EXPOSURE_EV100: f32 = 9.3;
-/// Bloom aditivo pos-threshold. 0.12 = halo presente sem lavar.
+/// 7.8 apos a foto real do Gabriel (15/12): 9.3 deixou a cena
+/// quase preta. Menor = mais claro; nao fechar de novo sem foto.
+pub const EXPOSURE_EV100: f32 = 7.8;
+/// Bloom aditivo pos-threshold. 0.08 = halo presente sem lavar.
 /// Faixa util: 0.06 (discreto) .. 0.20 (showzao, comeca a lavar).
-pub const BLOOM_INTENSITY: f32 = 0.12;
+pub const BLOOM_INTENSITY: f32 = 0.08;
 /// So o que passa disso (HDR linear) floresce. LED/laser/blinder
 /// tem emissive 1.5..2.8; ceu/multidao ficam abaixo de 1.
-pub const BLOOM_THRESHOLD: f32 = 0.9;
-/// Vinheta: 0 = nada, 1 = cantos na cor da vinheta.
-pub const VIGNETTE_INTENSITY: f32 = 0.38;
-/// Aberracao cromatica (fracao da tela). Default do Bevy 0.02 e
-/// efeito de terror; 0.0035 da ~3 px de franja no canto em 1080p.
-pub const CHROMATIC_ABERRATION: f32 = 0.0035;
-/// Grao de filme (display-referred, pos-tonemapping).
-/// 0.018 = textura de filme sutil; acima de 0.03 vira ruido de TV.
-pub const FILM_GRAIN_INTENSITY: f32 = 0.018;
-/// Ambient da camera (substitui o GlobalAmbientLight default de
-/// 80 branco, que lava a noite). Azul-violeta fraco = ceu noturno
-/// rebatendo; quem ilumina de verdade e wash + luar.
-pub const AMBIENT_BRIGHTNESS: f32 = 22.0;
+pub const BLOOM_THRESHOLD: f32 = 1.05;
+/// Ambient da camera: 185 apos a foto real (22 = multidao/palco
+/// invisiveis). Azul-violeta de ceu noturno rebatendo + wash.
+pub const AMBIENT_BRIGHTNESS: f32 = 185.0;
 /// Tamanho do mapa de sombra direcional SE um dia ligar
 /// (`moonlight`). 1024 = teto sensato p/ 1 cascata em WebGL2.
 pub const SHADOW_MAP_SIZE: usize = 1024;
@@ -116,27 +89,14 @@ pub struct PostPlugin;
 
 impl Plugin for PostPlugin {
     fn build(&self, app: &mut App) {
-        // Shader do grao: criado em codigo (sem asset externo) e
-        // guardado num OnceLock porque `FullscreenMaterial::
-        // fragment_shader()` e uma fn estatica, sem acesso ao App.
-        // O handle forte no OnceLock mantem o asset vivo.
-        // NAO chamar init_asset::<Shader>(): o DefaultPlugins ja
-        // inicializa Assets<Shader> com os shaders internos; reinicializar
-        // apaga os internos e o render panica (index out of bounds).
-        let handle = app
-            .world_mut()
-            .resource_mut::<Assets<Shader>>()
-            .add(Shader::from_wgsl(FILM_GRAIN_WGSL, "post/film_grain.wgsl"));
-        let _ = FILM_GRAIN_SHADER.set(handle);
-
-        app.add_plugins(FullscreenMaterialPlugin::<FilmGrain>::default())
+        app
             // Pronto para o dia em que ligarem a sombra do luar;
             // sem `shadow_maps_enabled` nao custa nada.
             .insert_resource(DirectionalLightShadowMap {
                 size: SHADOW_MAP_SIZE,
             })
             .add_systems(Startup, spawn_atmosphere)
-            .add_systems(Update, (animate_haze, update_film_grain));
+            .add_systems(Update, animate_haze);
     }
 }
 
@@ -170,24 +130,24 @@ pub fn cinematic_camera() -> impl Bundle {
                 tint: 0.004,
                 hue: 0.0,
                 // Pos-tonemapping: devolve a saturacao que o AgX tira.
-                post_saturation: 1.12,
+                post_saturation: 1.02,
                 midtones_range: 0.15..0.75,
             },
             shadows: ColorGradingSection {
-                saturation: 1.05,
-                contrast: 1.06,
+                saturation: 1.0,
+                contrast: 0.98,
                 gamma: 1.0,
                 gain: 1.0,
                 // Lift levemente negativo: preto de verdade no
                 // fundo, sem esmagar a multidao em silhueta total.
-                lift: -0.002,
+                lift: 0.035,
             },
             midtones: ColorGradingSection {
-                saturation: 1.08,
-                contrast: 1.04,
-                gamma: 1.0,
-                gain: 1.0,
-                lift: 0.0,
+                saturation: 1.02,
+                contrast: 1.0,
+                gamma: 1.08,
+                gain: 1.05,
+                lift: 0.012,
             },
             highlights: ColorGradingSection {
                 // Highlights um pouco menos saturados: LED branco
@@ -215,32 +175,7 @@ pub fn cinematic_camera() -> impl Bundle {
             // Anamorfico discreto: halo espalha mais na horizontal,
             // como lente de cinema/TV de show. Nao exagerar: acima
             // de ~1.4 vira o preset ANAMORPHIC (4.0) e borra tudo.
-            scale: Vec2::new(1.15, 0.9),
-        },
-        Vignette {
-            intensity: VIGNETTE_INTENSITY,
-            radius: 1.05,
-            smoothness: 1.6,
-            roundness: 1.15,
-            center: Vec2::new(0.5, 0.48),
-            edge_compensation: 0.85,
-            // Azul-marinho quase preto: vinheta preta pura em cena
-            // azulada aparece como mancha; esta some no ceu.
-            color: Color::srgb(0.004, 0.005, 0.02),
-        },
-        ChromaticAberration {
-            color_lut: None,
-            intensity: CHROMATIC_ABERRATION,
-            max_samples: 6,
-        },
-        LensDistortion {
-            // Barril minimo de lente real. Zerar se incomodar nas
-            // torres retas das bordas.
-            intensity: 0.06,
-            scale: 1.005,
-            multiplier: Vec2::ONE,
-            center: Vec2::splat(0.5),
-            edge_curvature: 0.0,
+            scale: Vec2::ONE,
         },
         // Fog atmosferico: extincao/inscattering por canal.
         // Densidades pensadas p/ escala da cena: palco a ~66 m da
@@ -249,10 +184,10 @@ pub fn cinematic_camera() -> impl Bundle {
         // Azul extingue menos e espalha mais = distancia azulada,
         // como no ar real (e o oposto do fog cinza de jogo velho).
         DistanceFog {
-            color: Color::srgb(0.055, 0.045, 0.16),
+            color: Color::srgb(0.10, 0.09, 0.24),
             falloff: FogFalloff::Atmospheric {
-                extinction: Vec3::new(0.00135, 0.00125, 0.00105),
-                inscattering: Vec3::new(0.00075, 0.00085, 0.00130),
+                extinction: Vec3::new(0.00065, 0.00060, 0.00052),
+                inscattering: Vec3::new(0.00110, 0.00115, 0.00170),
             },
             // Brilho direcional sutil (halo quando a camera olha
             // na direcao do luar). Magenta contido, clima de show.
@@ -261,14 +196,13 @@ pub fn cinematic_camera() -> impl Bundle {
         },
         Msaa::Sample4,
         AmbientLight {
-            color: Color::srgb(0.35, 0.42, 0.85),
+            color: Color::srgb(0.55, 0.62, 0.95),
             brightness: AMBIENT_BRIGHTNESS,
             affects_lightmapped_meshes: true,
         },
         // Ja e o default registrado p/ Camera3d; explicito porque
         // ceu noturno sem dither = faixas de cor visiveis.
-        DebandDither::Enabled,
-        FilmGrain::default(),
+        DebandDither::Disabled,
     )
 }
 
@@ -292,8 +226,8 @@ pub fn clear_color() -> Color {
 /// pouco do pe (peter-panning) — blob shadow embaixo disfarca.
 pub fn moonlight() -> DirectionalLight {
     DirectionalLight {
-        color: Color::srgb(0.45, 0.58, 1.0),
-        illuminance: 700.0,
+        color: Color::srgb(0.62, 0.72, 1.0),
+        illuminance: 4200.0,
         shadow_maps_enabled: false,
         shadow_depth_bias: 0.03,
         shadow_normal_bias: 2.2,
@@ -314,125 +248,6 @@ pub fn moon_shadow_config() -> CascadeShadowConfig {
     }
     .build()
 }
-
-// ================= grao de filme =================
-
-static FILM_GRAIN_SHADER: OnceLock<Handle<Shader>> = OnceLock::new();
-
-/// Grao de filme sutil, pos-tonemapping (display-referred, como
-/// grao de verdade aparece na copia final). Componente = uniform
-/// do shader; `time` e atualizado pelo PostPlugin a 24 quadros/s
-/// (grao de cinema troca por frame de filme, nao a 144 Hz).
-#[derive(Component, Clone, Copy, ExtractComponent, ShaderType)]
-#[extract_app(RenderApp)]
-pub struct FilmGrain {
-    /// Forca do grao. Ver FILM_GRAIN_INTENSITY.
-    pub intensity: f32,
-    /// Quadro do grao (0..1023, ciclico). Nao mexer na mao.
-    pub time: f32,
-    /// Quanto o grao reforca nas sombras (filme granula mais no
-    /// escuro). 0 = uniforme; 0.6 = padrao daqui.
-    pub shadow_boost: f32,
-    pub _pad: f32,
-}
-
-impl Default for FilmGrain {
-    fn default() -> Self {
-        Self {
-            intensity: FILM_GRAIN_INTENSITY,
-            time: 0.0,
-            shadow_boost: 0.6,
-            _pad: 0.0,
-        }
-    }
-}
-
-impl FullscreenMaterial for FilmGrain {
-    fn fragment_shader() -> ShaderRef {
-        FILM_GRAIN_SHADER
-            .get()
-            .expect("FilmGrain exige post::PostPlugin adicionado ao App")
-            .clone()
-            .into()
-    }
-
-    fn schedule_configs(system: ScheduleConfigs<BoxedSystem>) -> ScheduleConfigs<BoxedSystem> {
-        // Depois do tonemapping (como FXAA/SMAA): grao em cima da
-        // imagem final, nao amplificado pela curva do AgX.
-        system
-            .in_set(Core3dSystems::PostProcess)
-            .after(bevy::core_pipeline::tonemapping::tonemapping)
-    }
-}
-
-fn update_film_grain(time: Res<Time>, mut q: Query<&mut FilmGrain, With<Camera3d>>) {
-    // 24 fps de grao, ciclico em 1024 quadros p/ o hash nao
-    // degradar com numeros grandes em f32.
-    let frame = (time.elapsed_secs() * 24.0).floor() % 1024.0;
-    for mut grain in &mut q {
-        grain.time = frame;
-    }
-}
-
-// Bindings conforme o layout do FullscreenMaterialPlugin:
-// 0 = textura fonte, 1 = sampler, 2 = uniform do componente.
-// WGSL puro (sem imports wesl), sem compute/storage: WebGL2 ok.
-const FILM_GRAIN_WGSL: &str = r#"
-struct FilmGrainSettings {
-    intensity: f32,
-    time: f32,
-    shadow_boost: f32,
-    _pad: f32,
-}
-
-@group(0) @binding(0) var source_texture: texture_2d<f32>;
-@group(0) @binding(1) var source_sampler: sampler;
-@group(0) @binding(2) var<uniform> settings: FilmGrainSettings;
-
-struct FullscreenVertexOutput {
-    @builtin(position) position: vec4<f32>,
-    @location(0) uv: vec2<f32>,
-}
-
-fn hash(p: vec2<f32>) -> f32 {
-    var q = fract(p * vec2<f32>(123.34, 456.21));
-    q += dot(q, q + 45.32);
-    return fract(q.x * q.y);
-}
-
-@fragment
-fn fragment(in: FullscreenVertexOutput) -> @location(0) vec4<f32> {
-    let color = textureSample(source_texture, source_sampler, in.uv);
-    if (settings.intensity <= 0.0) {
-        return color;
-    }
-    let dims = vec2<f32>(textureDimensions(source_texture));
-    let pixel = floor(in.uv * dims);
-    let seed = pixel + vec2<f32>(settings.time * 17.0, settings.time * 29.0);
-
-    // Grao majoritariamente monocromatico, com um fio de cor
-    // (filme colorido granula por camada). Hashes deslocados
-    // por canal, misturados com o hash comum.
-    let mono = hash(seed) - 0.5;
-    let grain = vec3<f32>(
-        mix(mono, hash(seed + vec2<f32>(11.0, 7.0)) - 0.5, 0.35),
-        mix(mono, hash(seed + vec2<f32>(23.0, 3.0)) - 0.5, 0.35),
-        mix(mono, hash(seed + vec2<f32>(5.0, 19.0)) - 0.5, 0.35),
-    );
-
-    // Mais grao nas sombras/meios, menos nos highlights
-    // (blinder branco nao deve virar chuvisco).
-    let luma = dot(color.rgb, vec3<f32>(0.2126, 0.7152, 0.0722));
-    let weight = mix(
-        1.0 + settings.shadow_boost,
-        0.35,
-        smoothstep(0.0, 0.85, luma),
-    );
-
-    let rgb = color.rgb + grain * (2.0 * settings.intensity * weight);
-    return vec4<f32>(rgb, color.a);
-}
-"#;
 
 // ================= ceu noturno procedural =================
 
@@ -680,7 +495,7 @@ fn spawn_atmosphere(
     // O da multidao e mais leve: e uma elipse enorme, alpha alto
     // viraria mancha escura no meio da pista.
     let crowd_blob_mat = materials.add(StandardMaterial {
-        base_color: Color::srgba(0.0, 0.0, 0.02, 0.34),
+        base_color: Color::srgba(0.0, 0.0, 0.02, 0.14),
         base_color_texture: Some(radial.clone()),
         unlit: true,
         alpha_mode: AlphaMode::Blend,
@@ -689,7 +504,7 @@ fn spawn_atmosphere(
         ..default()
     });
     let blob_mat = materials.add(StandardMaterial {
-        base_color: Color::srgba(0.0, 0.0, 0.02, 0.55),
+        base_color: Color::srgba(0.0, 0.0, 0.02, 0.28),
         base_color_texture: Some(radial),
         unlit: true,
         alpha_mode: AlphaMode::Blend,
