@@ -60,6 +60,10 @@
 </div>
 <script>
   // Modo visual inicial por URL (?mode=piramide), lido pelo jogo.
+  window.__festivalQa = (function () {
+    try { return new URLSearchParams(location.search).get('qa') || ''; }
+    catch (e) { return ''; }
+  })();
   window.__festivalStartMode = (function () {
     try { return new URLSearchParams(location.search).get('mode') || ''; }
     catch (e) { return ''; }
