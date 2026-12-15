@@ -3,7 +3,7 @@
 //! Objetivo: pessoas críveis à noite, vistas majoritariamente de costas
 //! contra o wash do palco — silhueta humana, roupa com sombreamento,
 //! cabelo/boné com volume, movimento com peso e defasagem — sem nenhum
-//! asset binário e mantendo as 700 pessoas e todos os comportamentos
+//! asset binário e mantendo todos os comportamentos
 //! das fases anteriores (chegada caminhando com energia acumulada,
 //! pulo no beat, mãos no buildup, reação coletiva no drop,
 //! lanterninhas no breakdown, variação individual).
@@ -36,16 +36,32 @@
 //!   do pulo, pouso com squash, aceno com cotovelo atrasado, caminhada
 //!   com balanço de perna/braço e corpo virado para a direção do passo.
 //!
-//! Custo estimado (700 pessoas, distribuição típica ~20% perto /
-//! 35% meio / 45% longe): ~4.600 entidades no total (parecido com as
-//! ~4.300 da Fase 2), ~700–800 mil triângulos (~3,5× a Fase 2 —
-//! folgado para a RTX 5060, é o preço da silhueta orgânica), e draws
-//! instanciados limitados pelos variants em cache (teto ~360 grupos
-//! mesh+material, típico ~300; nem todo look aparece em todo LOD).
-//! CPU por frame: ~700 avaliações de pose (dezenas de senos cada) +
-//! escrita de transforms das partes — barato para o wasm. Se um PC
-//! fraco sofrer, as alavancas são `CROWD_COUNT`, `LOOKS` e os limiares
-//! de LOD em `spawn_crowd` (nesta ordem de impacto visual).
+//! Massa (rodada 2, pós-foto iter1): na frontal a multidão lia como
+//! vazio preto com pontinhos — albedo esmagado (costas sem wash
+//! direto não devolviam nada), gente demais junto à grade (56 m,
+//! sub-pixel) e trapézio estreito atrás deixando os lados do quadro
+//! vazios. Correções sem subir contagem: albedo de roupa/pele/cabelo
+//! de volta perto do real (silhueta vem da luz, não de cor preta),
+//! lift de bounce assado nas costas/topo, roughness 0,65 +
+//! reflectance 0,85 p/ rim especular do wash, respiro emissivo
+//! azulado mínimo, celulares maiores/HDR e filmando também no
+//! high/drop, trapézio mais largo (22/16,5 m) com pico de densidade
+//! no miolo z≈9 (onde a pessoa tem tamanho na frontal), escala um
+//! fio maior/larga, pista nascendo ~85% cheia e piso de mãos no ar
+//! no high. Limiares de LOD recuados (perto z>20, meio z>1) p/ o
+//! miolo mais populoso não inflar o total de entidades.
+//!
+//! Custo estimado (1.600 pessoas, ~11% perto / 48% meio / 41% longe,
+//! simulado na rodada 2): ~9.000 entidades (celulares a mais
+//! incluídos), ~1,5 milhão de triângulos (antes
+//! ~0,75 M — folgado para a RTX 5060 em WebGL2; o gargalo é CPU) e
+//! draws instanciados ~280 grupos mesh+material (LOOKS caiu de 20
+//! para 14 e o LOD meio fundiu tronco+cabeça, compensando a contagem).
+//! CPU por frame: 1.600 avaliações de pose + transforms de ~6.500
+//! partes; os springs usam fator pré-computado por frame (sem 17
+//! `exp` por pessoa) e a sombra de contato ficou só no LOD perto.
+//! Se um PC fraco sofrer, as alavancas são `CROWD_COUNT`, `LOOKS` e
+//! os limiares de LOD em `spawn_crowd` (nesta ordem de impacto).
 //!
 //! Chegada do público (inalterado): um nível de multidão (0..1)
 //! acumula com a energia do set; cada pessoa tem um limiar de chegada
@@ -63,11 +79,11 @@ use std::collections::HashMap;
 use std::f32::consts::{PI, TAU};
 
 /// Pessoas na pista (teto). Ajustável: baixar se um PC fraco sofrer.
-pub const CROWD_COUNT: usize = 700;
+pub const CROWD_COUNT: usize = 1600;
 /// Looks fechados (combinações roupa/pele/cabelo). Mais looks =
-/// mais grupos de draw instanciado; 20 × 2 arquétipos já lê variado
-/// à noite com escala/pose individuais por cima.
-const LOOKS: usize = 20;
+/// mais grupos de draw instanciado; em silhueta escura 14 × 2
+/// arquétipos já lê variado, e o corte compensa a contagem maior.
+const LOOKS: usize = 14;
 
 // ---------- RNG determinístico (sem crate extra) ----------
 struct Rng(u64);
@@ -191,10 +207,20 @@ struct CrowdState {
     drop_timer: f32,
 }
 
+/// Nível inicial do set: a pista já nasce cheia (~85% visível, ver
+/// `visible_fraction`); a chegada caminhando vale para o restante e
+/// para o crescimento até lotar — ninguém espera a pista encher do
+/// zero a cada load.
+const INITIAL_LEVEL: f32 = 0.72;
+
+fn visible_fraction(level: f32) -> f32 {
+    0.45 + 0.55 * level
+}
+
 impl Default for CrowdState {
     fn default() -> Self {
         Self {
-            level: 0.38,
+            level: INITIAL_LEVEL,
             drop_timer: 0.0,
         }
     }
@@ -211,10 +237,18 @@ impl Plugin for CrowdPlugin {
 }
 
 // ---------- paletas e looks ----------
-// Cores sRGB dessaturadas de roupa real à noite: maioria escura/neutra
-// (silhueta), uma minoria clara (pega o wash e vira ponto de luz na
-// massa) e poucas saturadas. A paleta neon da Fase 2 lia "cartoon"
-// porque tudo tinha a mesma saturação e emissivo chapado.
+// Paleta-base de roupa real; toda cor passa por `silhouette`, mas
+// só com um leve escurecimento/dessaturação (rodada 2: o corte
+// anterior — lum_k 0,40/0,58 — afundava a massa em preto absoluto
+// na frontal, porque as costas não recebem wash direto, só luar/
+// ambient fracos, e o topo da cabeça/ombro não tinha albedo para
+// devolver o rim colorido). Quem faz a silhueta é a geometria da
+// luz (wash de frente, costas em sombra), não albedo esmagado:
+// roupa escura continua escura, mas pega a cor do palco no rim e
+// as costas leem como massa azulada contra o preto, como no
+// alive2007. O lift assimétrico assado no vertex color (costas/
+// topo mais claros, frente mais escura — ver Builder) simula o
+// bounce do chão/público sem emissivo chapado.
 type Rgb = [f32; 3];
 
 const SHIRTS: &[Rgb] = &[
@@ -262,8 +296,8 @@ const SKINS: &[Rgb] = &[
 ];
 
 const HAIRS: &[Rgb] = &[
-    [0.04, 0.035, 0.03], // preto
-    [0.13, 0.08, 0.05],  // castanho escuro
+    [0.10, 0.085, 0.07], // preto (piso p/ o rim desenhar a cabeça)
+    [0.18, 0.12, 0.08],  // castanho escuro
     [0.30, 0.18, 0.10],  // castanho
     [0.48, 0.32, 0.18],  // castanho claro
     [0.72, 0.56, 0.34],  // loiro
@@ -305,12 +339,32 @@ struct Look {
     cap: Rgb,
 }
 
+/// Escurece (`lum_k`) e dessatura (`sat_keep` = fração do desvio em
+/// relação à luminância que sobrevive) uma cor sRGB.
+fn silhouette(c: Rgb, lum_k: f32, sat_keep: f32) -> Rgb {
+    let l = 0.2126 * c[0] + 0.7152 * c[1] + 0.0722 * c[2];
+    [
+        (l + (c[0] - l) * sat_keep) * lum_k,
+        (l + (c[1] - l) * sat_keep) * lum_k,
+        (l + (c[2] - l) * sat_keep) * lum_k,
+    ]
+}
+
 fn make_looks(rng: &mut Rng) -> Vec<Look> {
     (0..LOOKS)
         .map(|i| {
             // cicla a paleta de camisetas com deslocamento p/ garantir
             // cobertura (branco/preto/claros presentes), resto sorteado
-            let shirt = SHIRTS[(i * 5 + rng.pick(3)) % SHIRTS.len()];
+            let shirt_raw = SHIRTS[(i * 5 + rng.pick(3)) % SHIRTS.len()];
+            let shirt_lum =
+                0.2126 * shirt_raw[0] + 0.7152 * shirt_raw[1] + 0.0722 * shirt_raw[2];
+            // claras (branco/creme/menta/céu) seguram mais luz p/ o wash;
+            // escuras sobem o bastante p/ o rim colorido aparecer
+            let shirt = silhouette(
+                shirt_raw,
+                if shirt_lum > 0.65 { 0.88 } else { 0.72 },
+                0.58,
+            );
             let sleeve = rng.weighted(&[0.52, 0.20, 0.18, 0.10]) as u8;
             let bottom = rng.weighted(&[0.46, 0.30, 0.14, 0.10]) as u8;
             let bottom_color = match bottom {
@@ -322,14 +376,26 @@ fn make_looks(rng: &mut Rng) -> Vec<Look> {
                 shirt,
                 sleeve,
                 bottom,
-                bottom_color,
-                shoe: SHOES[rng.weighted(&[0.42, 0.28, 0.14, 0.08, 0.08])],
-                skin: SKINS[rng.weighted(&[0.16, 0.20, 0.20, 0.17, 0.13, 0.09, 0.05])],
+                bottom_color: silhouette(bottom_color, 0.66, 0.55),
+                shoe: silhouette(
+                    SHOES[rng.weighted(&[0.42, 0.28, 0.14, 0.08, 0.08])],
+                    0.72,
+                    0.60,
+                ),
+                skin: silhouette(
+                    SKINS[rng.weighted(&[0.16, 0.20, 0.20, 0.17, 0.13, 0.09, 0.05])],
+                    0.80,
+                    0.60,
+                ),
                 hair_style: rng.weighted(&[
                     0.26, 0.20, 0.10, 0.10, 0.07, 0.08, 0.09, 0.05, 0.05,
                 ]) as u8,
-                hair: HAIRS[rng.weighted(&[0.30, 0.26, 0.18, 0.10, 0.08, 0.03, 0.03, 0.02])],
-                cap: CAPS[rng.pick(CAPS.len())],
+                hair: silhouette(
+                    HAIRS[rng.weighted(&[0.30, 0.26, 0.18, 0.10, 0.08, 0.03, 0.03, 0.02])],
+                    0.85,
+                    0.55,
+                ),
+                cap: silhouette(CAPS[rng.pick(CAPS.len())], 0.70, 0.55),
             }
         })
         .collect()
@@ -464,7 +530,9 @@ impl Builder {
                 let a = j as f32 / seg as f32 * TAU;
                 let (s, c) = a.sin_cos();
                 let p = Vec3::new(rx * c, y, cz + rz * s);
-                let ang_shade = 0.90 + 0.10 * (0.5 + 0.5 * s);
+                // bounce assado: costas (+Z) claras, frente escura
+                // (a frente já recebe o wash direto do palco)
+                let ang_shade = 0.82 + 0.38 * (0.5 + 0.5 * s);
                 let uv = Vec2::new(j as f32 / seg as f32, i as f32 / (n - 1).max(1) as f32);
                 self.vert(p, uv, vcol(color, shade * ang_shade));
             }
@@ -521,7 +589,7 @@ impl Builder {
                 let (s, c) = ang.sin_cos();
                 let dir = u * c + v * s;
                 // costas (+Z) um pouco mais claras, como no tube_y
-                let ang_shade = 0.92 + 0.08 * (0.5 + 0.5 * dir.z);
+                let ang_shade = 0.85 + 0.30 * (0.5 + 0.5 * dir.z);
                 let uv = Vec2::new(j as f32 / seg as f32, t);
                 self.vert(center + dir * r, uv, vcol(color, shade * ang_shade));
             }
@@ -577,9 +645,10 @@ impl Builder {
                     let dir = (p - center).normalize_or_zero();
                     p += dir * (h - 0.5) * 2.0 * noise;
                 }
-                // parte de baixo mais escura (AO sob queixo/capuz/tênis)
-                let under = 0.78 + 0.22 * (0.5 + 0.5 * sp);
-                let ang_shade = 0.92 + 0.08 * (0.5 + 0.5 * s * cp);
+                // topo claro (pega o rim do wash), parte de baixo em
+                // AO (sob queixo/capuz/tênis); costas com bounce
+                let under = 0.72 + 0.50 * (0.5 + 0.5 * sp);
+                let ang_shade = 0.88 + 0.24 * (0.5 + 0.5 * s * cp);
                 let uv = Vec2::new(j as f32 / seg as f32, i as f32 / rings as f32);
                 self.vert(p, uv, vcol(color, shade * under * ang_shade));
             }
@@ -611,7 +680,8 @@ fn bottom_kind(arch: usize, look: &Look) -> u8 {
 fn build_shoe(b: &mut Builder, off: Vec3, look: &Look, seg: u32) {
     // tênis: sola clara achatada + cabedal com biqueira para -Z
     let seg = seg.saturating_sub(2).max(4);
-    let sole = [0.82, 0.82, 0.80];
+    // sola escura: a branca virava fileira de pontinhos na massa
+    let sole = [0.38, 0.38, 0.37];
     b.ellipsoid(
         off + Vec3::new(0.0, -0.905, -0.038),
         Vec3::new(0.056, 0.020, 0.135),
@@ -916,10 +986,10 @@ fn build_forearm(b: &mut Builder, off: Vec3, look: &Look, seg: u32) {
     // mão achatada, dedos para baixo
     b.ellipsoid(
         off + Vec3::new(0.0, -0.312, -0.004),
-        Vec3::new(0.033, 0.056, 0.019),
+        Vec3::new(0.038, 0.064, 0.022),
         look.skin,
         0.97,
-        seg - 2,
+        (seg - 2).max(4),
         4,
         0.0,
     );
@@ -947,11 +1017,12 @@ fn build_mesh_set(
     torso_head: &(Handle<Mesh>, Handle<Mesh>),
 ) -> MeshSet {
     let arch = &ARCHS[arch_i];
-    // segmentos por LOD: perto 10/8, meio 10/7, longe 7/6 (tronco/membro)
+    // segmentos por LOD: perto 10/8, meio 8/6, longe 6/5 (tronco/membro);
+    // o corte no meio/longe paga a contagem maior sem perder silhueta
     let (seg_body, seg_limb) = match lod {
         0 => (10, 8),
-        1 => (10, 7),
-        _ => (7, 6),
+        1 => (8, 6),
+        _ => (6, 5),
     };
     let mut b = Builder::new();
     build_pelvis(&mut b, Vec3::ZERO, arch, arch_i, look, seg_body);
@@ -968,10 +1039,11 @@ fn build_mesh_set(
     let lower = meshes.add(b.finish());
 
     // corpo fundido (longe): tudo numa geometria só, segmentos menores
+    // (tronco/cabeça seguram 7: são a silhueta que se lê de longe)
     let mut b = Builder::new();
-    build_pelvis(&mut b, Vec3::new(0.0, HIP_Y, 0.0), arch, arch_i, look, 7);
-    build_leg(&mut b, Vec3::new(-arch.hip_x, HIP_Y, 0.0), arch, arch_i, look, 6);
-    build_leg(&mut b, Vec3::new(arch.hip_x, HIP_Y, 0.0), arch, arch_i, look, 6);
+    build_pelvis(&mut b, Vec3::new(0.0, HIP_Y, 0.0), arch, arch_i, look, 6);
+    build_leg(&mut b, Vec3::new(-arch.hip_x, HIP_Y, 0.0), arch, arch_i, look, 5);
+    build_leg(&mut b, Vec3::new(arch.hip_x, HIP_Y, 0.0), arch, arch_i, look, 5);
     build_torso(&mut b, Vec3::new(0.0, TORSO_Y, 0.0), arch, look, 7);
     build_head(&mut b, Vec3::new(0.0, NECK_Y, 0.0), look, 7);
     let body = meshes.add(b.finish());
@@ -999,8 +1071,8 @@ fn build_mesh_set(
         b.limb(elbow, wrist, &[(0.0, 0.042), (0.35, 0.045), (1.0, 0.029)],
                look.skin, 0.98, seg_limb, false, false);
     }
-    b.ellipsoid(wrist + Vec3::new(0.0, -0.042, -0.014), Vec3::new(0.033, 0.056, 0.019),
-                look.skin, 0.97, seg_limb - 2, 4, 0.0);
+    b.ellipsoid(wrist + Vec3::new(0.0, -0.042, -0.014), Vec3::new(0.038, 0.064, 0.022),
+                look.skin, 0.97, (seg_limb - 2).max(4), 4, 0.0);
     let arm = meshes.add(b.finish());
 
     MeshSet {
@@ -1042,14 +1114,14 @@ fn make_image(w: u32, h: u32, px: impl Fn(u32, u32) -> [u8; 4]) -> Image {
 fn fabric_texture() -> Image {
     make_image(128, 128, |x, y| {
         let u = x as f32 / 128.0;
-        let fold = 0.93 + 0.07 * (u * TAU * 9.0).sin().abs();
-        let fold2 = 0.97 + 0.03 * (u * TAU * 23.0 + 1.7).sin();
+        let fold = 0.965 + 0.035 * (u * TAU * 9.0).sin().abs();
+        let fold2 = 0.985 + 0.015 * (u * TAU * 23.0 + 1.7).sin();
         let grain = (((x.wrapping_mul(374_761_393) ^ y.wrapping_mul(668_265_263)) % 1000)
             as f32
             / 1000.0
             - 0.5)
             * 0.05;
-        let v = ((fold * fold2 + grain).clamp(0.80, 1.0) * 255.0) as u8;
+        let v = ((fold * fold2 + grain).clamp(0.90, 1.0) * 255.0) as u8;
         [v, v, v, 255]
     })
 }
@@ -1077,20 +1149,30 @@ fn spawn_crowd(
     let looks = make_looks(&mut rng);
 
     // Um material para todo o corpo: a cor vem da vertex color, o
-    // tecido da textura, e a luz é a da cena (wash + luar). Emissivo
-    // só um respiro azulado de céu para o preto não virar buraco.
+    // tecido da textura, e a luz é a da cena (wash + luar).
+    // Roughness 0,65 + reflectance alta = rim especular do wash
+    // atrás desenhando ombros/cabeça/braços erguidos (a 0,92 o
+    // fresnel espalhava e a silhueta não tinha contorno); continua
+    // difuso-dominante, sem cara de couro molhado no close.
+    // Emissivo: só um respiro azulado de céu/bounce (<< threshold
+    // do bloom) p/ a massa não virar buraco preto onde nem luar
+    // chega — quem tinge de verdade é o wash no albedo/rim.
     let body_mat = materials.add(StandardMaterial {
         base_color: Color::WHITE,
         base_color_texture: Some(images.add(fabric_texture())),
-        emissive: LinearRgba::new(0.0025, 0.0035, 0.0075, 1.0),
-        perceptual_roughness: 0.88,
+        emissive: LinearRgba::new(0.012, 0.016, 0.032, 1.0),
+        perceptual_roughness: 0.65,
+        reflectance: 0.85,
         metallic: 0.0,
         ..default()
     });
-    let phone_mesh = meshes.add(Cuboid::new(0.075, 0.15, 0.012));
+    // celular = pontinho HDR: um fio maior que o real (a 30-50 m o
+    // tamanho real some sub-pixel) e emissivo bem acima do
+    // threshold do bloom p/ florescer como lanterninha legível
+    let phone_mesh = meshes.add(Cuboid::new(0.085, 0.16, 0.012));
     let phone_mat = materials.add(StandardMaterial {
-        base_color: Color::srgb(0.85, 0.92, 1.0),
-        emissive: LinearRgba::new(1.8, 2.1, 2.6, 1.0),
+        base_color: Color::srgb(0.90, 0.95, 1.0),
+        emissive: LinearRgba::new(4.5, 5.2, 6.5, 1.0),
         unlit: true,
         ..default()
     });
@@ -1123,38 +1205,67 @@ fn spawn_crowd(
         ..default()
     });
 
-    // Posições: densidade maior no centro/frente do palco, espaçamento
-    // mínimo menor no núcleo (ombros quase encostando = massa humana,
-    // oclusão entre pessoas vende a multidão) e pares de amigos.
-    let mut homes: Vec<Vec3> = Vec::with_capacity(CROWD_COUNT);
+    // Posições (rodada 2, pós-foto iter1): a frontal (0,7,36) olha
+    // para cima, então a faixa de cabeças cai no terço inferior e
+    // quem está junto à grade (z=-20, ~56 m) lê como pontinho,
+    // enquanto o miolo/fundo da pista (z=0..20, 16-36 m) é quem
+    // tem tamanho p/ virar massa — e a meia-largura antiga atrás
+    // (11,5 m) deixava os lados do quadro vazios. Trapézio mais
+    // largo (22 m na grade, 16,5 m atrás), amostragem e aceitação
+    // com pico de densidade no miolo z≈9 e queda suave p/ a grade
+    // e p/ trás de z=20 (cabeças grandes na borda inferior, sem
+    // tampar o palco), espaçamento mínimo 0,50 m no núcleo.
+    const Z_FRONT: f32 = -20.0;
+    const Z_BACK: f32 = 25.0;
+    let half_width = |z: f32| {
+        let front = (Z_BACK - z) / (Z_BACK - Z_FRONT); // 1 na grade, 0 atrás
+        16.5 + 5.5 * front
+    };
+    let crowd_count = if crate::qa_light() { 550 } else { CROWD_COUNT };
+    let mut homes: Vec<Vec3> = Vec::with_capacity(crowd_count);
     let mut grid: HashMap<(i32, i32), Vec<Vec3>> = Default::default();
     let mut attempts = 0;
-    while homes.len() < CROWD_COUNT && attempts < 120_000 {
+    while homes.len() < crowd_count && attempts < 300_000 {
         attempts += 1;
-        let (x, z) = if !homes.is_empty() && rng.f32() < 0.16 {
+        let (x, z) = if !homes.is_empty() && rng.f32() < 0.12 {
             // amigo do lado de alguém já posicionado
             let base = homes[rng.pick(homes.len())];
             let a = rng.range(0.0, TAU);
-            let d = rng.range(0.58, 0.85);
-            (base.x + a.cos() * d, base.z + a.sin() * d * 0.8)
+            let d = rng.range(0.55, 0.78);
+            (base.x + a.cos() * d, base.z + a.sin() * d * 0.85)
         } else {
-            (rng.range(-25.0, 25.0), rng.range(-19.5, 21.0))
+            // z com viés para o miolo/fundo (perto da frontal, onde
+            // a pessoa tem tamanho); x triangular (pico no centro)
+            // na maioria, uniforme no resto p/ preencher as bordas
+            let z = Z_FRONT + (Z_BACK - Z_FRONT) * rng.f32().powf(0.85);
+            let hw = half_width(z);
+            let x = if rng.f32() < 0.82 {
+                (rng.f32() + rng.f32() - 1.0) * hw * 1.12
+            } else {
+                rng.range(-hw, hw)
+            };
+            (x, z)
         };
-        if !(-25.5..=25.5).contains(&x) || !(-20.0..=21.5).contains(&z) {
+        if x.abs() > half_width(z) + 0.5 || !(Z_FRONT - 0.3..=Z_BACK + 0.3).contains(&z) {
             continue;
         }
-        let center = (-(x / 16.5).powi(2)).exp();
-        let front = 0.55 + 0.45 * ((21.0 - z) / 40.5);
-        if rng.f32() > 0.20 + 0.80 * center * front {
+        let center = (-(x / 15.0).powi(2)).exp();
+        // pico de densidade no miolo (z≈9, tamanho legível na
+        // frontal), sem esvaziar a grade nem o fundo
+        let depth_k = 0.35 + 0.65 * (-((z - 9.0) / 17.0).powi(2)).exp();
+        if rng.f32() > 0.22 + 0.78 * depth_k * (0.30 + 0.70 * center) {
             continue;
         }
-        let min_d = 0.80 - 0.20 * center * front;
+        // espaçamento mínimo: 0,50 m no núcleo, 0,72 nas bordas
+        let min_d = 0.72 - 0.22 * center * (0.4 + 0.6 * depth_k);
         let cell = ((x / 0.9) as i32, (z / 0.9) as i32);
         let mut ok = true;
         for dx in -1..=1 {
             for dz in -1..=1 {
                 if let Some(v) = grid.get(&(cell.0 + dx, cell.1 + dz)) {
-                    if v.iter().any(|p: &Vec3| (p.x - x).hypot(p.z - z) < min_d) {
+                    if v.iter()
+                        .any(|p: &Vec3| (p.x - x).powi(2) + (p.z - z).powi(2) < min_d * min_d)
+                    {
                         ok = false;
                     }
                 }
@@ -1169,13 +1280,19 @@ fn spawn_crowd(
     }
 
     let mut set_cache: HashMap<(usize, usize, u8), MeshSet> = HashMap::new();
-    let mut torso_head_cache: HashMap<(usize, usize), (Handle<Mesh>, Handle<Mesh>)> =
+    // (arquétipo, look, LOD): perto = tronco e cabeça separados;
+    // meio = tronco+cabeça fundidos num mesh só (head vira clone
+    // nunca spawnado); longe nem constrói (dummy, o corpo já inclui)
+    let mut torso_head_cache: HashMap<(usize, usize, u8), (Handle<Mesh>, Handle<Mesh>)> =
         HashMap::new();
 
     for home in homes {
-        // quem chega primeiro fica mais no centro/frente
-        let dist_norm = ((home.x / 25.0).powi(2) + ((home.z + 4.0) / 26.0).powi(2)).sqrt();
-        let arrival_rank = (0.06 + 0.72 * dist_norm + rng.f32() * 0.28).clamp(0.0, 0.995);
+        // quem chega primeiro fica no centro/miolo (a massa que a
+        // frontal lê); bordas e grade completam com o set
+        let dist_norm = ((home.x / 21.0).powi(2) + ((home.z - 4.0) / 24.0).powi(2)).sqrt();
+        let arrival_rank = (0.03 + 0.60 * dist_norm + rng.f32() * 0.22).clamp(0.0, 0.995);
+        // pista já nasce ~85% cheia; o resto entra caminhando
+        let present_at_start = arrival_rank < visible_fraction(INITIAL_LEVEL);
         // entrada pelas laterais (maioria) ou pelo fundo
         let entry = if rng.f32() < 0.72 {
             Vec3::new(
@@ -1196,23 +1313,31 @@ fn spawn_crowd(
         let arch_i = if rng.f32() < 0.52 { 0 } else { 1 };
         let look_i = rng.pick(LOOKS);
         let look = &looks[look_i];
-        // LOD pelo lugar na pista (perto da câmera = mais articulação)
-        let lod: u8 = if home.z > 8.0 {
+        // LOD pelo lugar na pista (perto da câmera = mais articulação);
+        // limiares recuados na rodada 2 p/ o miolo mais populoso não
+        // inflar entidades: só as fileiras de trás articulam tudo
+        let lod: u8 = if home.z > 20.0 {
             0
-        } else if home.z > -6.0 {
+        } else if home.z > 1.0 {
             1
         } else {
             2
         };
-        let near = home.z > 8.0;
-        let far = home.z < -10.0;
-        let has_phone = !far && rng.f32() < if near { 0.30 } else { 0.18 };
+        // lanterninha em todo LOD (pontinho na massa, inclusive longe)
+        let has_phone = rng.f32()
+            < match lod {
+                0 => 0.42,
+                1 => 0.36,
+                _ => 0.30,
+            };
+        // escala humana real (~1,58–1,90 m), só um fio mais larga:
+        // ombro mais presente fecha os vãos da massa sem virar gigante
         let height = if arch_i == 0 {
-            rng.range(0.94, 1.08)
+            rng.range(0.98, 1.11)
         } else {
-            rng.range(0.90, 1.03)
+            rng.range(0.93, 1.06)
         };
-        let width = rng.range(0.90, 1.10) + if rng.f32() < 0.08 { 0.08 } else { 0.0 };
+        let width = rng.range(1.00, 1.20) + if rng.f32() < 0.08 { 0.07 } else { 0.0 };
         // quase todos de frente pro palco; alguns virados pro amigo
         let home_yaw = if rng.f32() < 0.07 {
             rng.range(-0.55, 0.55)
@@ -1220,18 +1345,38 @@ fn spawn_crowd(
             rng.range(-0.16, 0.16)
         };
 
-        let torso_head = torso_head_cache
-            .entry((arch_i, look_i))
-            .or_insert_with(|| {
-                let mut b = Builder::new();
-                build_torso(&mut b, Vec3::ZERO, &ARCHS[arch_i], look, 10);
-                let torso = meshes.add(b.finish());
-                let mut b = Builder::new();
-                build_head(&mut b, Vec3::ZERO, look, 10);
-                let head = meshes.add(b.finish());
-                (torso, head)
-            })
-            .clone();
+        let torso_head = if lod == 2 {
+            // longe: corpo fundido já traz tronco+cabeça
+            (phone_mesh.clone(), phone_mesh.clone())
+        } else {
+            torso_head_cache
+                .entry((arch_i, look_i, lod))
+                .or_insert_with(|| {
+                    if lod == 0 {
+                        let mut b = Builder::new();
+                        build_torso(&mut b, Vec3::ZERO, &ARCHS[arch_i], look, 10);
+                        let torso = meshes.add(b.finish());
+                        let mut b = Builder::new();
+                        build_head(&mut b, Vec3::ZERO, look, 10);
+                        let head = meshes.add(b.finish());
+                        (torso, head)
+                    } else {
+                        // meio: tronco+cabeça fundidos (uma entidade a
+                        // menos por pessoa; a cabeça acompanha o tronco)
+                        let mut b = Builder::new();
+                        build_torso(&mut b, Vec3::ZERO, &ARCHS[arch_i], look, 8);
+                        build_head(
+                            &mut b,
+                            Vec3::new(0.0, NECK_Y - TORSO_Y, 0.0),
+                            look,
+                            8,
+                        );
+                        let torso = meshes.add(b.finish());
+                        (torso.clone(), torso)
+                    }
+                })
+                .clone()
+        };
         let set = set_cache
             .entry((arch_i, look_i, lod))
             .or_insert_with(|| build_mesh_set(&mut meshes, arch_i, look, lod, &torso_head))
@@ -1245,12 +1390,13 @@ fn spawn_crowd(
             entry,
             curve,
             walk_dist,
-            presence: 0.0,
+            presence: if present_at_start { 1.0 } else { 0.0 },
             arrival_rank,
             phase: rng.range(0.0, TAU),
             seed: rng.f32(),
-            style: rng.pick(4) as u8,
-            groove: rng.weighted(&[0.55, 0.30, 0.15]) as u8,
+            // menos "contido": mais mãos no ar na silhueta
+            style: rng.weighted(&[0.46, 0.24, 0.20, 0.10]) as u8,
+            groove: rng.weighted(&[0.58, 0.32, 0.10]) as u8,
             height,
             width,
             home_yaw,
@@ -1258,15 +1404,19 @@ fn spawn_crowd(
             phone: has_phone,
             phone_glow: 0.0,
             pose,
-            world_pos: entry,
-            visible: false,
+            world_pos: if present_at_start { home } else { entry },
+            visible: present_at_start,
         };
         let root = commands
             .spawn((
                 person,
-                Transform::from_translation(entry)
+                Transform::from_translation(if present_at_start { home } else { entry })
                     .with_scale(Vec3::new(width, height, width)),
-                Visibility::Hidden,
+                if present_at_start {
+                    Visibility::Inherited
+                } else {
+                    Visibility::Hidden
+                },
             ))
             .id();
 
@@ -1326,11 +1476,9 @@ fn spawn_crowd(
             }
             1 => {
                 children.push(spawn_part(&mut commands, PART_LOWER, &set.lower, Vec3::ZERO));
+                // tronco já vem com a cabeça fundida (ver torso_head_cache)
                 let torso = spawn_part(&mut commands, PART_TORSO, &set.torso,
                                        Vec3::new(0.0, TORSO_Y, 0.0));
-                let head = spawn_part(&mut commands, PART_HEAD, &set.head,
-                                      Vec3::new(0.0, NECK_Y - TORSO_Y, 0.0));
-                commands.entity(torso).add_child(head);
                 for (kind, side) in [(PART_ARM_L, -1.0), (PART_ARM_R, 1.0)] {
                     let arm = spawn_part(
                         &mut commands, kind, &set.arm,
@@ -1380,9 +1528,10 @@ fn spawn_crowd(
             }
         }
 
-        // sombra de contato (perto/meio): entidade solta no mundo,
-        // posicionada pelo apply_pose (não pula junto com a pessoa)
-        if lod < 2 {
+        // sombra de contato só perto (transparente custa ordenação;
+        // no meio/longe a massa se sombreia sozinha): entidade solta
+        // no mundo, posicionada pelo apply_pose (não pula junto)
+        if lod == 0 {
             commands.spawn((
                 Part {
                     person: root,
@@ -1404,9 +1553,11 @@ fn smoothstep(a: f32, b: f32, x: f32) -> f32 {
 }
 
 /// Spring exponencial: taxas diferentes por canal criam a defasagem
-/// natural entre quadril, tronco, cabeça e antebraço.
-fn spring(cur: f32, target: f32, rate: f32, dt: f32) -> f32 {
-    cur + (target - cur) * (1.0 - (-rate * dt).exp())
+/// natural entre quadril, tronco, cabeça e antebraço. O fator
+/// `1 - exp(-rate*dt)` é pré-computado uma vez por frame (dt é o
+/// mesmo para todo mundo) — sem isso seriam 17 `exp` por pessoa.
+fn spring(cur: f32, target: f32, k: f32) -> f32 {
+    cur + (target - cur) * k
 }
 
 fn update_crowd(
@@ -1429,7 +1580,7 @@ fn update_crowd(
         state.level -= dt * 0.0045;
     }
     state.level = state.level.clamp(0.10, 1.0);
-    let visible_fraction = 0.30 + 0.70 * state.level;
+    let vis_frac = visible_fraction(state.level);
 
     if music.drop {
         state.drop_timer = 1.4;
@@ -1437,12 +1588,20 @@ fn update_crowd(
     state.drop_timer = (state.drop_timer - dt).max(0.0);
     let drop_k = (state.drop_timer / 1.4).clamp(0.0, 1.0);
 
-    let phones_time = st == "BREAKDOWN" || energy < 0.42 || !music.playing;
+    let phones_time = st == "BREAKDOWN" || energy < 0.55 || !music.playing;
     let buildup = st == "BUILDUP";
+
+    // fatores de spring do frame (taxa -> k), um exp por taxa
+    let kf = |rate: f32| 1.0 - (-rate * dt).exp();
+    let (k_crouch, k_hip, k_torso_pitch, k_torso_roll, k_torso_yaw) =
+        (kf(16.0), kf(7.0), kf(5.5), kf(4.5), kf(4.0));
+    let (k_head_pitch, k_head_yaw, k_head_roll) = (kf(3.6), kf(2.6), kf(3.2));
+    let (k_arm, k_arm_fwd, k_elbow, k_leg, k_shadow) =
+        (kf(6.5), kf(5.5), kf(4.2), kf(9.0), kf(10.0));
 
     for (mut p, mut tr, mut vis) in &mut q {
         // --- entrada / saída caminhando (velocidade em m/s reais) ---
-        let target = if p.arrival_rank < visible_fraction { 1.0 } else { 0.0 };
+        let target = if p.arrival_rank < vis_frac { 1.0 } else { 0.0 };
         let walk_speed = if target > p.presence { 1.45 } else { 1.10 };
         let rate = walk_speed / p.walk_dist.max(1.0);
         p.presence =
@@ -1480,7 +1639,7 @@ fn update_crowd(
         };
 
         // --- empolgação individual (inalterada) ---
-        let mut exc_target = (energy * 1.30 - p.seed * 0.38).clamp(0.0, 1.0);
+        let mut exc_target = (energy * 1.38 - p.seed * 0.30).clamp(0.0, 1.0);
         if buildup {
             exc_target = exc_target.max(0.62);
         }
@@ -1559,39 +1718,53 @@ fn update_crowd(
             * walk;
 
         // --- braços ---
-        let mut up = smoothstep(0.30, 0.85, exc);
+        let mut up = smoothstep(0.15, 0.60, exc);
         if buildup {
-            up = up.max(0.72);
+            up = up.max(0.90);
+        }
+        // high: piso de mãos no ar p/ quase todo mundo (a floresta
+        // de braços do alive2007), com variação individual
+        if music.playing && energy > 0.72 {
+            up = up.max(0.78 + 0.22 * p.seed);
+        }
+        // breakdown/energia baixa: mãos erguidas balançando devagar
+        // (a silhueta clássica), mesmo sem empolgação de pulo
+        if music.playing && (st == "BREAKDOWN" || energy < 0.42) {
+            up = up.max(0.60 + 0.25 * p.seed);
         }
         if drop_k > 0.0 {
             up = 1.0;
         }
-        p.phone_glow += ((if p.phone && phones_time { 1.0 } else { 0.0 }) - p.phone_glow)
+        // lanterninha no breakdown/energia baixa; ~45% dos donos de
+        // celular filmam o tempo todo (pontinhos legíveis também
+        // no high/drop, não só no breakdown)
+        let phone_on = p.phone && (phones_time || (p.seed * 7.31).fract() < 0.45);
+        p.phone_glow += ((if phone_on { 1.0 } else { 0.0 }) - p.phone_glow)
             * (dt * 3.0).min(1.0);
         if p.phone_glow > 0.4 {
             up = up.max(0.85);
         }
         // aceno: lateral + sagital defasados, pulso empurra pra cima
-        let wave = (t * 3.1 + p.phase).sin() * 0.20 * up + pulse * 0.13 * up;
+        let wave = (t * 3.1 + p.phase).sin() * 0.26 * up + pulse * 0.18 * up;
         let wave_fwd = (t * 3.1 + p.phase - 1.1).sin() * 0.30 * up;
         let sway_arm = dance * 0.14 * (1.0 - up) + idle_sway * 0.05;
         let walk_swing = step_phase.sin() * 0.42 * walking;
         let (mut up_l, mut up_r) = (up, up);
         match p.style {
-            1 => up_l *= 0.25,
+            1 => up_l *= 0.40,
             3 => {
-                up_l *= 0.45;
-                up_r *= 0.45;
+                up_l *= 0.62;
+                up_r *= 0.62;
             }
             _ => {}
         }
         if p.phone_glow > 0.4 {
-            up_r = up_r.max(0.9);
+            up_r = up_r.max(0.95);
         }
         // ângulo a partir do corpo: ~0,16 repouso (braço não cola no
-        // tronco), ~2,65 mãos acima da cabeça levemente abertas
-        let mut arm_l_t = 0.16 + up_l * 2.48 + wave * up_l.max(0.15) + sway_arm * 0.4;
-        let mut arm_r_t = 0.16 + up_r * 2.48 - wave * up_r.max(0.15) - sway_arm * 0.4;
+        // tronco), ~2,94 mãos bem acima da cabeça, V estreito
+        let mut arm_l_t = 0.16 + up_l * 2.78 + wave * up_l.max(0.15) + sway_arm * 0.4;
+        let mut arm_r_t = 0.16 + up_r * 2.78 - wave * up_r.max(0.15) - sway_arm * 0.4;
         let mut fwd_l_t = wave_fwd * up_l + sway_arm + walk_swing;
         let mut fwd_r_t = -wave_fwd * up_r - sway_arm - walk_swing;
         // cotovelo: relaxado embaixo, quase esticado em cima, dobra no aceno
@@ -1622,29 +1795,30 @@ fn update_crowd(
         // --- springs com taxas diferentes (a defasagem) ---
         let person_visible = p.visible;
         let pose = &mut p.pose;
-        pose.crouch = spring(pose.crouch, crouch_t, 16.0, dt);
-        pose.hip_x = spring(pose.hip_x, sway * 0.045, 7.0, dt);
-        pose.hip_roll = spring(pose.hip_roll, sway * 0.055, 7.0, dt);
-        pose.torso_pitch = spring(pose.torso_pitch, lean_t, 5.5, dt);
-        pose.torso_roll = spring(pose.torso_roll, -sway * 0.045, 4.5, dt);
-        pose.torso_yaw = spring(pose.torso_yaw, dance * 0.07 * exc * walk, 4.0, dt);
-        pose.head_pitch = spring(pose.head_pitch, head_pitch_t, 3.6, dt);
-        pose.head_yaw = spring(pose.head_yaw, head_yaw_t, 2.6, dt);
-        pose.head_roll = spring(pose.head_roll, sway * 0.035, 3.2, dt);
-        pose.arm_l = spring(pose.arm_l, arm_l_t, 6.5, dt);
-        pose.arm_r = spring(pose.arm_r, arm_r_t, 6.5, dt);
-        pose.arm_fwd_l = spring(pose.arm_fwd_l, fwd_l_t, 5.5, dt);
-        pose.arm_fwd_r = spring(pose.arm_fwd_r, fwd_r_t, 5.5, dt);
-        pose.elbow_l = spring(pose.elbow_l, elbow_l_t, 4.2, dt);
-        pose.elbow_r = spring(pose.elbow_r, elbow_r_t, 4.2, dt);
-        pose.leg_swing = spring(pose.leg_swing, leg_t, 9.0, dt);
+        pose.crouch = spring(pose.crouch, crouch_t, k_crouch);
+        // balanço lateral menor: a 0,65 m do vizinho, quadril não viaja
+        pose.hip_x = spring(pose.hip_x, sway * 0.034, k_hip);
+        pose.hip_roll = spring(pose.hip_roll, sway * 0.055, k_hip);
+        pose.torso_pitch = spring(pose.torso_pitch, lean_t, k_torso_pitch);
+        pose.torso_roll = spring(pose.torso_roll, -sway * 0.045, k_torso_roll);
+        pose.torso_yaw = spring(pose.torso_yaw, dance * 0.07 * exc * walk, k_torso_yaw);
+        pose.head_pitch = spring(pose.head_pitch, head_pitch_t, k_head_pitch);
+        pose.head_yaw = spring(pose.head_yaw, head_yaw_t, k_head_yaw);
+        pose.head_roll = spring(pose.head_roll, sway * 0.035, k_head_roll);
+        pose.arm_l = spring(pose.arm_l, arm_l_t, k_arm);
+        pose.arm_r = spring(pose.arm_r, arm_r_t, k_arm);
+        pose.arm_fwd_l = spring(pose.arm_fwd_l, fwd_l_t, k_arm_fwd);
+        pose.arm_fwd_r = spring(pose.arm_fwd_r, fwd_r_t, k_arm_fwd);
+        pose.elbow_l = spring(pose.elbow_l, elbow_l_t, k_elbow);
+        pose.elbow_r = spring(pose.elbow_r, elbow_r_t, k_elbow);
+        pose.leg_swing = spring(pose.leg_swing, leg_t, k_leg);
         // sombra encolhe e some um pouco conforme a pessoa sobe no pulo
         let shadow_t = if person_visible {
             (1.0 - (jump * 1.15).clamp(0.0, 0.42)) * walk.max(0.25)
         } else {
             0.0
         };
-        pose.shadow_k = spring(pose.shadow_k, shadow_t, 10.0, dt);
+        pose.shadow_k = spring(pose.shadow_k, shadow_t, k_shadow);
 
         // root: só yaw + um respiro de rolagem do quadril; o resto da
         // pose vive nas partes (tronco compensa, cabeça atrasa)
@@ -1757,10 +1931,16 @@ fn apply_pose(persons: Query<&Person>, mut parts: Query<(&Part, &mut Transform)>
     }
 }
 
-fn apply_phones(persons: Query<&Person>, mut phones: Query<(&PhoneLight, &mut Transform)>) {
+fn apply_phones(
+    time: Res<Time>,
+    persons: Query<&Person>,
+    mut phones: Query<(&PhoneLight, &mut Transform)>,
+) {
+    let t = time.elapsed_secs();
     for (phone, mut tr) in &mut phones {
         if let Ok(p) = persons.get(phone.person) {
-            let s = p.phone_glow;
+            // cintilação leve e defasada: pontinhos vivos, não LED fixo
+            let s = p.phone_glow * (0.92 + 0.08 * (t * 6.3 + p.phase * 3.0).sin());
             tr.scale = Vec3::new(s, s, s);
         }
     }
