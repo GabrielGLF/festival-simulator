@@ -1,4 +1,3 @@
-// Festival Simulator - palco/cena (comentarios enxugados p/ publicar via conector; historico no README/docs)
 use bevy::asset::RenderAssetUsages;
 use bevy::image::{ImageAddressMode, ImageSampler, ImageSamplerDescriptor};
 use bevy::prelude::*;
@@ -15,6 +14,17 @@ mod scenery;
 use crowd::CrowdPlugin;
 use light::LightPlugin;
 use music::{Music, MusicPlugin};
+#[cfg(target_arch = "wasm32")]
+pub fn qa_light() -> bool {
+    #[wasm_bindgen::prelude::wasm_bindgen]
+    extern "C" {
+        #[wasm_bindgen(js_namespace = window, js_name = __festivalQa, getter)]
+        static QA: wasm_bindgen::JsValue;
+    }
+    QA.as_string().map(|s| s == "1").unwrap_or(false)
+}
+#[cfg(not(target_arch = "wasm32"))]
+pub fn qa_light() -> bool { false }
 fn main() {
     App::new()
         .add_plugins(
@@ -38,7 +48,10 @@ fn main() {
         .add_plugins((MusicPlugin, CrowdPlugin, LightPlugin, scenery::SceneryPlugin, post::PostPlugin, pyramid::PyramidPlugin))
         .add_systems(Startup, setup)
         .add_systems(Update, (rotate_ferris, sway_flags, twinkle_bulbs, bob_dj, rotate_gears))
-        .add_systems(PostUpdate, sync_beam_heads.before(TransformSystems::Propagate))
+        .add_systems(
+            PostUpdate,
+            (sync_beam_heads.before(TransformSystems::Propagate), stage_glow),
+        )
         .run();
 }
 #[derive(Component)]
@@ -86,6 +99,11 @@ struct DjFigure;
 #[derive(Component)]
 struct GearDecor {
     dir: f32,
+}
+#[derive(Component)]
+struct StageGlowLight {
+    base_intensity: f32,
+    kind: u8,
 }
 #[derive(Component)]
 pub(crate) struct WashLight {
@@ -270,45 +288,288 @@ fn sky_texture() -> Image {
 }
 fn screen_texture() -> Image {
     let (w, h) = (512u32, 256u32);
+    let mask = text_mask("FESTIVAL", w, h, 6, w / 2, 30);
     make_image(w, h, |x, y| {
         let u = x as f32 / w as f32;
         let v = 1.0 - y as f32 / h as f32;
-        let mut c = if v < 0.62 {
-            lerp3([0.10, 0.0, 0.30], [0.85, 0.10, 0.55], v / 0.62)
-        } else {
-            lerp3([0.05, 0.0, 0.18], [0.02, 0.0, 0.10], (v - 0.62) / 0.38)
-        };
-        let (cx, cy, r) = (0.5f32, 0.60f32, 0.30f32);
-        let d = ((u - cx) * 2.0).powi(2) + (v - cy).powi(2);
-        if d < r * r {
-            let slit = v > 0.62 && ((v * 40.0) as i32 % 4 == 0);
-            if !slit {
-                c = lerp3([1.0, 0.85, 0.25], [1.0, 0.30, 0.45], (v / 0.9).clamp(0.0, 1.0));
+        let mut c = lerp3([0.10, 0.0, 0.22], [0.02, 0.0, 0.08], v);
+        let a = ((u * 2.11 + v) * 4.0).fract();
+        let b = ((u * 2.11 - v) * 4.0).fract();
+        if a < 0.05 || b < 0.05 {
+            c = [92, 0, 58, 255]; // magenta profundo, não pastel
+        }
+        if x % 16 == 8 && y % 16 == 8 {
+            c = [0, 200, 255, 255];
+        }
+        let corner = (u / 0.16 + v / 0.30).min((1.0 - u) / 0.16 + v / 0.30);
+        if corner < 1.0 {
+            c = [0, 70, 255, 255];
+        }
+        let d = (u - 0.5).abs() * 2.11 + (v - 0.54).abs();
+        if d < 0.52 {
+            c = [255, 0, 110, 255];
+        }
+        if d < 0.36 {
+            c = [0, 70, 255, 255];
+        }
+        if d < 0.19 {
+            c = [255, 140, 0, 255];
+        }
+        if v > 0.82 {
+            let bars = 32.0;
+            let bi = (u * bars).floor();
+            let frac = (u * bars).fract();
+            let height = 0.04 + 0.13 * hash2(bi as i32, 7, 141);
+            if frac > 0.15 && frac < 0.85 && v > 1.0 - height {
+                c = if (bi as i32) % 2 == 0 {
+                    [255, 140, 0, 255]
+                } else {
+                    [255, 0, 110, 255]
+                };
             }
         }
-        if v >= 0.62 {
-            let gy = ((v - 0.62) / 0.38).powf(1.6);
-            let hline = (gy * 14.0).fract() < 0.14;
-            let vline = (((u - 0.5) * (2.0 + gy * 10.0)).fract().abs()) < 0.05;
-            if hline || vline {
-                c = [40, 230, 255, 255];
-            }
+        if mask[((h - 1 - y) * w + x) as usize] {
+            c = [255, 179, 0, 255];
         }
         c
     })
+}
+fn screen_graphic_overlay_texture() -> Image {
+    let (w, h) = (512u32, 256u32);
+    let mask = text_mask("FESTIVAL", w, h, 4, w / 2, 17);
+    make_image(w, h, |x, y| {
+        let u = x as f32 / w as f32;
+        let v = 1.0 - y as f32 / h as f32; // 0 = topo, 1 = base
+        let mut c = [0u8, 0, 0, 0];
+        let corner = (u / 0.20 + v / 0.34)
+            .min((1.0 - u) / 0.20 + v / 0.34)
+            .min(u / 0.20 + (1.0 - v) / 0.34)
+            .min((1.0 - u) / 0.20 + (1.0 - v) / 0.34);
+        if corner < 1.0 {
+            c = [0, 0, 0, 208];
+        } else if corner < 1.09 {
+            c = [255, 0, 110, 255];
+        }
+        if u < 0.045 || u > 0.955 {
+            c = [0, 0, 0, 200];
+        } else if u < 0.056 || u > 0.944 {
+            c = [255, 0, 110, 255];
+        }
+        let d = (u - 0.5).abs() * 2.11 + (v - 0.54).abs();
+        if (0.52..0.548).contains(&d) {
+            c = [255, 0, 110, 255];
+        } else if (0.455..0.472).contains(&d) {
+            c = [0, 0, 0, 165];
+        }
+        let bars = 32.0;
+        let bi = (u * bars).floor();
+        let frac = (u * bars).fract();
+        let height = 0.035 + 0.11 * hash2(bi as i32, 11, 149);
+        if frac > 0.14 && frac < 0.86 && v > 1.0 - height {
+            c = if v < 1.0 - height + 0.012 {
+                [255, 165, 0, 255]
+            } else {
+                [0, 0, 0, 228]
+            };
+        }
+        if v < 0.13 {
+            c = [0, 0, 0, 218];
+        } else if v < 0.145 {
+            c = [255, 165, 0, 255];
+        }
+        if mask[((h - 1 - y) * w + x) as usize] {
+            c = [255, 179, 0, 255];
+        }
+        c
+    })
+}
+fn draw_screen_graphic(music: &Music, t: f32) -> Vec<u8> {
+    const MAGENTA: [u8; 3] = [255, 0, 110];
+    const BLUE: [u8; 3] = [0, 70, 255];
+    const RED: [u8; 3] = [255, 10, 24];
+    const AMBER: [u8; 3] = [255, 140, 0];
+    const BLACK: [u8; 4] = [0, 0, 0, 255];
+    let dim = |c: [u8; 3], k: f32| -> [u8; 4] {
+        [
+            (c[0] as f32 * k) as u8,
+            (c[1] as f32 * k) as u8,
+            (c[2] as f32 * k) as u8,
+            255,
+        ]
+    };
+    let (w, h) = (512u32, 256u32);
+    let phrase = (music.bar() / 4).rem_euclid(4);
+    let state = music.musical_state.as_str();
+    let drop = music.playing && (music.drop || state == "DROP");
+    let (primary, accent) = if drop {
+        (RED, AMBER)
+    } else {
+        match state {
+            "BREAKDOWN" | "LOW_ENERGY" => (BLUE, MAGENTA),
+            "BUILDUP" => (AMBER, RED),
+            "HIGH_ENERGY" => match phrase {
+                0 => (MAGENTA, AMBER),
+                1 => (RED, AMBER),
+                2 => (BLUE, MAGENTA),
+                _ => (AMBER, MAGENTA),
+            },
+            "GROOVE" => match phrase {
+                0 => (MAGENTA, AMBER),
+                1 => (BLUE, MAGENTA),
+                2 => (MAGENTA, BLUE),
+                _ => (AMBER, MAGENTA),
+            },
+            _ => (MAGENTA, AMBER),
+        }
+    };
+    let kick = music.pulse();
+    let (low, mid, high) = (
+        music.low.clamp(0.0, 1.0),
+        music.mid.clamp(0.0, 1.0),
+        music.high.clamp(0.0, 1.0),
+    );
+    let energy = (music.festival_energy / 100.0).clamp(0.0, 1.0);
+    let breath = if music.playing {
+        0.0
+    } else {
+        (t * 1.4).sin() * 0.5 + 0.5
+    };
+    let state_k = match state {
+        "BREAKDOWN" | "LOW_ENERGY" => -0.055,
+        "BUILDUP" => 0.03 * energy,
+        _ => 0.0,
+    };
+    let radius = (0.40 + 0.045 * kick + 0.04 * low + state_k
+        + (if drop { 0.05 } else { 0.0 })
+        + 0.02 * breath)
+        .min(0.48);
+    let word: Option<&str> = if drop {
+        Some("DROP")
+    } else if state == "HIGH_ENERGY" && phrase % 2 == 1 {
+        Some("ENERGY")
+    } else if state == "GROOVE" && phrase == 3 {
+        Some("ALIVE")
+    } else if state == "BREAKDOWN" && phrase % 2 == 0 {
+        Some("ALIVE")
+    } else {
+        None
+    };
+    let mask = word.map(|s| {
+        let scale = match s.len() {
+            4 => 7,
+            5 => 6,
+            _ => 5,
+        };
+        text_mask(s, w, h, scale, w / 2, (h as f32 * 0.54) as u32)
+    });
+    let mut bars = [0.0f32; 32];
+    for (i, bar) in bars.iter_mut().enumerate() {
+        let band = if i < 11 {
+            low
+        } else if i < 22 {
+            mid
+        } else {
+            high
+        };
+        let wobble = 0.72 + 0.28 * (i as f32 * 2.7 + music.beat_total * 3.0).sin();
+        let idle = 0.30 + 0.22 * (t * 2.2 + i as f32 * 0.55).sin().abs();
+        let level = if music.playing { band * wobble } else { idle };
+        *bar = 0.025 + 0.155 * level.clamp(0.0, 1.0);
+    }
+    let mut data = Vec::with_capacity((w * h * 4) as usize);
+    for y in 0..h {
+        for x in 0..w {
+            let u = x as f32 / w as f32;
+            let v = 1.0 - y as f32 / h as f32; // 0 = topo, 1 = base
+            let mut c = dim(primary, 0.055);
+            c[2] = c[2].saturating_add(6);
+            let a = ((u * 2.11 + v) * 5.0).fract();
+            let b = ((u * 2.11 - v) * 5.0).fract();
+            if a < 0.035 || b < 0.035 {
+                c = dim(primary, 0.22);
+            }
+            if (x % 16 == 8 || x % 16 == 9) && (y % 16 == 8 || y % 16 == 9) {
+                c = dim(accent, 0.35 + 0.65 * high.max(energy * 0.6));
+            }
+            let d = (u - 0.5).abs() * 2.11 + (v - 0.54).abs();
+            if d > radius + 0.04 {
+                let ring = (d * 7.0 - music.beat_total * 0.5).fract();
+                if ring < 0.10 {
+                    c = dim(accent, 0.28 + 0.35 * kick);
+                }
+            }
+            if music.playing {
+                let pulse_d = radius + 0.03 + 0.20 * music.beat_phase;
+                if (d - pulse_d).abs() < 0.010 {
+                    c = dim(primary, 1.0 - music.beat_phase * 0.75);
+                }
+            }
+            if d < radius {
+                c = if d > radius - 0.022 {
+                    dim(accent, 1.0)
+                } else if d > radius * 0.78 {
+                    dim(primary, 1.0)
+                } else if d > radius * 0.70 {
+                    BLACK
+                } else if d > radius * 0.46 {
+                    dim(accent, 1.0)
+                } else if d > radius * 0.38 {
+                    BLACK
+                } else if d > radius * 0.16 {
+                    dim(primary, 1.0)
+                } else {
+                    dim(accent, 1.0)
+                };
+            }
+            if v > 0.62 && v < 0.86 {
+                let bi = (u * 32.0).floor() as usize;
+                let frac = (u * 32.0).fract();
+                let top = 0.86 - bars[bi.min(31)];
+                if frac > 0.16 && frac < 0.86 && v > top {
+                    if ((0.86 - v) / 0.022).fract() < 0.72 {
+                        c = if v < top + 0.018 {
+                            dim(if bi % 2 == 0 { accent } else { primary }, 1.0)
+                        } else {
+                            dim(if bi % 2 == 0 { primary } else { accent }, 1.0)
+                        };
+                    } else {
+                        c = BLACK;
+                    }
+                }
+            }
+            if let Some(mask) = &mask {
+                if (0.435..0.645).contains(&v) {
+                    c = if v < 0.445 || v > 0.635 {
+                        dim(accent, 1.0)
+                    } else {
+                        BLACK
+                    };
+                }
+                let idx = ((h - 1 - y) * w + x) as usize;
+                if x >= 4 && mask[idx - 4] {
+                    c = dim(primary, 1.0);
+                }
+                if mask[idx] {
+                    c = dim(accent, 1.0);
+                }
+            }
+            data.extend_from_slice(&c);
+        }
+    }
+    data
 }
 fn led_overlay_texture() -> Image {
     repeat_sampler(
         make_image(256, 256, |x, y| {
             let mut a = 0u8;
             if x % 4 == 3 || y % 4 == 3 {
-                a = a.max(46); // vao entre pixels
+                a = a.max(44); // vao entre pixels (grade grafica dura)
             }
             if y % 2 == 1 {
-                a = a.max(26); // scanline sutil
+                a = a.max(22); // scanline sutil
             }
             if x % 64 == 0 || y % 64 == 0 {
-                a = a.max(150); // emenda entre cabinets
+                a = a.max(140); // emenda entre cabinets
             }
             [0, 0, 0, a]
         }),
@@ -326,30 +587,33 @@ fn sign_texture() -> Image {
         let (u, v) = (x as f32 / w as f32, yy as f32 / h as f32);
         let wear = fbm(u, v, 8, 3, 55);
         let mut c = [
-            (18.0 + wear * 14.0) as u8,
-            (8.0 + wear * 8.0) as u8,
-            (38.0 + wear * 22.0) as u8,
+            (5.0 + wear * 5.0) as u8,
+            (3.0 + wear * 3.0) as u8,
+            (13.0 + wear * 9.0) as u8,
             255,
         ];
         if x < 5 || y < 5 || x >= w - 5 || yy >= h - 5 {
-            c = [150, 108, 42, 255];
+            c = [110, 76, 26, 255];
         }
         for (rx, ry) in [(16u32, 16u32), (w - 16, 16), (16, h - 16), (w - 16, h - 16)] {
             if (x as i32 - rx as i32).abs() <= 3 && (yy as i32 - ry as i32).abs() <= 3 {
-                c = [190, 195, 205, 255];
+                c = [120, 125, 135, 255];
             }
         }
         let (xi, yi) = (x as i32, yy as i32);
         let near = at(xi - 4, yi) || at(xi + 4, yi) || at(xi, yi - 4) || at(xi, yi + 4)
             || at(xi - 3, yi - 3) || at(xi + 3, yi + 3) || at(xi - 3, yi + 3) || at(xi + 3, yi - 3);
         if near {
-            c = [120, 62, 18, 255];
+            c = [150, 70, 10, 255]; // halo quente ao redor da letra
         }
         if at(xi, yi) {
-            c = lerp3([1.0, 0.88, 0.45], [1.0, 0.55, 0.16], v);
+            c = lerp3([1.0, 0.98, 0.92], [1.0, 0.58, 0.10], v);
+            if x % 4 == 3 || yy % 4 == 3 {
+                c = [(c[0] as f32 * 0.45) as u8, (c[1] as f32 * 0.45) as u8, (c[2] as f32 * 0.45) as u8, 255];
+            }
         }
         if (100..=104).contains(&yy) && (140..w - 140).contains(&x) {
-            c = [255, 176, 64, 255];
+            c = [255, 205, 90, 255];
         }
         c
     })
@@ -357,9 +621,9 @@ fn sign_texture() -> Image {
 fn flag_texture(i: usize, base: [f32; 3]) -> Image {
     let dark = [base[0] * 0.35, base[1] * 0.35, base[2] * 0.45];
     let light = [
-        (base[0] + 0.55).min(1.0),
-        (base[1] + 0.55).min(1.0),
-        (base[2] + 0.55).min(1.0),
+        (base[0] + 0.30).min(1.0),
+        (base[1] + 0.30).min(1.0),
+        (base[2] + 0.30).min(1.0),
     ];
     make_image(128, 80, |x, y| {
         let u = x as f32 / 128.0;
@@ -374,7 +638,7 @@ fn flag_texture(i: usize, base: [f32; 3]) -> Image {
             1 => {
                 let d = ((u - 0.5) * 1.6).powi(2) + (v - 0.5).powi(2);
                 if d < 0.055 {
-                    c = [255, 240, 200, 255];
+                    c = [255, 225, 170, 255];
                 } else if d < 0.10 {
                     c = lerp3(light, light, 0.0);
                 }
@@ -387,7 +651,7 @@ fn flag_texture(i: usize, base: [f32; 3]) -> Image {
             }
             _ => {
                 if (u - 0.5).abs() * 1.6 + (v - 0.5).abs() < 0.30 {
-                    c = [255, 255, 255, 255];
+                    c = [240, 245, 255, 255];
                 }
             }
         }
@@ -405,19 +669,21 @@ fn floor_texture() -> Image {
     repeat_sampler(
         make_image(256, 256, |x, y| {
             let (u, v) = (x as f32 / 256.0, y as f32 / 256.0);
-            let n = fbm(u, v, 24, 4, 21);
-            let cell = 16u32;
-            if x % cell == 0 || y % cell == 0 {
-                [34, 54, 100, 255]
-            } else {
-                let b = 0.75 + n * 0.6;
-                [
-                    (17.0 * b) as u8,
-                    (16.0 * b) as u8,
-                    (36.0 * b) as u8,
-                    255,
-                ]
+            let broad = fbm(u, v, 5, 3, 20);
+            let grain = fbm(u, v, 48, 3, 21);
+            let mut b = 0.55 + broad * 0.55 + grain * 0.35;
+            if x % 128 == 0 || y % 128 == 0 {
+                b *= 0.55; // emenda entre placas, escura
             }
+            if hash2(x as i32, y as i32, 22) > 0.997 {
+                b *= 1.9; // pedrisco ocasional pegando luz
+            }
+            [
+                (13.0 * b) as u8,
+                (13.0 * b) as u8,
+                (20.0 * b) as u8,
+                255,
+            ]
         }),
         8,
     )
@@ -429,9 +695,9 @@ fn grass_texture() -> Image {
             let n = fbm(u, v, 32, 4, 33);
             let dry = fbm(u, v, 5, 3, 34);
             [
-                (6.0 + dry * 14.0 + n * 5.0) as u8,
-                (16.0 + n * 22.0) as u8,
-                (10.0 + n * 8.0) as u8,
+                (3.0 + dry * 7.0 + n * 3.0) as u8,
+                (8.0 + n * 12.0) as u8,
+                (5.0 + n * 5.0) as u8,
                 255,
             ]
         }),
@@ -442,21 +708,30 @@ fn wing_texture() -> Image {
     repeat_sampler(
         make_image(256, 512, |x, y| {
             let (u, v) = (x as f32 / 256.0, y as f32 / 512.0);
-            let mut c = if v < 0.5 {
-                lerp3([0.95, 0.15, 0.65], [0.45, 0.15, 0.95], v / 0.5)
-            } else {
-                lerp3([0.45, 0.15, 0.95], [0.05, 0.65, 0.95], (v - 0.5) / 0.5)
-            };
-            let ch = (v * 6.0 + (u - 0.5).abs() * 1.4).fract();
-            if ch < 0.20 {
-                c = [235, 245, 255, 255];
-            } else if ch < 0.30 {
-                c = [16, 8, 40, 255];
+            let mut lum = 0.58f32; // campo chapado
+            let a = ((u + v) * 3.0).fract();
+            let b = ((u - v) * 3.0).fract();
+            let cell = (((u + v) * 3.0).floor() + ((u - v) * 3.0).floor()) as i32;
+            if (0.30..0.70).contains(&a) && (0.30..0.70).contains(&b) {
+                lum = if cell % 2 == 0 { 0.88 } else { 0.30 };
             }
-            if (v * 24.0).fract() < 0.05 {
-                c = [10, 5, 26, 255];
+            let diag = (u + v * 2.0).fract();
+            if diag < 0.11 {
+                lum = 0.06;
+            } else if diag < 0.155 {
+                lum = 0.95;
             }
-            c
+            if a < 0.055 || b < 0.055 {
+                lum = 0.05;
+            }
+            if y % 128 < 3 || x % 128 < 3 {
+                lum = 0.04;
+            }
+            let (dx, dy) = ((x % 16) as i32 - 8, (y % 16) as i32 - 8);
+            if dx * dx + dy * dy <= 5 && lum > 0.20 {
+                lum = 0.95;
+            }
+            gray(lum)
         }),
         4,
     )
@@ -502,9 +777,9 @@ fn deck_texture() -> Image {
             let (u, v) = (x as f32 / 512.0, y as f32 / 512.0);
             let n = fbm(u, v, 18, 4, 51);
             let mut c = [
-                (26.0 + n * 16.0) as u8,
-                (22.0 + n * 13.0) as u8,
-                (20.0 + n * 11.0) as u8,
+                (15.0 + n * 10.0) as u8,
+                (13.0 + n * 8.0) as u8,
+                (12.0 + n * 7.0) as u8,
                 255,
             ];
             if x % 128 == 0 || y % 128 == 0 {
@@ -512,10 +787,10 @@ fn deck_texture() -> Image {
             }
             let (lx, ly) = (x % 128, y % 128);
             if (lx == 8 || lx == 119) && (ly == 8 || ly == 119) {
-                c = [120, 125, 135, 255];
+                c = [80, 84, 92, 255];
             }
             if vnoise(u, v, 90, 52) > 0.972 {
-                c = [70, 64, 58, 255];
+                c = [48, 44, 40, 255];
             }
             c
         }),
@@ -528,22 +803,22 @@ fn scenography_texture() -> Image {
             let (u, v) = (x as f32 / 512.0, y as f32 / 512.0);
             let n = fbm(u, v, 10, 4, 61);
             let diamond = ((u + v) * 14.0).fract().min(((u - v) * 14.0).fract());
-            let sheen = if diamond < 0.06 { 16.0 } else { 0.0 };
+            let sheen = if diamond < 0.06 { 7.0 } else { 0.0 };
             let mut c = [
-                (44.0 + n * 30.0 + sheen) as u8,
-                (26.0 + n * 18.0) as u8,
-                (86.0 + n * 44.0 + sheen) as u8,
+                (15.0 + n * 13.0 + sheen) as u8,
+                (8.0 + n * 8.0) as u8,
+                (34.0 + n * 24.0 + sheen) as u8,
                 255,
             ];
             if x % 128 == 0 || y % 256 == 0 {
-                c = [16, 10, 34, 255]; // emenda de painel
+                c = [7, 4, 16, 255]; // emenda de painel
             }
             if x % 128 == 3 {
-                c = [148, 106, 44, 255]; // filete dourado
+                c = [96, 66, 24, 255]; // filete dourado
             }
             let (lx, ly) = (x % 128, y % 256);
             if (lx == 10 || lx == 117) && (ly % 32 == 10) {
-                c = [175, 180, 190, 255]; // rebite
+                c = [95, 100, 110, 255]; // rebite
             }
             c
         }),
@@ -558,9 +833,9 @@ fn drape_texture() -> Image {
             let n = fbm(u, v, 40, 3, 72);
             let b = fold * (0.7 + n * 0.5);
             [
+                (9.0 * b) as u8,
+                (8.0 * b) as u8,
                 (16.0 * b) as u8,
-                (15.0 * b) as u8,
-                (26.0 * b) as u8,
                 255,
             ]
         }),
@@ -573,13 +848,13 @@ fn roof_texture() -> Image {
             let (u, v) = (x as f32 / 256.0, y as f32 / 256.0);
             let n = fbm(u, v, 8, 4, 81);
             let mut c = [
-                (30.0 + n * 18.0) as u8,
-                (32.0 + n * 18.0) as u8,
-                (44.0 + n * 24.0) as u8,
+                (16.0 + n * 10.0) as u8,
+                (17.0 + n * 10.0) as u8,
+                (25.0 + n * 14.0) as u8,
                 255,
             ];
             if x % 64 == 0 {
-                c = [18, 19, 28, 255];
+                c = [9, 10, 16, 255];
             }
             c
         }),
@@ -596,10 +871,10 @@ fn grille_texture() -> Image {
             if d < 2.4 {
                 [4, 4, 6, 255] // furo
             } else if ly > 5 && d < 3.4 {
-                [92, 96, 108, 255] // labio iluminado
+                [58, 62, 72, 255] // labio iluminado
             } else {
                 let n = fbm(x as f32 / 256.0, y as f32 / 256.0, 20, 2, 91);
-                let b = 34.0 + n * 18.0;
+                let b = 20.0 + n * 12.0;
                 [b as u8, b as u8, (b * 1.12) as u8, 255]
             }
         }),
@@ -610,7 +885,7 @@ fn barricade_texture() -> Image {
     repeat_sampler(
         make_image(128, 128, |x, y| {
             if x % 16 < 3 || y % 16 < 3 {
-                [128, 134, 146, 255] // arame galvanizado
+                [72, 77, 88, 255] // arame galvanizado
             } else {
                 [10, 11, 15, 255] // vao (escuro atras)
             }
@@ -632,14 +907,14 @@ fn case_texture() -> Image {
             255,
         ];
         if vnoise(u, v, 120, 102) > 0.968 {
-            c = [74, 76, 82, 255]; // arranhao no laminado
+            c = [48, 50, 56, 255]; // arranhao no laminado
         }
         let idx = (y * w + x) as usize;
         if mask[idx] || mask2[idx] {
-            c = [196, 200, 208, 255]; // stencil branco gasto
+            c = [128, 132, 140, 255]; // stencil branco gasto
         }
         if (150..156).contains(&y) && (40..216).contains(&x) {
-            c = [214, 160, 40, 255]; // faixa de identificacao
+            c = [150, 108, 28, 255]; // faixa de identificacao
         }
         c
     })
@@ -651,9 +926,9 @@ fn ramp_texture() -> Image {
             let n = fbm(u, v, 16, 3, 111);
             if ((x + y) / 16) % 2 == 0 {
                 [
-                    (196.0 - n * 60.0) as u8,
-                    (150.0 - n * 46.0) as u8,
-                    26,
+                    (138.0 - n * 42.0) as u8,
+                    (102.0 - n * 32.0) as u8,
+                    20,
                     255,
                 ]
             } else {
@@ -668,16 +943,16 @@ fn booth_front_texture() -> Image {
         let (u, v) = (x as f32 / 512.0, y as f32 / 128.0);
         let d = ((u - 0.5) * 4.0).powi(2) + (v - 0.5).powi(2);
         let r = d.sqrt();
-        let mut c = [6, 4, 16, 255];
+        let mut c = [2, 1, 7, 255];
         if (0.30..0.36).contains(&r) || (0.17..0.21).contains(&r) || r < 0.07 {
-            c = [235, 240, 255, 255];
+            c = [250, 252, 255, 255];
         }
         let side = (u - 0.5).abs();
         if side > 0.22 {
             let bar = ((side - 0.22) * 40.0) as i32;
             let hgt = 0.25 + 0.55 * hash2(bar, 3, 121);
             if (u * 160.0).fract() < 0.62 && (v - 0.5).abs() < hgt / 2.0 {
-                c = [200, 215, 255, 255];
+                c = [225, 238, 255, 255];
             }
         }
         c
@@ -953,9 +1228,9 @@ fn setup(
         Transform::from_xyz(-40.0, 60.0, 20.0).looking_at(Vec3::ZERO, Vec3::Y),
     ));
     for (idx, (x, color)) in [
-        (-20.0, Color::srgb(1.0, 0.15, 0.65)),
-        (0.0, Color::srgb(0.55, 0.25, 1.0)),
-        (20.0, Color::srgb(0.10, 0.75, 1.0)),
+        (-20.0, Color::srgb(1.0, 0.06, 0.52)),
+        (0.0, Color::srgb(0.40, 0.10, 1.0)),
+        (20.0, Color::srgb(0.0, 0.62, 1.0)),
     ]
     .into_iter()
     .enumerate()
@@ -989,19 +1264,19 @@ fn setup(
         ));
     }
     for (x, color) in [
-        (-24.0, Color::srgb(1.0, 0.55, 0.85)),
-        (24.0, Color::srgb(0.45, 0.75, 1.0)),
+        (-24.0, Color::srgb(1.0, 0.30, 0.72)),
+        (24.0, Color::srgb(0.20, 0.58, 1.0)),
     ] {
         commands.spawn((
-            PointLight { color, intensity: 650_000.0, range: 95.0, ..default() },
+            PointLight { color, intensity: 500_000.0, range: 95.0, ..default() },
             Transform::from_xyz(x, 16.0, stage_z + 16.0),
         ));
     }
     for sx in [-18.0f32, 18.0] {
         commands.spawn((
             SpotLight {
-                color: Color::srgb(0.85, 0.80, 1.0),
-                intensity: 700_000.0,
+                color: Color::srgb(0.52, 0.46, 1.0),
+                intensity: 500_000.0,
                 range: 95.0,
                 outer_angle: 0.62,
                 inner_angle: 0.34,
@@ -1011,6 +1286,26 @@ fn setup(
                 .looking_at(Vec3::new(sx * 0.35, 1.6, 14.0), Vec3::Y),
         ));
     }
+    commands.spawn((
+        PointLight {
+            color: Color::srgb(0.55, 0.18, 1.0),
+            intensity: 45_000.0,
+            range: 42.0,
+            ..default()
+        },
+        StageGlowLight { base_intensity: 45_000.0, kind: 0 },
+        Transform::from_xyz(0.0, 13.0, stage_z + 1.0),
+    ));
+    commands.spawn((
+        PointLight {
+            color: Color::srgb(1.0, 0.72, 0.46),
+            intensity: 16_000.0,
+            range: 20.0,
+            ..default()
+        },
+        StageGlowLight { base_intensity: 16_000.0, kind: 1 },
+        Transform::from_xyz(0.0, 7.2, stage_z + 10.5),
+    ));
     let wear = images.add(wear_texture());
     let mr_metal = images.add(mr_texture(0.30, 0.62, 0.72, 1.0, 41));
     let mr_galv = images.add(mr_texture(0.38, 0.70, 0.60, 0.95, 45));
@@ -1038,8 +1333,9 @@ fn setup(
                 order,
                 materials.add(StandardMaterial {
                     base_color: Color::BLACK,
-                    emissive: LinearRgba::new(1.4, 1.4, 1.4, 1.0),
-                    unlit: true,
+                    emissive: LinearRgba::new(2.4, 0.18, 1.35, 1.0),
+                    reflectance: 0.0,
+                    perceptual_roughness: 1.0,
                     ..default()
                 }),
             )
@@ -1051,9 +1347,10 @@ fn setup(
                 i as f32,
                 materials.add(StandardMaterial {
                     base_color: Color::BLACK,
-                    emissive: LinearRgba::new(1.6, 1.6, 1.6, 1.0),
+                    emissive: LinearRgba::new(2.4, 0.35, 1.7, 1.0),
                     emissive_texture: Some(petal_tex.clone()),
-                    unlit: true,
+                    reflectance: 0.0,
+                    perceptual_roughness: 1.0,
                     ..default()
                 }),
             )
@@ -1062,8 +1359,9 @@ fn setup(
     let blinder = [0, 1].map(|_| {
         materials.add(StandardMaterial {
             base_color: Color::BLACK,
-            emissive: LinearRgba::new(2.4, 2.3, 2.1, 1.0),
-            unlit: true,
+            emissive: LinearRgba::new(4.2, 4.0, 3.7, 1.0),
+            reflectance: 0.0,
+            perceptual_roughness: 1.0,
             ..default()
         })
     });
@@ -1076,8 +1374,9 @@ fn setup(
     let beam = beam_colors.map(|(r, g, b)| {
         materials.add(StandardMaterial {
             base_color: Color::srgba(r, g, b, 0.10),
-            emissive: LinearRgba::new(r * 1.4, g * 1.4, b * 1.4, 1.0),
-            unlit: true,
+            emissive: LinearRgba::new(r * 2.6, g * 2.6, b * 2.6, 1.0),
+            reflectance: 0.0,
+            perceptual_roughness: 1.0,
             alpha_mode: AlphaMode::Blend,
             cull_mode: None,
             fog_enabled: false,
@@ -1089,15 +1388,16 @@ fn setup(
         cyl: meshes.add(Cylinder::new(0.5, 1.0).mesh().resolution(12)),
         sph: meshes.add(Sphere::new(0.5).mesh().uv(14, 10)),
         cone: meshes.add(Cone::new(0.5, 1.0).mesh().resolution(12)),
-        alu: pbr!(0.66, 0.69, 0.74, mr_metal),
-        alu_dark: pbr!(0.13, 0.13, 0.16, mr_metal),
-        galv: pbr!(0.50, 0.53, 0.58, mr_galv),
-        black_paint: pbr!(0.055, 0.055, 0.07, mr_paint),
-        speaker: pbr!(0.035, 0.035, 0.045, mr_paint),
+        alu: pbr!(0.38, 0.40, 0.45, mr_metal),
+        alu_dark: pbr!(0.07, 0.07, 0.09, mr_metal),
+        galv: pbr!(0.30, 0.32, 0.36, mr_galv),
+        black_paint: pbr!(0.032, 0.032, 0.042, mr_paint),
+        speaker: pbr!(0.020, 0.020, 0.028, mr_paint),
         grille: materials.add(StandardMaterial {
             base_color_texture: Some(images.add(grille_texture())),
             metallic: 0.65,
             perceptual_roughness: 0.55,
+            reflectance: 0.35,
             ..default()
         }),
         case_mat: materials.add(StandardMaterial {
@@ -1111,11 +1411,11 @@ fn setup(
             metallic_roughness_texture: Some(mr_paint.clone()),
             metallic: 1.0,
             perceptual_roughness: 1.0,
-            reflectance: 0.65,
+            reflectance: 0.35,
             ..default()
         }),
-        gold: pbr!(0.85, 0.63, 0.26, mr_gold),
-        brass: pbr!(0.62, 0.45, 0.20, mr_gold),
+        gold: pbr!(0.62, 0.44, 0.16, mr_gold),
+        brass: pbr!(0.45, 0.32, 0.14, mr_gold),
         fabric: materials.add(StandardMaterial {
             base_color_texture: Some(images.add(drape_texture())),
             metallic: 0.0,
@@ -1135,8 +1435,8 @@ fn setup(
             perceptual_roughness: 0.92,
             ..default()
         }),
-        white_paint: pbr!(0.82, 0.84, 0.88, mr_paint),
-        red_paint: pbr!(0.62, 0.06, 0.05, mr_paint),
+        white_paint: pbr!(0.46, 0.47, 0.50, mr_paint),
+        red_paint: pbr!(0.46, 0.05, 0.04, mr_paint),
         blob: materials.add(StandardMaterial {
             base_color: Color::WHITE,
             base_color_texture: Some(images.add(blob_texture())),
@@ -1153,7 +1453,8 @@ fn setup(
     let deck_mat = materials.add(StandardMaterial {
         base_color_texture: Some(images.add(deck_texture())),
         metallic: 0.0,
-        perceptual_roughness: 0.82,
+        perceptual_roughness: 0.52,
+        reflectance: 0.55,
         uv_transform: bevy::math::Affine2::from_scale(Vec2::new(15.0, 4.2)),
         ..default()
     });
@@ -1168,6 +1469,7 @@ fn setup(
         base_color_texture: Some(images.add(barricade_texture())),
         metallic: 0.7,
         perceptual_roughness: 0.5,
+        reflectance: 0.35,
         uv_transform: bevy::math::Affine2::from_scale(Vec2::new(6.0, 2.6)),
         ..default()
     });
@@ -1180,20 +1482,23 @@ fn setup(
     });
     let warm_bulb = materials.add(StandardMaterial {
         base_color: Color::BLACK,
-        emissive: LinearRgba::new(2.6, 1.7, 0.75, 1.0),
-        unlit: true,
+        emissive: LinearRgba::new(4.4, 2.8, 1.15, 1.0),
+        reflectance: 0.0,
+        perceptual_roughness: 1.0,
         ..default()
     });
     let window_warm = materials.add(StandardMaterial {
         base_color: Color::BLACK,
-        emissive: LinearRgba::new(1.9, 1.15, 0.45, 1.0),
-        unlit: true,
+        emissive: LinearRgba::new(3.2, 1.9, 0.7, 1.0),
+        reflectance: 0.0,
+        perceptual_roughness: 1.0,
         ..default()
     });
     let lens_mat = materials.add(StandardMaterial {
         base_color: Color::BLACK,
-        emissive: LinearRgba::new(2.2, 2.3, 2.6, 1.0),
-        unlit: true,
+        emissive: LinearRgba::new(4.5, 4.7, 5.2, 1.0),
+        reflectance: 0.0,
+        perceptual_roughness: 1.0,
         ..default()
     });
     let sky_mat = materials.add(StandardMaterial {
@@ -1221,11 +1526,10 @@ fn setup(
     ));
     let floor_tex = images.add(floor_texture());
     let dancefloor = materials.add(StandardMaterial {
-        base_color_texture: Some(floor_tex.clone()),
-        emissive_texture: Some(floor_tex),
-        emissive: LinearRgba::new(0.30, 0.30, 0.42, 1.0),
-        perceptual_roughness: 0.92,
+        base_color_texture: Some(floor_tex),
+        perceptual_roughness: 0.34,
         metallic: 0.0,
+        reflectance: 0.65,
         uv_transform: bevy::math::Affine2::from_scale(Vec2::new(9.0, 7.0)),
         ..default()
     });
@@ -1240,8 +1544,9 @@ fn setup(
     bx(&mut commands, &k, Vec3::new(0.0, 2.50, stage_z + 8.14), Vec3::new(58.4, 0.07, 0.07), &k.alu);
     let edge_mat = materials.add(StandardMaterial {
         base_color: Color::BLACK,
-        emissive: LinearRgba::new(0.0, 2.2, 2.8, 1.0),
-        unlit: true,
+        emissive: LinearRgba::new(0.0, 3.4, 4.4, 1.0),
+        reflectance: 0.0,
+        perceptual_roughness: 1.0,
         ..default()
     });
     commands.spawn((
@@ -1249,7 +1554,7 @@ fn setup(
         MeshMaterial3d(edge_mat.clone()),
         LedPulseMat {
             mat: edge_mat,
-            base: LinearRgba::new(0.0, 2.2, 2.8, 1.0),
+            base: LinearRgba::new(0.0, 3.4, 4.4, 1.0),
             order: 2.0,
             kind: 2,
         },
@@ -1277,8 +1582,10 @@ fn setup(
     let screen_mat = materials.add(StandardMaterial {
         base_color: Color::BLACK,
         emissive_texture: Some(screen_image.clone()),
-        emissive: LinearRgba::new(1.6, 1.6, 1.6, 1.0),
-        unlit: true,
+        emissive: LinearRgba::new(1.7, 1.7, 1.7, 1.0),
+        reflectance: 0.0,
+        perceptual_roughness: 1.0,
+        fog_enabled: false,
         ..default()
     });
     for sx in [-14.0f32, -7.0, 0.0, 7.0, 14.0] {
@@ -1303,6 +1610,13 @@ fn setup(
     ));
     let screen_overlay = overlay_mat(&mut materials, &overlay_tex, Vec2::new(7.35, 3.48));
     bx(&mut commands, &k, Vec3::new(0.0, 13.2, stage_z - 1.60), Vec3::new(29.4, 13.9, 0.03), &screen_overlay);
+    let screen_graphic_tex = images.add(screen_graphic_overlay_texture());
+    let screen_graphic = overlay_mat(&mut materials, &screen_graphic_tex, Vec2::ONE);
+    bx(&mut commands, &k, Vec3::new(0.0, 13.2, stage_z - 1.56), Vec3::new(29.4, 13.9, 0.03), &screen_graphic);
+    led_bx(&mut commands, &k, Vec3::new(0.0, 20.62, stage_z - 1.55), Vec3::new(30.6, 0.18, 0.08), 2.0, Quat::IDENTITY);
+    led_bx(&mut commands, &k, Vec3::new(0.0, 5.78, stage_z - 1.55), Vec3::new(30.6, 0.18, 0.08), 2.0, Quat::IDENTITY);
+    led_bx(&mut commands, &k, Vec3::new(-15.32, 13.2, stage_z - 1.55), Vec3::new(0.18, 15.0, 0.08), 2.0, Quat::IDENTITY);
+    led_bx(&mut commands, &k, Vec3::new(15.32, 13.2, stage_z - 1.55), Vec3::new(0.18, 15.0, 0.08), 2.0, Quat::IDENTITY);
     for side in [-1.0f32, 1.0] {
         bx(&mut commands, &k, Vec3::new(side * 15.9, 12.6, stage_z - 1.9), Vec3::new(1.6, 16.4, 0.35), &k.fabric);
     }
@@ -1352,7 +1666,7 @@ fn setup(
         metallic_roughness_texture: Some(mr_paint.clone()),
         metallic: 1.0,
         perceptual_roughness: 1.0,
-        reflectance: 0.6,
+        reflectance: 0.3,
         uv_transform: bevy::math::Affine2::from_scale(Vec2::new(4.0, 7.0)),
         ..default()
     });
@@ -1603,8 +1917,10 @@ fn setup(
     let sign_mat = materials.add(StandardMaterial {
         base_color: Color::BLACK,
         emissive_texture: Some(sign_tex),
-        emissive: LinearRgba::new(1.9, 1.7, 1.35, 1.0),
-        unlit: true,
+        emissive: LinearRgba::new(3.8, 3.4, 2.8, 1.0),
+        reflectance: 0.0,
+        perceptual_roughness: 1.0,
+        fog_enabled: false,
         ..default()
     });
     bx(&mut commands, &k, Vec3::new(0.0, 31.55, stage_z + 1.62), Vec3::new(24.6, 3.3, 0.35), &k.alu_dark);
@@ -1613,6 +1929,8 @@ fn setup(
         MeshMaterial3d(sign_mat),
         Transform::from_xyz(0.0, 31.55, stage_z + 1.86).with_scale(Vec3::new(24.0, 3.0, 0.12)),
     ));
+    led_bx(&mut commands, &k, Vec3::new(0.0, 33.28, stage_z + 1.92), Vec3::new(24.6, 0.16, 0.08), 2.0, Quat::IDENTITY);
+    led_bx(&mut commands, &k, Vec3::new(0.0, 29.82, stage_z + 1.92), Vec3::new(24.6, 0.16, 0.08), 2.0, Quat::IDENTITY);
     truss(&mut commands, &k, Vec3::new(-24.0, 22.15, stage_z + 1.2), Vec3::X, 48.0, 0.55, 0.55, 2.4, &k.alu);
     for side in [-1.0f32, 1.0] {
         bar(&mut commands, &k, Vec3::new(side * 23.6, 22.15, stage_z + 1.2), Vec3::new(side * 24.6, 26.4, stage_z + 1.4), 0.045, &k.galv);
@@ -1642,8 +1960,9 @@ fn setup(
             let wing_mat = materials.add(StandardMaterial {
                 base_color: Color::BLACK,
                 emissive_texture: Some(wing_tex.clone()),
-                emissive: LinearRgba::new(1.5, 1.5, 1.5, 1.0),
-                unlit: true,
+                emissive: LinearRgba::new(2.6, 0.22, 1.45, 1.0),
+                reflectance: 0.0,
+                perceptual_roughness: 1.0,
                 ..default()
             });
             bxr(&mut commands, &k, center - rot * Vec3::new(0.0, 0.0, 0.16), Vec3::new(w + 0.35, h + 0.35, 0.4), &k.alu_dark, rot);
@@ -1652,7 +1971,7 @@ fn setup(
                 MeshMaterial3d(wing_mat.clone()),
                 LedPulseMat {
                     mat: wing_mat,
-                    base: LinearRgba::new(1.5, 1.5, 1.5, 1.0),
+                    base: LinearRgba::new(2.6, 0.22, 1.45, 1.0),
                     order,
                     kind: 1,
                 },
@@ -1765,7 +2084,7 @@ fn setup(
         (0.0, 1.0),
     ];
     let crystal_mesh = meshes.add(meshkit::lathe(&crystal_profile, 6, meshkit::Normals::Flat));
-    let crystal_glows = [(0.15, 1.7, 2.4), (2.4, 0.4, 1.9), (0.4, 2.2, 1.2)];
+    let crystal_glows = [(0.25, 2.9, 4.1), (4.1, 0.6, 3.2), (0.6, 3.7, 2.0)];
     for side in [-1.0f32, 1.0] {
         for (j, (dx, h, tilt)) in [(34.0f32, 15.0f32, 0.16f32), (39.5, 10.5, -0.22), (46.0, 7.5, 0.30)]
             .into_iter()
@@ -1773,12 +2092,12 @@ fn setup(
         {
             let (gx, gy, gz) = crystal_glows[j];
             let cry_mat = materials.add(StandardMaterial {
-                base_color: Color::srgba(0.45, 0.65, 0.85, 0.78),
+                base_color: Color::srgba(0.04, 0.09, 0.17, 0.86),
                 emissive: LinearRgba::new(gx, gy, gz, 1.0),
                 emissive_texture: Some(petal_tex.clone()),
                 alpha_mode: AlphaMode::Blend,
                 metallic: 0.1,
-                perceptual_roughness: 0.18,
+                perceptual_roughness: 0.12,
                 reflectance: 0.9,
                 ..default()
             });
@@ -1830,8 +2149,9 @@ fn setup(
     let booth_front_mat = materials.add(StandardMaterial {
         base_color: Color::BLACK,
         emissive_texture: Some(images.add(booth_front_texture())),
-        emissive: LinearRgba::new(0.9, 0.2, 2.6, 1.0),
-        unlit: true,
+        emissive: LinearRgba::new(1.4, 0.35, 3.8, 1.0),
+        reflectance: 0.0,
+        perceptual_roughness: 1.0,
         ..default()
     });
     commands.spawn((
@@ -1839,19 +2159,20 @@ fn setup(
         MeshMaterial3d(booth_front_mat.clone()),
         LedPulseMat {
             mat: booth_front_mat,
-            base: LinearRgba::new(0.9, 0.2, 2.6, 1.0),
+            base: LinearRgba::new(1.4, 0.35, 3.8, 1.0),
             order: 2.0,
             kind: 2,
         },
         Transform::from_xyz(0.0, 3.31, stage_z + 6.02).with_scale(Vec3::new(7.05, 0.88, 0.06)),
     ));
-    let pad_mats: Vec<Handle<StandardMaterial>> = [(0.1, 1.9, 2.4), (2.6, 0.5, 1.6), (2.6, 1.5, 0.3), (0.4, 2.4, 0.9)]
+    let pad_mats: Vec<Handle<StandardMaterial>> = [(0.15, 3.2, 4.0), (4.2, 0.7, 2.6), (4.2, 2.4, 0.4), (0.6, 3.8, 1.4)]
         .iter()
         .map(|&(r, g, b)| {
             materials.add(StandardMaterial {
                 base_color: Color::BLACK,
                 emissive: LinearRgba::new(r, g, b, 1.0),
-                unlit: true,
+                reflectance: 0.0,
+                perceptual_roughness: 1.0,
                 ..default()
             })
         })
@@ -1859,15 +2180,17 @@ fn setup(
     let display_a = materials.add(StandardMaterial {
         base_color: Color::BLACK,
         emissive_texture: Some(images.add(display_texture(1, false))),
-        emissive: LinearRgba::new(1.25, 1.25, 1.25, 1.0),
-        unlit: true,
+        emissive: LinearRgba::new(2.6, 2.6, 2.6, 1.0),
+        reflectance: 0.0,
+        perceptual_roughness: 1.0,
         ..default()
     });
     let display_b = materials.add(StandardMaterial {
         base_color: Color::BLACK,
         emissive_texture: Some(images.add(display_texture(7, true))),
-        emissive: LinearRgba::new(1.25, 1.25, 1.25, 1.0),
-        unlit: true,
+        emissive: LinearRgba::new(2.6, 2.6, 2.6, 1.0),
+        reflectance: 0.0,
+        perceptual_roughness: 1.0,
         ..default()
     });
     let jog_profile: [(f32, f32); 7] = [
@@ -2003,13 +2326,13 @@ fn setup(
         ..default()
     });
     let hoodie = materials.add(StandardMaterial {
-        base_color: Color::srgb(0.05, 0.16, 0.20),
+        base_color: Color::srgb(0.025, 0.09, 0.13),
         metallic: 0.0,
         perceptual_roughness: 0.92,
         ..default()
     });
     let denim = materials.add(StandardMaterial {
-        base_color: Color::srgb(0.07, 0.09, 0.16),
+        base_color: Color::srgb(0.04, 0.05, 0.10),
         metallic: 0.0,
         perceptual_roughness: 0.9,
         ..default()
@@ -2429,7 +2752,7 @@ fn setup(
             let fmat = materials.add(StandardMaterial {
                 base_color_texture: Some(ftex.clone()),
                 emissive_texture: Some(ftex),
-                emissive: LinearRgba::new(0.42, 0.42, 0.42, 1.0),
+                emissive: LinearRgba::new(0.85, 0.85, 0.85, 1.0),
                 perceptual_roughness: 0.9,
                 cull_mode: None,
                 double_sided: true,
@@ -2449,8 +2772,9 @@ fn setup(
         .map(|_| {
             materials.add(StandardMaterial {
                 base_color: Color::BLACK,
-                emissive: LinearRgba::new(2.6, 1.8, 0.7, 1.0),
-                unlit: true,
+                emissive: LinearRgba::new(4.2, 2.9, 1.1, 1.0),
+                reflectance: 0.0,
+                perceptual_roughness: 1.0,
                 ..default()
             })
         })
@@ -2492,8 +2816,9 @@ fn setup(
     let wheel_center = Vec3::new(58.0, 17.0, -78.0);
     let rim_mat = materials.add(StandardMaterial {
         base_color: Color::BLACK,
-        emissive: LinearRgba::new(1.5, 0.6, 2.2, 1.0),
-        unlit: true,
+        emissive: LinearRgba::new(2.6, 0.9, 3.8, 1.0),
+        reflectance: 0.0,
+        perceptual_roughness: 1.0,
         ..default()
     });
     for side in [-1.0f32, 1.0] {
@@ -2535,10 +2860,10 @@ fn setup(
                 Transform::default().with_scale(Vec3::splat(2.1)),
             ));
             let cabin_colors = [
-                (2.2, 1.6, 0.5),
-                (2.4, 0.6, 1.6),
-                (0.5, 1.8, 2.4),
-                (0.7, 2.2, 1.1),
+                (3.6, 2.6, 0.8),
+                (3.9, 0.9, 2.6),
+                (0.8, 2.9, 3.9),
+                (1.1, 3.6, 1.8),
             ];
             for i in 0..12 {
                 let a = i as f32 / 12.0 * PI * 2.0;
@@ -2555,7 +2880,8 @@ fn setup(
                     base_color: Color::srgb(0.10, 0.10, 0.14),
                     emissive: LinearRgba::new(r, g, b, 1.0),
                     emissive_texture: Some(petal_tex.clone()),
-                    unlit: true,
+                    reflectance: 0.0,
+                    perceptual_roughness: 1.0,
                     ..default()
                 });
                 p.spawn((
@@ -2641,7 +2967,7 @@ fn twinkle_bulbs(
         done.push(b.mat.id());
         let k = 0.75 + 0.45 * (t * 2.2 + b.phase).sin();
         if let Some(mut m) = materials.get_mut(&b.mat) {
-            m.emissive = LinearRgba::new(2.6 * k, 1.8 * k, 0.7 * k, 1.0);
+            m.emissive = LinearRgba::new(4.2 * k, 2.9 * k, 1.1 * k, 1.0);
         }
     }
 }
@@ -2672,5 +2998,78 @@ fn sync_beam_heads(
         if head.idx < rotations.len() {
             tr.rotation = rotations[head.idx];
         }
+    }
+}
+fn stage_glow(
+    time: Res<Time>,
+    music: Res<Music>,
+    mode: Res<pyramid::ModeState>,
+    screens: Query<&ScreenMat>,
+    leds: Query<&LedPulseMat>,
+    mut lights: Query<(&StageGlowLight, &mut PointLight)>,
+    mut materials: ResMut<Assets<StandardMaterial>>,
+    mut images: ResMut<Assets<Image>>,
+    mut screen_timer: Local<f32>,
+) {
+    let festival = mode.mode == pyramid::VisualMode::Festival;
+    let kick = if music.playing {
+        (-music.beat_phase * 5.5).exp()
+    } else {
+        0.0
+    };
+    let energy = (music.festival_energy / 100.0).clamp(0.0, 1.0);
+    let drop = music.playing && (music.drop || music.musical_state == "DROP");
+    const WING_GUARD: (f32, f32, f32) = (2.0, 0.35, 0.36);
+    const TRIM_GUARD: (f32, f32, f32) = (1.3, 0.55, 0.38);
+    let mut seen: Vec<AssetId<StandardMaterial>> = Vec::with_capacity(16);
+    for led in &leds {
+        if led.kind > 1 || seen.contains(&led.mat.id()) {
+            continue;
+        }
+        seen.push(led.mat.id());
+        let (power, floor, scale) = if led.kind == 1 { WING_GUARD } else { TRIM_GUARD };
+        if let Some(mut m) = materials.get_mut(&led.mat) {
+            let e = m.emissive;
+            let peak = e.red.max(e.green).max(e.blue);
+            if peak > 0.001 {
+                let target = floor + peak * scale;
+                let sat = |c: f32| (c / peak).clamp(0.0, 1.0).powf(power) * target;
+                m.emissive = LinearRgba::new(sat(e.red), sat(e.green), sat(e.blue), 1.0);
+            }
+        }
+    }
+    if festival {
+        let k = if music.playing {
+            1.45 + 0.35 * kick * (0.4 + music.low.clamp(0.0, 1.0))
+                + 0.25 * energy
+                + if drop { 0.30 } else { 0.0 }
+        } else {
+            1.55 // idle: telão aceso como letreiro do festival
+        };
+        for scr in &screens {
+            if let Some(mut m) = materials.get_mut(&scr.mat) {
+                m.emissive = LinearRgba::new(k, k, k, 1.0);
+            }
+        }
+        *screen_timer -= time.delta_secs();
+        if *screen_timer <= 0.0 {
+            *screen_timer = 0.05;
+            let frame = draw_screen_graphic(&music, time.elapsed_secs());
+            for scr in &screens {
+                if let Some(mut img) = images.get_mut(&scr.image) {
+                    img.data = Some(frame.clone());
+                }
+            }
+        }
+    }
+    for (glow, mut light) in &mut lights {
+        light.intensity = if !festival {
+            0.0
+        } else if glow.kind == 0 {
+            glow.base_intensity
+                * (0.75 + 0.55 * kick + 0.45 * energy + if drop { 0.5 } else { 0.0 })
+        } else {
+            glow.base_intensity * (0.92 + 0.16 * kick)
+        };
     }
 }
