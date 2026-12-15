@@ -1,34 +1,9 @@
-//! Show3D / Festival Simulator — mainstage open air (estilo
-//! Tomorrowland) ao entardecer/noite, em Bevy -> WebAssembly.
-//!
-//! Marco FIRST BEAT: a cena reage a musica de verdade via Festival
-//! Bridge (ver src/music.rs e docs/ARQUITETURA.md). Sem Bridge, roda
-//! em demo interno rotulado no HUD.
-//!
-//! Fase 5 — PALCO REALISTA: a silhueta fantasia da Fase 4 (portal,
-//! petalas, espirais, coroas, asas escalonadas, letreiro) continua,
-//! mas agora e CONSTRUIDA como producao real de festival: truss de
-//! aluminio com cordas e travamentos modelados, andaimes com
-//! contraventamento e lastro, line arrays curvos com gabinetes e
-//! grades, telao de cabinets LED com grade de pixels, cabine de DJ
-//! detalhada, cases, escadas, grades de seguranca (mojo barrier),
-//! cabos e rampas. Materiais PBR com desgaste/sujeira procedural
-//! (texturas geradas em codigo, sem assets binarios). Estrutura
-//! 100% RIGIDA: so brilho/cor de LED, feixes e pessoas reagem.
-//!
-//! Performance: quase tudo sai de um kit compartilhado (mesh unitaria
-//! escalada + poucos materiais), entao o Bevy agrupa em draws
-//! instanciados. Materiais de LED/blinder/feixe sao "bucketizados"
-//! por posicao no chase/paridade/cor — o Light Engine escreve o
-//! mesmo valor em todas as entidades do bucket, entao compartilhar o
-//! handle e seguro e corta dezenas de draw calls.
-
+// Festival Simulator - palco/cena (comentarios enxugados p/ publicar via conector; historico no README/docs)
 use bevy::asset::RenderAssetUsages;
 use bevy::image::{ImageAddressMode, ImageSampler, ImageSamplerDescriptor};
 use bevy::prelude::*;
 use bevy::render::render_resource::{Extent3d, TextureDimension, TextureFormat};
 use std::f32::consts::PI;
-
 mod crowd;
 mod light;
 #[allow(dead_code)]
@@ -39,7 +14,6 @@ mod scenery;
 use crowd::CrowdPlugin;
 use light::LightPlugin;
 use music::{Music, MusicPlugin};
-
 fn main() {
     App::new()
         .add_plugins(
@@ -62,13 +36,10 @@ fn main() {
         .insert_resource(ClearColor(post::clear_color()))
         .add_plugins((MusicPlugin, CrowdPlugin, LightPlugin, scenery::SceneryPlugin, post::PostPlugin))
         .add_systems(Startup, setup)
-        // Luz, telao, efeitos e camera: Light Engine (src/light.rs).
         .add_systems(Update, (rotate_ferris, sway_flags, twinkle_bulbs, bob_dj, rotate_gears))
         .add_systems(PostUpdate, sync_beam_heads.before(TransformSystems::Propagate))
         .run();
 }
-
-// ---------- marcadores (interface com src/light.rs — nao mudar) ----------
 #[derive(Component)]
 pub(crate) struct BeamPivot {
     pub idx: usize,
@@ -77,70 +48,49 @@ pub(crate) struct BeamPivot {
     pub base_tilt: f32,
     pub mat: Handle<StandardMaterial>,
 }
-
-/// Cabeca fisica do moving head: entidade separada do BeamPivot
-/// (o Light Engine esconde os filhos do pivo ao anexar a volumetria
-/// dele) que copia a rotacao do pivo a cada frame.
 #[derive(Component)]
 struct BeamHead {
     idx: usize,
 }
-
 #[derive(Component)]
 struct FerrisWheel;
-
 #[derive(Component)]
 struct Flag {
     phase: f32,
 }
-
 #[derive(Component)]
 pub(crate) struct ScreenMat {
     pub mat: Handle<StandardMaterial>,
     pub image: Handle<Image>,
 }
-
-/// Painel LED (torres, asas, faixa da plataforma): pulsa so o brilho
-/// do conteudo no beat. A geometria do palco NUNCA escala/mexe com a
-/// musica (feedback do Gabriel: estrutura rigida, nada gelatinoso).
 #[derive(Component)]
 pub(crate) struct LedPulseMat {
     pub mat: Handle<StandardMaterial>,
     pub base: LinearRgba,
-    /// Posicao na sequencia do chase (0=asa esq ... 4=asa dir).
     pub order: f32,
-    /// 0 = painel da torre (cor solida), 1 = asa (textura), 2 = faixa.
     pub kind: u8,
 }
-
-/// Lampada do truss que vira blinder (flash branco no kick/drop).
 #[derive(Component)]
 pub(crate) struct BlinderMat {
     pub mat: Handle<StandardMaterial>,
     pub idx: usize,
 }
-
 #[derive(Component)]
 struct BulbMat {
     mat: Handle<StandardMaterial>,
     phase: f32,
 }
-
 #[derive(Component)]
 struct DjFigure;
-
 #[derive(Component)]
 struct GearDecor {
     dir: f32,
 }
-
 #[derive(Component)]
 pub(crate) struct WashLight {
     pub base_intensity: f32,
     pub idx: usize,
 }
-
-// ---------- ruido procedural tileavel (base de todas as texturas) ----------
 fn hash2(ix: i32, iy: i32, seed: u32) -> f32 {
     let mut h = (ix as u32)
         .wrapping_mul(374_761_393)
@@ -149,8 +99,6 @@ fn hash2(ix: i32, iy: i32, seed: u32) -> f32 {
     h = (h ^ (h >> 13)).wrapping_mul(1_274_126_177);
     ((h ^ (h >> 16)) % 10_000) as f32 / 10_000.0
 }
-
-/// Value noise com lattice que envolve (periodo inteiro = tileavel).
 fn vnoise(u: f32, v: f32, period: i32, seed: u32) -> f32 {
     let (x, y) = (u * period as f32, v * period as f32);
     let (xi, yi) = (x.floor() as i32, y.floor() as i32);
@@ -163,8 +111,6 @@ fn vnoise(u: f32, v: f32, period: i32, seed: u32) -> f32 {
     let d = hash2(w(xi + 1), w(yi + 1), seed);
     a + (b - a) * sx + (c - a) * sy + (a - b - c + d) * sx * sy
 }
-
-/// fBm tileavel em u,v 0..1.
 fn fbm(u: f32, v: f32, base_period: i32, octaves: u32, seed: u32) -> f32 {
     let (mut sum, mut amp, mut norm) = (0.0f32, 0.55f32, 0.0f32);
     let mut period = base_period.max(1);
@@ -176,16 +122,12 @@ fn fbm(u: f32, v: f32, base_period: i32, octaves: u32, seed: u32) -> f32 {
     }
     sum / norm
 }
-
 fn make_image(w: u32, h: u32, px: impl Fn(u32, u32) -> [u8; 4]) -> Image {
     make_image_fmt(w, h, TextureFormat::Rgba8UnormSrgb, px)
 }
-
-/// Textura linear (mapas de rugosidade/metalicidade nao sao cor).
 fn make_image_linear(w: u32, h: u32, px: impl Fn(u32, u32) -> [u8; 4]) -> Image {
     make_image_fmt(w, h, TextureFormat::Rgba8Unorm, px)
 }
-
 fn make_image_fmt(
     w: u32,
     h: u32,
@@ -210,10 +152,6 @@ fn make_image_fmt(
         RenderAssetUsages::default(),
     )
 }
-
-/// Sampler com repeticao: o padrao do Bevy e ClampToEdge, que borra a
-/// borda quando o UV passa de 1 (era o que acontecia no scroll das
-/// asas e em qualquer textura tileada com uv_transform > 1).
 fn repeat_sampler(mut img: Image, anisotropy: u16) -> Image {
     let mut desc = ImageSamplerDescriptor::linear();
     desc.set_address_mode(ImageAddressMode::Repeat);
@@ -223,7 +161,6 @@ fn repeat_sampler(mut img: Image, anisotropy: u16) -> Image {
     img.sampler = ImageSampler::Descriptor(desc);
     img
 }
-
 fn lerp3(a: [f32; 3], b: [f32; 3], t: f32) -> [u8; 4] {
     let t = t.clamp(0.0, 1.0);
     [
@@ -233,13 +170,10 @@ fn lerp3(a: [f32; 3], b: [f32; 3], t: f32) -> [u8; 4] {
         255,
     ]
 }
-
 fn gray(v: f32) -> [u8; 4] {
     let b = (v.clamp(0.0, 1.0) * 255.0) as u8;
     [b, b, b, 255]
 }
-
-/// Fonte bitmap 5x7 desenhada em codigo (letreiro, stencil de case).
 fn glyph(ch: char) -> [&'static str; 7] {
     match ch {
         'A' => [".###.", "#...#", "#...#", "#####", "#...#", "#...#", "#...#"],
@@ -266,9 +200,6 @@ fn glyph(ch: char) -> [&'static str; 7] {
         _ => [".....", ".....", ".....", ".....", ".....", ".....", "....."],
     }
 }
-
-/// Mascara de texto (true = pixel aceso), origem no canto superior
-/// esquerdo, escala inteira por pixel da fonte.
 fn text_mask(word: &str, w: u32, h: u32, scale: u32, cx: u32, cy: u32) -> Vec<bool> {
     let mut mask = vec![false; (w * h) as usize];
     let text_w = word.len() as u32 * 6 * scale - scale;
@@ -296,12 +227,6 @@ fn text_mask(word: &str, w: u32, h: u32, scale: u32, cx: u32, cy: u32) -> Vec<bo
     }
     mask
 }
-
-// ---------- texturas: ceu, telao, letreiro, bandeiras, pista ----------
-/// Ceu de noite de festival + lua. ATENCAO: a textura aparece
-/// invertida verticalmente no backdrop (confirmado na foto real da
-/// Fase 1), entao geramos a imagem ja de cabeca para baixo: a
-/// primeira linha e o horizonte.
 fn sky_texture() -> Image {
     make_image(1024, 512, |x, y| {
         let (u, t) = (x as f32 / 1023.0, y as f32 / 511.0);
@@ -314,11 +239,9 @@ fn sky_texture() -> Image {
         } else {
             lerp3([0.05, 0.05, 0.22], [0.012, 0.016, 0.07], (t - 0.62) / 0.38)
         };
-        // nebulosidade sutil quebrando o gradiente chapado
         let neb = fbm(u, t, 6, 4, 77);
         c[0] = (c[0] as f32 + neb * 14.0) as u8;
         c[2] = (c[2] as f32 + neb * 22.0) as u8;
-        // estrelas na parte alta (hash deterministico, 2 tamanhos)
         if t > 0.36 {
             let h = hash2(x as i32, y as i32, 9);
             if h > 0.9993 {
@@ -327,7 +250,6 @@ fn sky_texture() -> Image {
                 c = [120, 130, 180, 255];
             }
         }
-        // lua com halo, alto a esquerda (longe do letreiro)
         let d = ((u - 0.16) * 2.26).powi(2) + (t - 0.84).powi(2);
         if d < 0.0016 {
             let crater = fbm(u * 40.0, t * 40.0, 8, 3, 31);
@@ -345,9 +267,6 @@ fn sky_texture() -> Image {
         c
     })
 }
-
-/// Telao LED: conteudo inicial (o Light Engine redesenha a 20 Hz por
-/// cima, mesmo tamanho 512x256 — nao mudar as dimensoes).
 fn screen_texture() -> Image {
     let (w, h) = (512u32, 256u32);
     make_image(w, h, |x, y| {
@@ -377,11 +296,6 @@ fn screen_texture() -> Image {
         c
     })
 }
-
-/// Grade de pixels LED (overlay transparente sobre telao/asas/
-/// paineis): dots + scanlines + emenda de cabinet a cada 64 px.
-/// Preto com alfa = escurece o conteudo como um painel de verdade,
-/// sem depender do conteudo (que o Light Engine redesenha).
 fn led_overlay_texture() -> Image {
     repeat_sampler(
         make_image(256, 256, |x, y| {
@@ -400,9 +314,6 @@ fn led_overlay_texture() -> Image {
         4,
     )
 }
-
-/// Letreiro do topo: canaleta luminosa FESTIVAL com halo, painel
-/// escuro com rebites. Gerado invertido, como o ceu.
 fn sign_texture() -> Image {
     let (w, h) = (1024u32, 128u32);
     let mask = text_mask("FESTIVAL", w, h, 13, w / 2, h / 2 - 4);
@@ -412,7 +323,6 @@ fn sign_texture() -> Image {
     make_image(w, h, |x, y| {
         let yy = h - 1 - y; // textura inverte na vertical
         let (u, v) = (x as f32 / w as f32, yy as f32 / h as f32);
-        // painel: violeta profundo com vinheta e desgaste
         let wear = fbm(u, v, 8, 3, 55);
         let mut c = [
             (18.0 + wear * 14.0) as u8,
@@ -420,17 +330,14 @@ fn sign_texture() -> Image {
             (38.0 + wear * 22.0) as u8,
             255,
         ];
-        // moldura dourada fina
         if x < 5 || y < 5 || x >= w - 5 || yy >= h - 5 {
             c = [150, 108, 42, 255];
         }
-        // rebites nos cantos
         for (rx, ry) in [(16u32, 16u32), (w - 16, 16), (16, h - 16), (w - 16, h - 16)] {
             if (x as i32 - rx as i32).abs() <= 3 && (yy as i32 - ry as i32).abs() <= 3 {
                 c = [190, 195, 205, 255];
             }
         }
-        // halo: vizinhanca dilatada da mascara
         let (xi, yi) = (x as i32, yy as i32);
         let near = at(xi - 4, yi) || at(xi + 4, yi) || at(xi, yi - 4) || at(xi, yi + 4)
             || at(xi - 3, yi - 3) || at(xi + 3, yi + 3) || at(xi - 3, yi + 3) || at(xi + 3, yi - 3);
@@ -438,18 +345,14 @@ fn sign_texture() -> Image {
             c = [120, 62, 18, 255];
         }
         if at(xi, yi) {
-            // letra: gradiente dourado quente, topo mais claro
             c = lerp3([1.0, 0.88, 0.45], [1.0, 0.55, 0.16], v);
         }
-        // filete luminoso sob o texto
         if (100..=104).contains(&yy) && (140..w - 140).contains(&x) {
             c = [255, 176, 64, 255];
         }
         c
     })
 }
-
-/// Bandeira com desenho + sombreado de dobra de tecido.
 fn flag_texture(i: usize, base: [f32; 3]) -> Image {
     let dark = [base[0] * 0.35, base[1] * 0.35, base[2] * 0.45];
     let light = [
@@ -487,7 +390,6 @@ fn flag_texture(i: usize, base: [f32; 3]) -> Image {
                 }
             }
         }
-        // dobras verticais do tecido + costura da borda
         let fold = 0.78 + 0.22 * (u * 28.0 + v * 3.0).sin();
         let seam = if x < 3 || y < 3 || x > 124 || y > 76 { 0.55 } else { 1.0 };
         [
@@ -498,8 +400,6 @@ fn flag_texture(i: usize, base: [f32; 3]) -> Image {
         ]
     })
 }
-
-/// Pista: asfalto/terra compactada escura com grade neon discreta.
 fn floor_texture() -> Image {
     repeat_sampler(
         make_image(256, 256, |x, y| {
@@ -521,8 +421,6 @@ fn floor_texture() -> Image {
         8,
     )
 }
-
-/// Grama/terra do entorno: ruido escuro tileavel.
 fn grass_texture() -> Image {
     repeat_sampler(
         make_image(256, 256, |x, y| {
@@ -539,9 +437,6 @@ fn grass_texture() -> Image {
         8,
     )
 }
-
-/// Conteudo das asas LED: barras diagonais/chevrons que rolam no
-/// grid (kind 1 desloca o V). Tileavel nos dois eixos.
 fn wing_texture() -> Image {
     repeat_sampler(
         make_image(256, 512, |x, y| {
@@ -551,14 +446,12 @@ fn wing_texture() -> Image {
             } else {
                 lerp3([0.45, 0.15, 0.95], [0.05, 0.65, 0.95], (v - 0.5) / 0.5)
             };
-            // chevrons apontando pra cima, rolando com o scroll
             let ch = (v * 6.0 + (u - 0.5).abs() * 1.4).fract();
             if ch < 0.20 {
                 c = [235, 245, 255, 255];
             } else if ch < 0.30 {
                 c = [16, 8, 40, 255];
             }
-            // faixas horizontais de cabinet
             if (v * 24.0).fract() < 0.05 {
                 c = [10, 5, 26, 255];
             }
@@ -567,10 +460,6 @@ fn wing_texture() -> Image {
         4,
     )
 }
-
-// ---------- texturas de material (desgaste/sujeira procedural) ----------
-/// Desgaste generico em tons de cinza (multiplica a cor base):
-/// manchas, escorridos verticais, arranhoes finos. Tileavel.
 fn wear_texture() -> Image {
     repeat_sampler(
         make_image(512, 512, |x, y| {
@@ -579,7 +468,6 @@ fn wear_texture() -> Image {
             let streak = fbm(u * 0.12, v, 3, 3, 42); // escorrido vertical
             let grain = fbm(u, v, 64, 2, 43);
             let mut val = 0.86 - blotch * 0.30 - streak * 0.14 + (grain - 0.5) * 0.10;
-            // arranhoes: linhas finas onde o ruido de alta freq cruza
             let scratch = vnoise(u, v, 180, 44);
             if scratch > 0.965 {
                 val += 0.22;
@@ -589,10 +477,6 @@ fn wear_texture() -> Image {
         4,
     )
 }
-
-/// Mapa metalicidade/rugosidade (linear): G = rugosidade, B =
-/// metalicidade (convencao glTF/Bevy). Sujeira = mais rugosa e
-/// menos metalica que a superficie limpa.
 fn mr_texture(rough_lo: f32, rough_hi: f32, metal_lo: f32, metal_hi: f32, seed: u32) -> Image {
     repeat_sampler(
         make_image_linear(256, 256, |x, y| {
@@ -611,9 +495,6 @@ fn mr_texture(rough_lo: f32, rough_hi: f32, metal_lo: f32, metal_hi: f32, seed: 
         4,
     )
 }
-
-/// Piso do palco: compensado cenografico escuro, emendas de chapa,
-/// parafusos e marcas de arrasto de case.
 fn deck_texture() -> Image {
     repeat_sampler(
         make_image(512, 512, |x, y| {
@@ -628,12 +509,10 @@ fn deck_texture() -> Image {
             if x % 128 == 0 || y % 128 == 0 {
                 c = [8, 7, 7, 255]; // emenda entre chapas
             }
-            // parafusos nos cantos de cada chapa
             let (lx, ly) = (x % 128, y % 128);
             if (lx == 8 || lx == 119) && (ly == 8 || ly == 119) {
                 c = [120, 125, 135, 255];
             }
-            // arrasto claro de rodinha de case
             if vnoise(u, v, 90, 52) > 0.972 {
                 c = [70, 64, 58, 255];
             }
@@ -642,9 +521,6 @@ fn deck_texture() -> Image {
         8,
     )
 }
-
-/// Cenografia pintada: paineis violeta com emendas, rebites, filete
-/// dourado e desgaste — a "fantasia" com cara de peca construida.
 fn scenography_texture() -> Image {
     repeat_sampler(
         make_image(512, 512, |x, y| {
@@ -673,8 +549,6 @@ fn scenography_texture() -> Image {
         4,
     )
 }
-
-/// Tecido de mascaramento (drape preto com dobras verticais).
 fn drape_texture() -> Image {
     repeat_sampler(
         make_image(256, 256, |x, y| {
@@ -692,8 +566,6 @@ fn drape_texture() -> Image {
         4,
     )
 }
-
-/// Lona de teto (PVC escuro com emendas soldadas e sujeira).
 fn roof_texture() -> Image {
     repeat_sampler(
         make_image(256, 256, |x, y| {
@@ -713,9 +585,6 @@ fn roof_texture() -> Image {
         4,
     )
 }
-
-/// Grade perfurada de caixa de som (furos escuros, labio inferior
-/// pegando luz — le como metal furado de verdade de longe).
 fn grille_texture() -> Image {
     repeat_sampler(
         make_image(256, 256, |x, y| {
@@ -736,8 +605,6 @@ fn grille_texture() -> Image {
         8,
     )
 }
-
-/// Tela de aco da grade de seguranca (malha soldada).
 fn barricade_texture() -> Image {
     repeat_sampler(
         make_image(128, 128, |x, y| {
@@ -750,8 +617,6 @@ fn barricade_texture() -> Image {
         8,
     )
 }
-
-/// Lateral de flight case: laminado preto arranhado + stencil.
 fn case_texture() -> Image {
     let (w, h) = (256u32, 256u32);
     let mask = text_mask("FESTIVAL", w, h, 3, w / 2, 84);
@@ -778,8 +643,6 @@ fn case_texture() -> Image {
         c
     })
 }
-
-/// Rampa de cabo (yellow jacket): listras de advertencia gastas.
 fn ramp_texture() -> Image {
     repeat_sampler(
         make_image(128, 128, |x, y| {
@@ -799,9 +662,6 @@ fn ramp_texture() -> Image {
         4,
     )
 }
-
-/// Frente da cabine do DJ: painel LED com logo de aneis e barras
-/// (forma do brilho; a cor/pulso vem do Light Engine, kind 2).
 fn booth_front_texture() -> Image {
     make_image(512, 128, |x, y| {
         let (u, v) = (x as f32 / 512.0, y as f32 / 128.0);
@@ -811,7 +671,6 @@ fn booth_front_texture() -> Image {
         if (0.30..0.36).contains(&r) || (0.17..0.21).contains(&r) || r < 0.07 {
             c = [235, 240, 255, 255];
         }
-        // barras de equalizador nas laterais
         let side = (u - 0.5).abs();
         if side > 0.22 {
             let bar = ((side - 0.22) * 40.0) as i32;
@@ -823,13 +682,10 @@ fn booth_front_texture() -> Image {
         c
     })
 }
-
-/// Tela de deck/laptop: waveform + blocos de UI (close da cabine).
 fn display_texture(seed: u32, warm: bool) -> Image {
     make_image(256, 128, |x, y| {
         let (u, v) = (x as f32 / 256.0, y as f32 / 128.0);
         let mut c = [8, 10, 20, 255];
-        // waveform central
         let col = (u * 72.0) as i32;
         let amp = 0.12 + 0.34 * hash2(col, seed as i32, 131);
         if (v - 0.52).abs() < amp && (u * 72.0).fract() < 0.7 {
@@ -838,7 +694,6 @@ fn display_texture(seed: u32, warm: bool) -> Image {
         if (u - 0.5).abs() < 0.004 {
             c = [255, 70, 80, 255]; // playhead
         }
-        // blocos de UI em cima/embaixo
         if v < 0.14 || v > 0.88 {
             c = [22, 30, 52, 255];
             if (u * 24.0).fract() < 0.5 && (v * 40.0).fract() < 0.5 {
@@ -848,8 +703,6 @@ fn display_texture(seed: u32, warm: bool) -> Image {
         c
     })
 }
-
-/// Gradiente radial branco->preto (forma do brilho das petalas).
 fn petal_glow_texture() -> Image {
     make_image(128, 128, |x, y| {
         let (u, v) = (x as f32 / 128.0 - 0.5, y as f32 / 128.0 - 0.5);
@@ -857,9 +710,6 @@ fn petal_glow_texture() -> Image {
         gray((1.0 - d * 1.9).clamp(0.0, 1.0).powf(1.4))
     })
 }
-
-/// Sombra de contato falsa (blob): ancora objetos no piso sem
-/// shadow map (WebGL2 + custo). Preto com alfa radial.
 fn blob_texture() -> Image {
     make_image(128, 128, |x, y| {
         let (u, v) = (x as f32 / 128.0 - 0.5, y as f32 / 128.0 - 0.5);
@@ -868,15 +718,11 @@ fn blob_texture() -> Image {
         [0, 0, 0, a as u8]
     })
 }
-
-// ---------- kit compartilhado (meshes unitarias + materiais) ----------
 struct Kit {
-    // meshes unitarias: caixa 1x1x1, cilindro r=0.5 h=1, esfera r=0.5
     bx: Handle<Mesh>,
     cyl: Handle<Mesh>,
     sph: Handle<Mesh>,
     cone: Handle<Mesh>,
-    // materiais PBR da producao
     alu: Handle<StandardMaterial>,       // truss de aluminio
     alu_dark: Handle<StandardMaterial>,  // aluminio anodizado preto
     galv: Handle<StandardMaterial>,      // aco galvanizado (andaime/grade)
@@ -893,13 +739,11 @@ struct Kit {
     white_paint: Handle<StandardMaterial>,
     red_paint: Handle<StandardMaterial>,
     blob: Handle<StandardMaterial>, // sombra de contato
-    // LED bucketizado por posicao no chase (kind 0)
     led: Vec<(f32, Handle<StandardMaterial>)>,
     petal: Vec<(f32, Handle<StandardMaterial>)>,
     blinder: [Handle<StandardMaterial>; 2], // paridade do idx
     beam: [Handle<StandardMaterial>; 4],    // idx % 4 (cor da paleta)
 }
-
 impl Kit {
     fn led_mat(&self, order: f32) -> Handle<StandardMaterial> {
         self.led
@@ -916,12 +760,9 @@ impl Kit {
             .unwrap_or_else(|| self.alu.clone())
     }
 }
-
-/// Caixa escalada (mesh unitaria compartilhada = instancing).
 fn bx(c: &mut Commands, k: &Kit, pos: Vec3, size: Vec3, mat: &Handle<StandardMaterial>) {
     bxr(c, k, pos, size, mat, Quat::IDENTITY);
 }
-
 fn bxr(
     c: &mut Commands,
     k: &Kit,
@@ -936,8 +777,6 @@ fn bxr(
         Transform::from_translation(pos).with_rotation(rot).with_scale(size),
     ));
 }
-
-/// Tubo entre dois pontos (corda de truss, travamento, corrimão...).
 fn bar(c: &mut Commands, k: &Kit, a: Vec3, b: Vec3, r: f32, mat: &Handle<StandardMaterial>) {
     let dir = b - a;
     let len = dir.length();
@@ -958,7 +797,6 @@ fn bar(c: &mut Commands, k: &Kit, a: Vec3, b: Vec3, r: f32, mat: &Handle<Standar
             .with_scale(Vec3::new(r * 2.0, len, r * 2.0)),
     ));
 }
-
 fn ball(c: &mut Commands, k: &Kit, pos: Vec3, r: f32, mat: &Handle<StandardMaterial>) {
     c.spawn((
         Mesh3d(k.sph.clone()),
@@ -966,8 +804,6 @@ fn ball(c: &mut Commands, k: &Kit, pos: Vec3, r: f32, mat: &Handle<StandardMater
         Transform::from_translation(pos).with_scale(Vec3::splat(r * 2.0)),
     ));
 }
-
-/// Cilindro orientado (eixo Y local girado por `rot`).
 fn cyl_at(
     c: &mut Commands,
     k: &Kit,
@@ -985,13 +821,9 @@ fn cyl_at(
             .with_scale(Vec3::new(r * 2.0, h, r * 2.0)),
     ));
 }
-
-/// Sombra de contato sob um objeto (plano fino transparente).
 fn blob(c: &mut Commands, k: &Kit, pos: Vec3, size_x: f32, size_z: f32) {
     bx(c, k, pos, Vec3::new(size_x, 0.02, size_z), &k.blob);
 }
-
-/// Peca LED kind 0 (cor da paleta no chase) em forma de caixa.
 fn led_bx(c: &mut Commands, k: &Kit, pos: Vec3, size: Vec3, order: f32, rot: Quat) {
     let mat = k.led_mat(order);
     c.spawn((
@@ -1006,10 +838,6 @@ fn led_bx(c: &mut Commands, k: &Kit, pos: Vec3, size: Vec3, order: f32, rot: Qua
         Transform::from_translation(pos).with_rotation(rot).with_scale(size),
     ));
 }
-
-/// Truss de caixa (box truss) generico: 4 cordas + aneis + diagonais
-/// nas 4 faces, de `origin` ao longo de `axis` por `len`. Serve para
-/// torres (eixo Y), vigas de teto (X/Z) e bracos de rigging.
 #[allow(clippy::too_many_arguments)]
 fn truss(
     c: &mut Commands,
@@ -1026,14 +854,12 @@ fn truss(
     let helper = if axis.y.abs() > 0.9 { Vec3::Z } else { Vec3::Y };
     let u = axis.cross(helper).normalize();
     let v = axis.cross(u).normalize();
-    // cantos da secao: (±u, ±v)
     let corners = [
         u * half_w + v * half_h,
         -u * half_w + v * half_h,
         -u * half_w - v * half_h,
         u * half_w - v * half_h,
     ];
-    // cordas longitudinais
     for corner in corners {
         bar(c, k, origin + corner, origin + axis * len + corner, 0.085, mat);
     }
@@ -1041,13 +867,11 @@ fn truss(
     let seg = len / n as f32;
     for i in 0..=n {
         let p = origin + axis * (i as f32 * seg);
-        // anel de travamento
         for j in 0..4 {
             bar(c, k, p + corners[j], p + corners[(j + 1) % 4], 0.045, mat);
         }
         if i < n {
             let q = origin + axis * ((i + 1) as f32 * seg);
-            // diagonais alternadas nas 4 faces
             for j in 0..4 {
                 let (a, b) = if (i + j as i32) % 2 == 0 {
                     (p + corners[j], q + corners[(j + 1) % 4])
@@ -1058,7 +882,6 @@ fn truss(
             }
         }
     }
-    // placas de extremidade (conexao aparafusada)
     for end in [origin, origin + axis * len] {
         let rot = if axis.y.abs() > 0.9 {
             Quat::IDENTITY
@@ -1075,8 +898,6 @@ fn truss(
         );
     }
 }
-
-/// Cabo pendurado (catenaria aproximada por Catmull-Rom do meshkit).
 fn cable(
     c: &mut Commands,
     meshes: &mut Assets<Mesh>,
@@ -1095,8 +916,6 @@ fn cable(
     ));
     c.spawn((Mesh3d(mesh), MeshMaterial3d(k.rubber.clone()), Transform::default()));
 }
-
-/// Material de overlay de grade LED com escala de UV propria.
 fn overlay_mat(
     materials: &mut Assets<StandardMaterial>,
     tex: &Handle<Image>,
@@ -1112,8 +931,6 @@ fn overlay_mat(
         ..default()
     })
 }
-
-// ---------- cena ----------
 fn setup(
     mut commands: Commands,
     mut meshes: ResMut<Assets<Mesh>>,
@@ -1121,7 +938,6 @@ fn setup(
     mut images: ResMut<Assets<Image>>,
 ) {
     let stage_z = -30.0f32;
-    // ---- camera (publico olhando o palco) ----
     commands.spawn((
         Camera3d::default(),
         Projection::Perspective(PerspectiveProjection {
@@ -1131,14 +947,10 @@ fn setup(
         post::cinematic_camera(),
         Transform::from_xyz(0.0, 7.0, 36.0).looking_at(Vec3::new(0.0, 12.5, -30.0), Vec3::Y),
     ));
-
-    // ---- luzes base ----
-    // luar azulado fraco (unica direcional: WebGL2 so aceita 1)
     commands.spawn((
         post::moonlight(),
         Transform::from_xyz(-40.0, 60.0, 20.0).looking_at(Vec3::ZERO, Vec3::Y),
     ));
-    // wash colorido do palco sobre a pista e a multidao
     for (idx, (x, color)) in [
         (-20.0, Color::srgb(1.0, 0.15, 0.65)),
         (0.0, Color::srgb(0.55, 0.25, 1.0)),
@@ -1150,25 +962,22 @@ fn setup(
         commands.spawn((
             PointLight {
                 color,
-                intensity: 520_000.0,
+                intensity: 900_000.0,
                 range: 105.0,
                 ..default()
             },
             WashLight {
-                base_intensity: 520_000.0,
+                base_intensity: 900_000.0,
                 idx,
             },
             Transform::from_xyz(x, 24.0, -20.0),
         ));
     }
-    // spots quentes de frente (key light de producao) na cabine/DJ:
-    // dao volume ao metal/tecido que o wash colorido nao da. Sem
-    // shadow map (custo WebGL2); sombra de contato e blob procedural.
     for sx in [-13.0f32, 13.0] {
         commands.spawn((
             SpotLight {
                 color: Color::srgb(1.0, 0.86, 0.70),
-                intensity: 260_000.0,
+                intensity: 480_000.0,
                 range: 70.0,
                 outer_angle: 0.46,
                 inner_angle: 0.24,
@@ -1178,8 +987,29 @@ fn setup(
                 .looking_at(Vec3::new(0.0, 3.6, stage_z + 5.0), Vec3::Y),
         ));
     }
-
-    // ---- texturas e materiais do kit ----
+    for (x, color) in [
+        (-24.0, Color::srgb(1.0, 0.55, 0.85)),
+        (24.0, Color::srgb(0.45, 0.75, 1.0)),
+    ] {
+        commands.spawn((
+            PointLight { color, intensity: 650_000.0, range: 95.0, ..default() },
+            Transform::from_xyz(x, 16.0, stage_z + 16.0),
+        ));
+    }
+    for sx in [-18.0f32, 18.0] {
+        commands.spawn((
+            SpotLight {
+                color: Color::srgb(0.85, 0.80, 1.0),
+                intensity: 700_000.0,
+                range: 95.0,
+                outer_angle: 0.62,
+                inner_angle: 0.34,
+                ..default()
+            },
+            Transform::from_xyz(sx, 27.0, stage_z + 4.0)
+                .looking_at(Vec3::new(sx * 0.35, 1.6, 14.0), Vec3::Y),
+        ));
+    }
     let wear = images.add(wear_texture());
     let mr_metal = images.add(mr_texture(0.30, 0.62, 0.72, 1.0, 41));
     let mr_galv = images.add(mr_texture(0.38, 0.70, 0.60, 0.95, 45));
@@ -1187,9 +1017,6 @@ fn setup(
     let mr_gold = images.add(mr_texture(0.24, 0.46, 0.90, 1.0, 53));
     let overlay_tex = images.add(led_overlay_texture());
     let petal_tex = images.add(petal_glow_texture());
-
-    // helper local: PBR com desgaste (albedo cinza multiplica a cor;
-    // rugosidade/metalicidade vem do mapa, escalares em 1.0)
     macro_rules! pbr {
         ($r:expr, $g:expr, $b:expr, $mr:expr) => {
             materials.add(StandardMaterial {
@@ -1202,7 +1029,6 @@ fn setup(
             })
         };
     }
-
     let led_orders = [0.0f32, 0.25, 0.5, 1.0, 2.0, 3.0, 3.5, 3.75, 4.0];
     let led: Vec<(f32, Handle<StandardMaterial>)> = led_orders
         .iter()
@@ -1257,7 +1083,6 @@ fn setup(
             ..default()
         })
     });
-
     let k = Kit {
         bx: meshes.add(Cuboid::new(1.0, 1.0, 1.0)),
         cyl: meshes.add(Cylinder::new(0.5, 1.0).mesh().resolution(12)),
@@ -1324,8 +1149,6 @@ fn setup(
         blinder,
         beam,
     };
-
-    // materiais avulsos da cena
     let deck_mat = materials.add(StandardMaterial {
         base_color_texture: Some(images.add(deck_texture())),
         metallic: 0.0,
@@ -1372,8 +1195,6 @@ fn setup(
         unlit: true,
         ..default()
     });
-
-    // ---- ceu (backdrop gigante) + chao ----
     let sky_mat = materials.add(StandardMaterial {
         base_color_texture: Some(images.add(post::sky_texture())),
         unlit: true,
@@ -1412,16 +1233,10 @@ fn setup(
         MeshMaterial3d(dancefloor),
         Transform::from_xyz(0.0, 0.03, 0.0),
     ));
-
-    // ================= PLATAFORMA =================
-    // estrutura sob o deck: vigas e pes de andaime visiveis nas
-    // laterais, saia (fascia) de tecido na frente
     bx(&mut commands, &k, Vec3::new(0.0, 1.2, stage_z), Vec3::new(58.0, 2.4, 16.0), &k.black_paint);
     bx(&mut commands, &k, Vec3::new(0.0, 2.46, stage_z), Vec3::new(58.4, 0.12, 16.4), &deck_mat);
-    // saia frontal + filete de aluminio na borda do deck
     bx(&mut commands, &k, Vec3::new(0.0, 1.22, stage_z + 8.06), Vec3::new(58.2, 2.36, 0.10), &fascia_mat);
     bx(&mut commands, &k, Vec3::new(0.0, 2.50, stage_z + 8.14), Vec3::new(58.4, 0.07, 0.07), &k.alu);
-    // faixa de LED na borda (kind 2: cue de kick) em canaleta
     let edge_mat = materials.add(StandardMaterial {
         base_color: Color::BLACK,
         emissive: LinearRgba::new(0.0, 2.2, 2.8, 1.0),
@@ -1439,7 +1254,6 @@ fn setup(
         },
         Transform::from_xyz(0.0, 2.34, stage_z + 8.16).with_scale(Vec3::new(58.0, 0.13, 0.06)),
     ));
-    // pes/andaime sob as laterais do deck + contraventamento
     for side in [-1.0f32, 1.0] {
         for i in 0..6 {
             let z = stage_z - 7.0 + i as f32 * 2.8;
@@ -1456,14 +1270,8 @@ fn setup(
         }
         blob(&mut commands, &k, Vec3::new(side * 29.6, 0.03, stage_z), 3.2, 17.0);
     }
-    // fundo de palco: cortina de mascaramento atras de tudo
     bx(&mut commands, &k, Vec3::new(0.0, 13.0, stage_z - 8.8), Vec3::new(62.0, 26.0, 0.4), &k.fabric);
-    // trilho da cortina
     bar(&mut commands, &k, Vec3::new(-31.0, 26.2, stage_z - 8.5), Vec3::new(31.0, 26.2, stage_z - 8.5), 0.07, &k.alu_dark);
-
-    // ================= TELAO LED CENTRAL =================
-    // parede de cabinets com moldura de truss, mascaramento lateral
-    // de tecido e grade de pixels por cima do conteudo
     let screen_image = images.add(screen_texture());
     let screen_mat = materials.add(StandardMaterial {
         base_color: Color::BLACK,
@@ -1472,7 +1280,6 @@ fn setup(
         unlit: true,
         ..default()
     });
-    // estrutura atras do telao (andaime com X)
     for sx in [-14.0f32, -7.0, 0.0, 7.0, 14.0] {
         bar(&mut commands, &k, Vec3::new(sx, 2.5, stage_z - 3.1), Vec3::new(sx, 20.6, stage_z - 3.1), 0.07, &k.galv);
     }
@@ -1483,7 +1290,6 @@ fn setup(
         bar(&mut commands, &k, Vec3::new(sx, 2.6, stage_z - 3.15), Vec3::new(sx + 7.0, 10.0, stage_z - 3.15), 0.04, &k.galv);
         bar(&mut commands, &k, Vec3::new(sx, 10.0, stage_z - 3.15), Vec3::new(sx + 7.0, 17.4, stage_z - 3.15), 0.04, &k.galv);
     }
-    // moldura/bezel de aluminio preto + tela + overlay de pixels
     bx(&mut commands, &k, Vec3::new(0.0, 13.2, stage_z - 2.05), Vec3::new(30.6, 15.1, 0.55), &k.alu_dark);
     commands.spawn((
         Mesh3d(k.bx.clone()),
@@ -1496,16 +1302,10 @@ fn setup(
     ));
     let screen_overlay = overlay_mat(&mut materials, &overlay_tex, Vec2::new(7.35, 3.48));
     bx(&mut commands, &k, Vec3::new(0.0, 13.2, stage_z - 1.60), Vec3::new(29.4, 13.9, 0.03), &screen_overlay);
-    // mascaramento de tecido nas laterais do telao + sanefa superior
     for side in [-1.0f32, 1.0] {
         bx(&mut commands, &k, Vec3::new(side * 15.9, 12.6, stage_z - 1.9), Vec3::new(1.6, 16.4, 0.35), &k.fabric);
     }
     bx(&mut commands, &k, Vec3::new(0.0, 21.15, stage_z - 1.9), Vec3::new(33.4, 1.1, 0.35), &k.fabric);
-
-    // ================= PILARES DO PORTAL =================
-    // colunas cenograficas afuniladas (extrusao) com base/capital,
-    // faixa LED em canaleta e arandela — a fantasia como peca de
-    // cenografia aparafusada, nao bloco solido
     let pillar_profile = vec![
         Vec2::new(-1.45, 0.0),
         Vec2::new(1.45, 0.0),
@@ -1524,20 +1324,14 @@ fn setup(
         bx(&mut commands, &k, Vec3::new(px, 2.85, stage_z - 0.6), Vec3::new(3.5, 0.75, 3.4), &k.alu_dark);
         bx(&mut commands, &k, Vec3::new(px, 27.45, stage_z - 0.6), Vec3::new(3.1, 0.7, 3.2), &k.alu_dark);
         bx(&mut commands, &k, Vec3::new(px, 26.95, stage_z - 0.6), Vec3::new(2.7, 0.32, 2.9), &k.gold);
-        // canaleta + faixa LED vertical na face interna
         bx(&mut commands, &k, Vec3::new(px - side * 1.28, 14.6, stage_z + 0.85), Vec3::new(0.30, 23.6, 0.16), &k.alu_dark);
         led_bx(&mut commands, &k, Vec3::new(px - side * 1.28, 14.6, stage_z + 0.96), Vec3::new(0.17, 23.2, 0.06), order, Quat::IDENTITY);
-        // arandelas quentes (praticas) na face frontal
         for y in [8.0f32, 15.0, 22.0] {
             bx(&mut commands, &k, Vec3::new(px, y, stage_z + 0.85), Vec3::new(0.34, 0.5, 0.22), &k.alu_dark);
             ball(&mut commands, &k, Vec3::new(px, y, stage_z + 1.02), 0.13, &warm_bulb);
         }
         blob(&mut commands, &k, Vec3::new(px, 2.56, stage_z - 0.4), 4.6, 4.6);
     }
-
-    // ================= TORRES-ESPIrais (fantasia) =================
-    // perfil torneado (lathe) com textura cenografica, varanda com
-    // guarda-corpo, janelinhas quentes e orbe no bulbo superior
     let spire_profile: [(f32, f32); 11] = [
         (0.0, 0.0),
         (2.6, 0.0),
@@ -1569,7 +1363,6 @@ fn setup(
             MeshMaterial3d(spire_mat.clone()),
             Transform::from_xyz(sx, 0.0, sz),
         ));
-        // aneis de reforco nos bulbos (cintas de metal)
         for (ry, rr) in [(11.0f32, 1.95f32), (20.5, 1.65), (28.5, 1.2)] {
             commands.spawn((
                 Mesh3d(meshes.add(Torus { minor_radius: 0.09, major_radius: rr })),
@@ -1577,7 +1370,6 @@ fn setup(
                 Transform::from_xyz(sx, ry, sz).with_rotation(Quat::from_rotation_x(PI / 2.0)),
             ));
         }
-        // varanda no bulbo medio: piso anelar + guarda-corpo
         cyl_at(&mut commands, &k, Vec3::new(sx, 16.1, sz), 2.05, 0.16, &k.alu_dark, Quat::IDENTITY);
         for i in 0..12 {
             let a = i as f32 / 12.0 * PI * 2.0;
@@ -1589,7 +1381,6 @@ fn setup(
             MeshMaterial3d(k.alu.clone()),
             Transform::from_xyz(sx, 17.15, sz).with_rotation(Quat::from_rotation_x(PI / 2.0)),
         ));
-        // janelinhas quentes subindo em espiral
         for i in 0..7 {
             let a = side * (0.7 + i as f32 * 0.85);
             let wy = 5.5 + i as f32 * 3.1;
@@ -1602,7 +1393,6 @@ fn setup(
                 Quat::from_rotation_y(a),
             );
         }
-        // orbe luminoso no bulbo superior (kind 0)
         let orb_mat = k.led_mat(order);
         commands.spawn((
             Mesh3d(k.sph.clone()),
@@ -1612,11 +1402,7 @@ fn setup(
         ));
         blob(&mut commands, &k, Vec3::new(sx, 0.04, sz), 7.5, 7.5);
     }
-
-    // ================= TORRES DE TRUSS + PAINEL + COROA + ENGRENAGEM =================
     let panel_overlay = overlay_mat(&mut materials, &overlay_tex, Vec2::new(0.55, 5.5));
-    // gabinete do line array: perfil trapezoidal extrudado (frente
-    // alta, tras curta = cunha de array de verdade)
     let cab_profile = vec![
         Vec2::new(0.42, -0.24),
         Vec2::new(0.42, 0.24),
@@ -1627,7 +1413,6 @@ fn setup(
     for side in [-1.0f32, 1.0] {
         let tx = side * 25.0;
         let order = if side < 0.0 { 1.0 } else { 3.0 };
-        // torre box-truss 28 m sobre base com lastro e estais
         truss(&mut commands, &k, Vec3::new(tx, 0.4, stage_z), Vec3::Y, 27.6, 1.15, 1.15, 2.3, &k.alu);
         bx(&mut commands, &k, Vec3::new(tx, 0.2, stage_z), Vec3::new(3.4, 0.4, 3.4), &k.alu_dark);
         for (ox, oz) in [(-1.9f32, -1.9f32), (1.9, -1.9), (-1.9, 1.9), (1.9, 1.9)] {
@@ -1639,16 +1424,13 @@ fn setup(
                 0.045, &k.galv,
             );
         }
-        // estais de cabo do topo ate ancoras no chao (tras/lateral)
         for (ax, az) in [(side * 38.0, stage_z - 16.0), (side * 14.0, stage_z - 17.0)] {
             bar(&mut commands, &k, Vec3::new(tx, 27.4, stage_z), Vec3::new(ax, 0.3, az), 0.028, &k.alu_dark);
             bx(&mut commands, &k, Vec3::new(ax, 0.35, az), Vec3::new(1.3, 0.7, 1.3), &k.black_paint);
         }
-        // painel LED vertical na frente da torre (cabinets + grade)
         bx(&mut commands, &k, Vec3::new(tx, 13.0, stage_z + 1.62), Vec3::new(2.5, 22.4, 0.34), &k.alu_dark);
         led_bx(&mut commands, &k, Vec3::new(tx, 13.0, stage_z + 1.84), Vec3::new(2.2, 22.0, 0.10), order, Quat::IDENTITY);
         bx(&mut commands, &k, Vec3::new(tx, 13.0, stage_z + 1.93), Vec3::new(2.2, 22.0, 0.03), &panel_overlay);
-        // coroa luminosa: anel dourado + espinhos + orbe, com apoios
         for a in [0.6f32, 2.5, 4.4] {
             bar(
                 &mut commands, &k,
@@ -1686,7 +1468,6 @@ fn setup(
             LedPulseMat { mat: orb_mat, base: LinearRgba::WHITE, order, kind: 0 },
             Transform::from_xyz(tx, 30.4, stage_z).with_scale(Vec3::splat(1.65)),
         ));
-        // engrenagem decorativa de latao girando (eixo + raios + dentes)
         bar(&mut commands, &k, Vec3::new(tx, 23.5, stage_z + 1.2), Vec3::new(tx, 23.5, stage_z + 2.3), 0.16, &k.alu_dark);
         commands
             .spawn((
@@ -1727,9 +1508,6 @@ fn setup(
                     ));
                 }
             });
-
-        // ---------- LINE ARRAY pendurado ----------
-        // braco de rigging saindo da torre + 2 motores de corrente
         let ax = side * 30.6;
         truss(
             &mut commands, &k,
@@ -1742,7 +1520,6 @@ fn setup(
             bx(&mut commands, &k, Vec3::new(ax, 24.15, stage_z + 2.2 + dz), Vec3::new(0.55, 0.85, 0.5), &k.black_paint);
             bar(&mut commands, &k, Vec3::new(ax, 23.75, stage_z + 2.2 + dz), Vec3::new(ax, 22.55, stage_z + 2.2 + dz), 0.03, &k.galv);
         }
-        // bumper + 10 gabinetes em curva (splay crescente p/ baixo)
         bx(&mut commands, &k, Vec3::new(ax, 22.45, stage_z + 2.2), Vec3::new(1.7, 0.22, 1.5), &k.alu_dark);
         let (mut cy, mut cz) = (22.05f32, stage_z + 2.2);
         for i in 0..10 {
@@ -1754,7 +1531,6 @@ fn setup(
                 MeshMaterial3d(k.speaker.clone()),
                 Transform::from_xyz(ax, cy, cz).with_rotation(rot),
             ));
-            // grade frontal + bochechas laterais de rigging
             let front = Vec3::new(ax, cy, cz) + Quat::from_rotation_x(tilt) * Vec3::new(0.0, 0.0, 0.44);
             bxr(&mut commands, &k, front, Vec3::new(1.42, 0.40, 0.05), &k.grille, Quat::from_rotation_x(tilt));
             for dx in [-0.80f32, 0.80] {
@@ -1769,7 +1545,6 @@ fn setup(
             cy -= 0.50 * tilt.cos();
             cz += 0.50 * tilt.sin() + 0.015;
         }
-        // cabo de sinal descendo do array ate o rack
         cable(
             &mut commands, &mut meshes, &k,
             &[
@@ -1780,7 +1555,6 @@ fn setup(
             ],
             0.045,
         );
-        // stack de subwoofers no chao (2x3) com grades e portas
         for row in 0..3 {
             for col in 0..2 {
                 let (sx2, sy2) = (side * (30.4 + col as f32 * 1.75), 0.62 + row as f32 * 1.24);
@@ -1790,7 +1564,6 @@ fn setup(
             }
         }
         blob(&mut commands, &k, Vec3::new(side * 31.2, 0.09, stage_z + 6.6), 5.6, 3.4);
-        // front fills na borda do deck
         for fx in [17.5f32, 23.0] {
             let rot = Quat::from_rotation_y(side * -0.18) * Quat::from_rotation_x(0.10);
             bxr(&mut commands, &k, Vec3::new(side * fx, 2.95, stage_z + 7.3), Vec3::new(1.15, 0.72, 0.8), &k.speaker, rot);
@@ -1798,11 +1571,7 @@ fn setup(
             bxr(&mut commands, &k, front, Vec3::new(1.02, 0.6, 0.05), &k.grille, rot);
         }
     }
-
-    // ================= TETO: vigas de truss + lona + letreiro =================
-    // viga frontal (fileira 0 dos feixes + blinders + lasers moram nela)
     truss(&mut commands, &k, Vec3::new(-26.0, 26.9, stage_z + 1.6), Vec3::X, 52.0, 0.85, 0.85, 2.6, &k.alu);
-    // viga traseira e laterais
     truss(&mut commands, &k, Vec3::new(-26.0, 27.6, stage_z - 5.6), Vec3::X, 52.0, 0.7, 0.7, 2.6, &k.alu);
     for side in [-1.0f32, 1.0] {
         truss(
@@ -1812,7 +1581,6 @@ fn setup(
             7.3, 0.6, 0.6, 1.8, &k.alu,
         );
     }
-    // lona inclinada entre as vigas, com terças visiveis por baixo
     bxr(
         &mut commands, &k,
         Vec3::new(0.0, 28.15, stage_z - 2.0),
@@ -1824,10 +1592,8 @@ fn setup(
         let x = -24.0 + i as f32 * 6.0;
         bar(&mut commands, &k, Vec3::new(x, 27.55, stage_z + 2.6), Vec3::new(x, 28.35, stage_z - 6.6), 0.06, &k.alu_dark);
     }
-    // sanefa frontal da lona + filete LED do beiral (kind 0, ordem 2)
     bx(&mut commands, &k, Vec3::new(0.0, 27.35, stage_z + 3.05), Vec3::new(56.0, 1.15, 0.12), &k.fabric);
     led_bx(&mut commands, &k, Vec3::new(0.0, 27.98, stage_z + 3.10), Vec3::new(56.0, 0.14, 0.08), 2.0, Quat::IDENTITY);
-    // letreiro FESTIVAL sobre suportes de truss
     for sx in [-9.0f32, 9.0] {
         bar(&mut commands, &k, Vec3::new(sx, 27.7, stage_z + 1.2), Vec3::new(sx, 30.1, stage_z + 1.7), 0.07, &k.alu);
         bar(&mut commands, &k, Vec3::new(sx, 27.7, stage_z - 1.6), Vec3::new(sx, 30.6, stage_z + 1.55), 0.05, &k.alu);
@@ -1846,30 +1612,24 @@ fn setup(
         MeshMaterial3d(sign_mat),
         Transform::from_xyz(0.0, 31.55, stage_z + 1.86).with_scale(Vec3::new(24.0, 3.0, 0.12)),
     ));
-    // viga intermediaria de luz (fileira 1 dos feixes) acima do telao
     truss(&mut commands, &k, Vec3::new(-24.0, 22.15, stage_z + 1.2), Vec3::X, 48.0, 0.55, 0.55, 2.4, &k.alu);
     for side in [-1.0f32, 1.0] {
         bar(&mut commands, &k, Vec3::new(side * 23.6, 22.15, stage_z + 1.2), Vec3::new(side * 24.6, 26.4, stage_z + 1.4), 0.045, &k.galv);
         bar(&mut commands, &k, Vec3::new(side * 16.8, 22.15, stage_z + 1.2), Vec3::new(side * 16.8, 26.9, stage_z + 1.6), 0.045, &k.galv);
     }
-    // strobe bars + battens LED pendurados nas vigas (detalhe de rig)
     for i in 0..8 {
         let x = -21.0 + i as f32 * 6.0;
         bx(&mut commands, &k, Vec3::new(x, 21.42, stage_z + 1.55), Vec3::new(1.5, 0.24, 0.3), &k.black_paint);
         bx(&mut commands, &k, Vec3::new(x, 21.42, stage_z + 1.72), Vec3::new(1.34, 0.13, 0.05), &lens_mat);
     }
-    // luzes de trabalho quentes sob o teto (praticas, so emissivo)
     for i in 0..7 {
         let x = -18.0 + i as f32 * 6.0;
         bar(&mut commands, &k, Vec3::new(x, 27.9, stage_z - 4.6), Vec3::new(x, 27.15, stage_z - 4.6), 0.025, &k.rubber);
         ball(&mut commands, &k, Vec3::new(x, 27.0, stage_z - 4.6), 0.16, &warm_bulb);
     }
-
-    // ================= ASAS LED ESCALONADAS + ANDAIME =================
     let wing_tex = images.add(wing_texture());
     let wing_overlay = overlay_mat(&mut materials, &overlay_tex, Vec2::new(2.0, 4.0));
     for side in [-1.0f32, 1.0] {
-        // (distancia do centro, largura, altura, ordem no chase)
         let layers = [
             (31.0f32, 8.0f32, 21.0f32, if side < 0.0 { 0.5 } else { 3.5 }),
             (37.5, 7.0, 16.0, if side < 0.0 { 0.25 } else { 3.75 }),
@@ -1885,7 +1645,6 @@ fn setup(
                 unlit: true,
                 ..default()
             });
-            // moldura de cabinets + conteudo + grade de pixels
             bxr(&mut commands, &k, center - rot * Vec3::new(0.0, 0.0, 0.16), Vec3::new(w + 0.35, h + 0.35, 0.4), &k.alu_dark, rot);
             commands.spawn((
                 Mesh3d(k.bx.clone()),
@@ -1899,14 +1658,12 @@ fn setup(
                 Transform::from_translation(center).with_rotation(rot).with_scale(Vec3::new(w, h, 0.22)),
             ));
             bxr(&mut commands, &k, center + rot * Vec3::new(0.0, 0.0, 0.15), Vec3::new(w, h, 0.03), &wing_overlay, rot);
-            // contorno luminoso no topo (kind 0)
             led_bx(
                 &mut commands, &k,
                 center + rot * Vec3::new(0.0, h / 2.0 + 0.32, 0.05),
                 Vec3::new(w + 0.4, 0.24, 0.4),
                 order, rot,
             );
-            // andaime atras: montantes, travessas, X e escoras ao chao
             let back = |lx: f32, ly: f32, lz: f32| center + rot * Vec3::new(lx, ly, lz);
             for lx in [-w / 2.0 + 0.4, 0.0, w / 2.0 - 0.4] {
                 bar(&mut commands, &k, back(lx, -h / 2.0 - 1.1, -0.75), back(lx, h / 2.0, -0.75), 0.06, &k.galv);
@@ -1925,10 +1682,6 @@ fn setup(
             blob(&mut commands, &k, Vec3::new(center.x, 0.04, center.z - 1.5), w + 2.0, 5.0);
         }
     }
-
-    // ================= PORTAL: aneis, petalas, cristais, pavilhoes =================
-    // aneis/halo atras do telao: tubo cenografico + filete LED +
-    // juntas de painel e escoras ate os pilares/teto
     for (radius, tube_r, order) in [(17.5f32, 0.62f32, 2.0f32), (15.6, 0.36, 2.0)] {
         commands.spawn((
             Mesh3d(meshes.add(Torus { minor_radius: tube_r, major_radius: radius })),
@@ -1942,7 +1695,6 @@ fn setup(
             LedPulseMat { mat: trim_mat, base: LinearRgba::WHITE, order, kind: 0 },
             Transform::from_xyz(0.0, 14.5, stage_z - 3.4 + tube_r * 0.95),
         ));
-        // juntas aparafusadas a cada 30 graus
         for i in 0..12 {
             let a = i as f32 / 12.0 * PI * 2.0;
             bxr(
@@ -1958,8 +1710,6 @@ fn setup(
         bar(&mut commands, &k, Vec3::new(side * 12.4, 26.9, stage_z - 3.4), Vec3::new(side * 16.8, 27.2, stage_z - 1.2), 0.06, &k.galv);
         bar(&mut commands, &k, Vec3::new(side * 17.3, 16.5, stage_z - 3.4), Vec3::new(side * 16.8, 15.0, stage_z - 1.4), 0.06, &k.galv);
     }
-    // petalas: placa cenografica extrudada (folha pontuda) + placa
-    // de brilho inset com gradiente, presas ao anel por bracos
     let petal_profile: Vec<Vec2> = (0..=10)
         .map(|i| {
             let t = i as f32 / 10.0;
@@ -1997,7 +1747,6 @@ fn setup(
                 .with_rotation(rot)
                 .with_scale(Vec3::new(0.72, 0.82, 1.0)),
         ));
-        // nervura central dourada
         bxr(
             &mut commands, &k,
             base + rot * Vec3::new(0.0, 2.7, 0.22),
@@ -2006,8 +1755,6 @@ fn setup(
             rot,
         );
     }
-    // cristais facetados (lathe hexagonal flat) em base de metal com
-    // uplight de chao — fantasia, mas montada como peca de cena
     let crystal_profile: [(f32, f32); 6] = [
         (0.0, 0.0),
         (1.55, 0.0),
@@ -2042,7 +1789,6 @@ fn setup(
                     .with_rotation(Quat::from_rotation_z(side * tilt))
                     .with_scale(Vec3::new(1.15, h, 1.15)),
             ));
-            // colar de montagem + caixa de uplight + cabo
             cyl_at(&mut commands, &k, Vec3::new(side * dx, 0.35, stage_z + 4.0), 1.95, 0.7, &k.alu_dark, Quat::IDENTITY);
             bx(&mut commands, &k, Vec3::new(side * dx - side * 2.4, 0.32, stage_z + 6.2), Vec3::new(0.7, 0.64, 0.7), &k.black_paint);
             cyl_at(
@@ -2054,8 +1800,6 @@ fn setup(
             blob(&mut commands, &k, Vec3::new(side * dx, 0.09, stage_z + 4.2), 5.2, 5.2);
         }
     }
-    // pavilhoes secundarios ao fundo: predio cenografico com telhado,
-    // banner, janelas e filete LED (profundidade)
     for side in [-1.0f32, 1.0] {
         let (px, pz) = (side * 52.0, stage_z - 14.0);
         let order = if side < 0.0 { 0.0 } else { 4.0 };
@@ -2066,7 +1810,6 @@ fn setup(
             Transform::from_xyz(px, 10.0, pz).with_rotation(Quat::from_rotation_y(PI / 4.0)),
         ));
         led_bx(&mut commands, &k, Vec3::new(px, 7.15, pz), Vec3::new(13.4, 0.28, 10.4), order, Quat::IDENTITY);
-        // banner frontal + janelas quentes + porta
         bx(&mut commands, &k, Vec3::new(px, 5.6, pz + 5.06), Vec3::new(7.5, 1.7, 0.1), &k.fabric);
         for wx in [-4.2f32, -1.4, 1.4, 4.2] {
             bx(&mut commands, &k, Vec3::new(px + wx, 3.4, pz + 5.06), Vec3::new(1.15, 1.7, 0.08), &window_warm);
@@ -2076,18 +1819,12 @@ fn setup(
         ball(&mut commands, &k, Vec3::new(px, 13.4, pz), 0.42, &warm_bulb);
         blob(&mut commands, &k, Vec3::new(px, 0.04, pz), 16.0, 13.0);
     }
-
-    // ================= CABINE DO DJ =================
-    // riser + corpo cenografico + frente LED (kind 2) + controladora
-    // detalhada (jogs, pads, knobs, displays) + monitores + laptop
     bx(&mut commands, &k, Vec3::new(0.0, 2.63, stage_z + 4.6), Vec3::new(9.8, 0.24, 4.1), &k.black_paint);
     bx(&mut commands, &k, Vec3::new(0.0, 2.77, stage_z + 4.6), Vec3::new(9.8, 0.05, 4.1), &deck_mat);
     blob(&mut commands, &k, Vec3::new(0.0, 2.56, stage_z + 4.6), 11.5, 5.6);
-    // corpo da cabine com laterais cenograficas e tampo de aluminio
     bx(&mut commands, &k, Vec3::new(0.0, 3.31, stage_z + 5.1), Vec3::new(7.6, 1.12, 1.6), &k.scenography);
     bx(&mut commands, &k, Vec3::new(0.0, 3.90, stage_z + 5.1), Vec3::new(7.9, 0.09, 1.85), &k.alu_dark);
     bx(&mut commands, &k, Vec3::new(0.0, 2.82, stage_z + 5.1), Vec3::new(7.8, 0.14, 1.75), &k.alu_dark);
-    // frente LED em moldura (forma do logo, pulso do Light Engine)
     bx(&mut commands, &k, Vec3::new(0.0, 3.31, stage_z + 5.94), Vec3::new(7.3, 1.02, 0.10), &k.alu_dark);
     let booth_front_mat = materials.add(StandardMaterial {
         base_color: Color::BLACK,
@@ -2107,7 +1844,6 @@ fn setup(
         },
         Transform::from_xyz(0.0, 3.31, stage_z + 6.02).with_scale(Vec3::new(7.05, 0.88, 0.06)),
     ));
-    // controladora: 2 decks + mixer central sobre o tampo
     let pad_mats: Vec<Handle<StandardMaterial>> = [(0.1, 1.9, 2.4), (2.6, 0.5, 1.6), (2.6, 1.5, 0.3), (0.4, 2.4, 0.9)]
         .iter()
         .map(|&(r, g, b)| {
@@ -2133,7 +1869,6 @@ fn setup(
         unlit: true,
         ..default()
     });
-    // perfil do jog wheel (lathe: prato com borda e cubo)
     let jog_profile: [(f32, f32); 7] = [
         (0.0, 0.0),
         (0.40, 0.0),
@@ -2148,7 +1883,6 @@ fn setup(
         let dx = side * 1.92;
         bx(&mut commands, &k, Vec3::new(dx, 4.02, stage_z + 5.1), Vec3::new(2.05, 0.17, 1.35), &k.black_paint);
         bx(&mut commands, &k, Vec3::new(dx, 4.12, stage_z + 5.1), Vec3::new(1.95, 0.03, 1.25), &k.alu_dark);
-        // jog + anel luminoso + marcador
         commands.spawn((
             Mesh3d(jog_mesh.clone()),
             MeshMaterial3d(k.alu_dark.clone()),
@@ -2160,7 +1894,6 @@ fn setup(
             Transform::from_xyz(dx - side * 0.38, 4.16, stage_z + 5.28)
                 .with_rotation(Quat::from_rotation_x(PI / 2.0)),
         ));
-        // pads de performance 4x2
         for row in 0..2 {
             for col in 0..4 {
                 bx(
@@ -2171,7 +1904,6 @@ fn setup(
                 );
             }
         }
-        // knobs e botoes do deck
         for i in 0..4 {
             cyl_at(
                 &mut commands, &k,
@@ -2179,7 +1911,6 @@ fn setup(
                 0.055, 0.09, &k.alu, Quat::IDENTITY,
             );
         }
-        // display inclinado do deck
         bxr(
             &mut commands, &k,
             Vec3::new(dx, 4.30, stage_z + 4.52),
@@ -2195,7 +1926,6 @@ fn setup(
             Quat::from_rotation_x(-0.42),
         );
     }
-    // mixer central: faders, knobs, VU meters
     bx(&mut commands, &k, Vec3::new(0.0, 4.02, stage_z + 5.1), Vec3::new(1.55, 0.17, 1.35), &k.black_paint);
     for col in 0..4 {
         let fx = -0.54 + col as f32 * 0.36;
@@ -2213,10 +1943,8 @@ fn setup(
         let vu = if i < 5 { &pad_mats[3] } else { &pad_mats[2] };
         bx(&mut commands, &k, Vec3::new(-0.18 + (i % 2) as f32 * 0.36, 4.13, stage_z + 4.66 + (i / 2) as f32 * 0.11), Vec3::new(0.26, 0.025, 0.07), vu);
     }
-    // crossfader
     bx(&mut commands, &k, Vec3::new(0.0, 4.12, stage_z + 5.72), Vec3::new(0.85, 0.02, 0.045), &k.rubber);
     bx(&mut commands, &k, Vec3::new(0.12, 4.15, stage_z + 5.72), Vec3::new(0.09, 0.05, 0.16), &k.white_paint);
-    // laptop em suporte (esquerda) + fone em suporte (direita)
     bar(&mut commands, &k, Vec3::new(-3.35, 3.95, stage_z + 4.75), Vec3::new(-3.35, 4.42, stage_z + 4.62), 0.035, &k.alu_dark);
     bxr(&mut commands, &k, Vec3::new(-3.35, 4.52, stage_z + 4.78), Vec3::new(0.95, 0.62, 0.05), &display_a, Quat::from_rotation_x(-0.30) * Quat::from_rotation_y(0.35));
     bxr(&mut commands, &k, Vec3::new(-3.35, 4.34, stage_z + 4.98), Vec3::new(0.95, 0.04, 0.62), &k.alu_dark, Quat::from_rotation_y(0.35));
@@ -2229,12 +1957,10 @@ fn setup(
     for dx in [-0.30f32, 0.30] {
         cyl_at(&mut commands, &k, Vec3::new(3.35 + dx, 4.42, stage_z + 4.9), 0.13, 0.10, &k.black_paint, Quat::from_rotation_z(PI / 2.0));
     }
-    // microfone em boom articulado
     bar(&mut commands, &k, Vec3::new(3.7, 3.95, stage_z + 4.6), Vec3::new(3.15, 4.85, stage_z + 4.75), 0.028, &k.alu_dark);
     bar(&mut commands, &k, Vec3::new(3.15, 4.85, stage_z + 4.75), Vec3::new(2.55, 4.72, stage_z + 4.95), 0.028, &k.alu_dark);
     cyl_at(&mut commands, &k, Vec3::new(2.48, 4.70, stage_z + 4.98), 0.07, 0.30, &k.black_paint, Quat::from_rotation_z(1.25));
     ball(&mut commands, &k, Vec3::new(2.36, 4.66, stage_z + 5.0), 0.095, &k.alu_dark);
-    // monitores de palco em pedestais, virados pro DJ
     let woofer_profile: [(f32, f32); 5] = [(0.0, 0.0), (0.30, 0.02), (0.34, 0.10), (0.20, 0.16), (0.0, 0.18)];
     let woofer_mesh = meshes.add(meshkit::lathe(&woofer_profile, 24, meshkit::Normals::Smooth));
     for side in [-1.0f32, 1.0] {
@@ -2255,7 +1981,6 @@ fn setup(
         cyl_at(&mut commands, &k, tweet, 0.11, 0.08, &k.alu_dark, rot * Quat::from_rotation_x(PI / 2.0));
         blob(&mut commands, &k, Vec3::new(mx, 2.56, mz), 1.7, 1.7);
     }
-    // cabos da cabine descendo pro deck + rampa de cabo
     cable(
         &mut commands, &mut meshes, &k,
         &[
@@ -2270,8 +1995,6 @@ fn setup(
     for i in 0..4 {
         bx(&mut commands, &k, Vec3::new(5.6 + i as f32 * 1.7, 2.60, stage_z + 5.35 - i as f32 * 0.28), Vec3::new(1.65, 0.15, 0.55), &ramp_mat);
     }
-
-    // ---- figura do DJ (proporcoes humanas, roupa, fone) ----
     let skin = materials.add(StandardMaterial {
         base_color: Color::srgb(0.62, 0.42, 0.30),
         metallic: 0.0,
@@ -2313,7 +2036,6 @@ fn setup(
             Visibility::default(),
         ))
         .with_children(|p| {
-            // pernas + tenis
             for side in [-1.0f32, 1.0] {
                 p.spawn((
                     Mesh3d(k.cyl.clone()),
@@ -2328,7 +2050,6 @@ fn setup(
                     Transform::from_xyz(side * 0.20, 0.05, 0.10).with_scale(Vec3::new(0.17, 0.10, 0.40)),
                 ));
             }
-            // tronco (hoodie) + ziper + logo emissivo discreto
             p.spawn((
                 Mesh3d(torso_mesh.clone()),
                 MeshMaterial3d(hoodie.clone()),
@@ -2344,7 +2065,6 @@ fn setup(
                 MeshMaterial3d(pad_mats[0].clone()),
                 Transform::from_xyz(0.16, 1.62, 0.26).with_scale(Vec3::splat(0.09)),
             ));
-            // cabeca + cabelo + barba curta
             p.spawn((
                 Mesh3d(k.sph.clone()),
                 MeshMaterial3d(skin.clone()),
@@ -2360,7 +2080,6 @@ fn setup(
                 MeshMaterial3d(hair.clone()),
                 Transform::from_xyz(0.0, 1.97, 0.10).with_scale(Vec3::new(0.36, 0.30, 0.34)),
             ));
-            // fone: arco + conchas com anel luminoso
             p.spawn((
                 Mesh3d(meshes.add(meshkit::arc_tube(0.27, 0.032, PI, 20, 8))),
                 MeshMaterial3d(k.black_paint.clone()),
@@ -2381,7 +2100,6 @@ fn setup(
                         .with_rotation(Quat::from_rotation_y(PI / 2.0)),
                 ));
             }
-            // bracos erguidos (ombro -> cotovelo -> mao), pose de drop
             for side in [-1.0f32, 1.0] {
                 let shoulder = Vec3::new(side * 0.40, 1.78, 0.0);
                 let elbow = Vec3::new(side * 0.78, 2.18, 0.10);
@@ -2404,14 +2122,11 @@ fn setup(
                 ));
             }
         });
-
-    // ================= RISERS LATERAIS + MICROFONES =================
     for side in [-1.0f32, 1.0] {
         let rx = side * 12.5;
         bx(&mut commands, &k, Vec3::new(rx, 2.84, stage_z + 4.4), Vec3::new(5.2, 0.64, 3.6), &k.black_paint);
         bx(&mut commands, &k, Vec3::new(rx, 3.18, stage_z + 4.4), Vec3::new(5.2, 0.05, 3.6), &deck_mat);
         led_bx(&mut commands, &k, Vec3::new(rx, 3.02, stage_z + 6.24), Vec3::new(5.2, 0.10, 0.06), if side < 0.0 { 1.0 } else { 3.0 }, Quat::IDENTITY);
-        // degraus de acesso na lateral interna
         for i in 0..2 {
             bx(
                 &mut commands, &k,
@@ -2420,7 +2135,6 @@ fn setup(
                 &k.galv,
             );
         }
-        // pedestal de microfone + mic + cabo enrolado no piso
         let (mx, mz) = (rx + side * 0.8, stage_z + 5.2);
         cyl_at(&mut commands, &k, Vec3::new(mx, 3.24, mz), 0.34, 0.06, &k.alu_dark, Quat::IDENTITY);
         bar(&mut commands, &k, Vec3::new(mx, 3.27, mz), Vec3::new(mx, 4.85, mz), 0.028, &k.alu_dark);
@@ -2433,13 +2147,9 @@ fn setup(
         ));
         blob(&mut commands, &k, Vec3::new(rx, 2.56, stage_z + 4.4), 6.4, 4.6);
     }
-
-    // ================= BACKSTAGE: cases, racks, equipamentos =================
-    // flight case com perfis de aluminio, cantoneiras e fechos
     let flight_case = |c: &mut Commands, pos: Vec3, size: Vec3, yaw: f32| {
         let rot = Quat::from_rotation_y(yaw);
         bxr(c, &k, pos, size, &k.case_mat, rot);
-        // perfis verticais e horizontais de aluminio
         for dx in [-0.5f32, 0.5] {
             for dz in [-0.5f32, 0.5] {
                 bxr(
@@ -2454,7 +2164,6 @@ fn setup(
             bxr(c, &k, pos + rot * Vec3::new(0.0, dy * size.y, size.z / 2.0), Vec3::new(size.x + 0.04, 0.09, 0.09), &k.alu, rot);
             bxr(c, &k, pos + rot * Vec3::new(0.0, dy * size.y, -size.z / 2.0), Vec3::new(size.x + 0.04, 0.09, 0.09), &k.alu, rot);
         }
-        // fechos frontais
         for dx in [-0.28f32, 0.28] {
             bxr(
                 c, &k,
@@ -2465,13 +2174,11 @@ fn setup(
         }
     };
     for side in [-1.0f32, 1.0] {
-        // pilha de cases no fundo do palco
         flight_case(&mut commands, Vec3::new(side * 11.5, 3.15, stage_z - 4.6), Vec3::new(2.3, 1.25, 1.5), side * 0.06);
         flight_case(&mut commands, Vec3::new(side * 11.4, 4.32, stage_z - 4.6), Vec3::new(1.9, 1.05, 1.3), side * -0.10);
         flight_case(&mut commands, Vec3::new(side * 14.2, 3.02, stage_z - 4.2), Vec3::new(1.7, 1.0, 1.25), side * 0.22);
         flight_case(&mut commands, Vec3::new(side * 8.9, 2.97, stage_z - 4.9), Vec3::new(1.5, 0.9, 1.1), side * -0.15);
         blob(&mut commands, &k, Vec3::new(side * 11.6, 2.56, stage_z - 4.5), 7.5, 3.2);
-        // rack de amplificadores com ventilacao e LEDs de status
         let (rx, rz) = (side * 27.6, stage_z + 3.6);
         bx(&mut commands, &k, Vec3::new(rx, 3.55, rz), Vec3::new(1.5, 2.05, 1.25), &k.black_paint);
         for i in 0..5 {
@@ -2482,7 +2189,6 @@ fn setup(
             ball(&mut commands, &k, Vec3::new(rx + 0.60, y + 0.05, rz + 0.69), 0.035, &pad_mats[2]);
         }
         blob(&mut commands, &k, Vec3::new(rx, 2.56, rz), 2.4, 2.2);
-        // extintor + escada de mao encostada + trecho de truss reserva
         cyl_at(&mut commands, &k, Vec3::new(side * 15.9, 2.95, stage_z + 6.9), 0.16, 0.85, &k.red_paint, Quat::IDENTITY);
         cyl_at(&mut commands, &k, Vec3::new(side * 15.9, 3.45, stage_z + 6.9), 0.05, 0.18, &k.alu_dark, Quat::IDENTITY);
         for dx in [-0.28f32, 0.28] {
@@ -2503,22 +2209,17 @@ fn setup(
             );
         }
     }
-    // trecho de truss reserva deitado no fundo + rolo de cabo grosso
     truss(&mut commands, &k, Vec3::new(-6.5, 3.15, stage_z - 5.2), Vec3::X, 5.2, 0.42, 0.42, 1.3, &k.alu);
     commands.spawn((
         Mesh3d(meshes.add(Torus { minor_radius: 0.16, major_radius: 0.85 })),
         MeshMaterial3d(k.rubber.clone()),
         Transform::from_xyz(6.8, 2.72, stage_z - 5.0).with_rotation(Quat::from_rotation_x(PI / 2.0)),
     ));
-
-    // ================= ESCADAS LATERAIS + GUARDA-CORPOS =================
     for side in [-1.0f32, 1.0] {
-        // escada de andaime descendo pela lateral do deck
         let sx = side * 30.1;
         let (top_z, bot_z) = (stage_z - 0.6, stage_z - 6.4);
         for dx in [-0.62f32, 0.62] {
             bar(&mut commands, &k, Vec3::new(sx + dx, 2.45, top_z), Vec3::new(sx + dx, 0.12, bot_z), 0.055, &k.galv);
-            // corrimao externo
             bar(&mut commands, &k, Vec3::new(sx + dx, 3.45, top_z), Vec3::new(sx + dx, 1.12, bot_z), 0.04, &k.galv);
         }
         for i in 0..9 {
@@ -2531,7 +2232,6 @@ fn setup(
             }
         }
         blob(&mut commands, &k, Vec3::new(sx, 0.04, (top_z + bot_z) / 2.0), 2.6, 7.5);
-        // guarda-corpo da lateral traseira do deck
         for i in 0..5 {
             let z = stage_z - 7.6 + i as f32 * 1.9;
             bar(&mut commands, &k, Vec3::new(side * 28.9, 2.52, z), Vec3::new(side * 28.9, 3.62, z), 0.04, &k.galv);
@@ -2539,20 +2239,15 @@ fn setup(
         bar(&mut commands, &k, Vec3::new(side * 28.9, 3.62, stage_z - 7.6), Vec3::new(side * 28.9, 3.62, stage_z - 0.2), 0.04, &k.galv);
         bar(&mut commands, &k, Vec3::new(side * 28.9, 3.08, stage_z - 7.6), Vec3::new(side * 28.9, 3.08, stage_z - 0.2), 0.032, &k.galv);
     }
-    // guarda-corpo traseiro completo
     for i in 0..15 {
         let x = -28.0 + i as f32 * 4.0;
         bar(&mut commands, &k, Vec3::new(x, 2.52, stage_z - 7.85), Vec3::new(x, 3.62, stage_z - 7.85), 0.04, &k.galv);
     }
     bar(&mut commands, &k, Vec3::new(-28.9, 3.62, stage_z - 7.85), Vec3::new(28.9, 3.62, stage_z - 7.85), 0.04, &k.galv);
     bar(&mut commands, &k, Vec3::new(-28.9, 3.08, stage_z - 7.85), Vec3::new(28.9, 3.08, stage_z - 7.85), 0.032, &k.galv);
-
-    // ================= FRENTE: mojo barrier, pit, canhoes =================
-    // grade de seguranca continua (a multidao comeca em z=-19.5)
     let barrier_z = stage_z + 9.45; // -20.55
     for i in 0..22 {
         let x = -26.25 + i as f32 * 2.5;
-        // painel frontal de malha levemente inclinado + base + degrau
         bxr(&mut commands, &k, Vec3::new(x, 0.78, barrier_z), Vec3::new(2.44, 1.30, 0.08), &barricade_mat, Quat::from_rotation_x(0.10));
         bx(&mut commands, &k, Vec3::new(x, 0.06, barrier_z - 0.42), Vec3::new(2.44, 0.12, 1.15), &k.galv);
         bx(&mut commands, &k, Vec3::new(x, 0.42, barrier_z - 0.72), Vec3::new(2.44, 0.08, 0.5), &k.galv);
@@ -2562,7 +2257,6 @@ fn setup(
     }
     bar(&mut commands, &k, Vec3::new(-27.5, 1.46, barrier_z - 0.02), Vec3::new(27.5, 1.46, barrier_z - 0.02), 0.055, &k.alu);
     blob(&mut commands, &k, Vec3::new(0.0, 0.09, barrier_z - 0.3), 56.0, 2.2);
-    // escadinhas do pit ate o deck + rampas de cabo no pit
     for side in [-1.0f32, 1.0] {
         for i in 0..3 {
             bx(
@@ -2577,7 +2271,6 @@ fn setup(
     for i in 0..7 {
         bx(&mut commands, &k, Vec3::new(-18.0 + i as f32 * 6.0, 0.10, stage_z + 8.75), Vec3::new(2.4, 0.18, 0.6), &ramp_mat);
     }
-    // canhoes de CO2 (jatos do Light Engine saem em x=±10,±20, z=-21)
     for x in [-20.0f32, -10.0, 10.0, 20.0] {
         bx(&mut commands, &k, Vec3::new(x, 0.85, stage_z + 8.35), Vec3::new(0.85, 1.7, 0.85), &k.black_paint);
         bx(&mut commands, &k, Vec3::new(x, 1.78, stage_z + 8.35), Vec3::new(0.95, 0.16, 0.95), &k.alu_dark);
@@ -2585,7 +2278,6 @@ fn setup(
         cyl_at(&mut commands, &k, Vec3::new(x + 0.55, 0.75, stage_z + 8.2), 0.21, 1.5, &k.galv, Quat::IDENTITY);
         blob(&mut commands, &k, Vec3::new(x, 0.09, stage_z + 8.4), 2.0, 2.0);
     }
-    // canhoes de confete (spawn do Light Engine em x=±8,±20, y=3.4)
     for x in [-20.0f32, -8.0, 8.0, 20.0] {
         bx(&mut commands, &k, Vec3::new(x, 1.05, stage_z + 8.75), Vec3::new(0.95, 2.1, 0.95), &k.black_paint);
         let dir = Vec3::new(0.0, 0.86, 0.51).normalize();
@@ -2593,12 +2285,6 @@ fn setup(
         bar(&mut commands, &k, Vec3::new(x, 2.35, stage_z + 8.85), muzzle, 0.21, &k.alu_dark);
         cyl_at(&mut commands, &k, muzzle, 0.26, 0.22, &k.alu, Quat::from_rotation_arc(Vec3::Y, dir));
     }
-
-    // ================= MOVING HEADS (26 feixes, 3 fileiras) =================
-    // Ordem/idx IDENTICOS aos da Fase 4 (o Light Engine espelha por
-    // idx): fileira 0 = viga frontal, 1 = viga intermediaria,
-    // 2 = chao do palco. A cabeca do fixture e filha do pivo e gira
-    // com o feixe; garra/garfo ficam fixos na estrutura.
     let beam_rows: [(u8, usize, f32, f32, f32, f32, f32, f32); 3] = [
         (0, 12, -22.0, 4.0, 26.02, stage_z + 1.6, 2.5, 58.0),
         (1, 6, -25.0, 10.0, 21.52, stage_z + 1.2, 2.1, 52.0),
@@ -2612,7 +2298,6 @@ fn setup(
             } else {
                 x0 + i as f32 * step
             };
-            // garra/garfo fixos
             if row == 2 {
                 bx(&mut commands, &k, Vec3::new(fx, 2.68, bz), Vec3::new(0.85, 0.32, 0.85), &k.black_paint);
                 for dx in [-0.48f32, 0.48] {
@@ -2638,15 +2323,12 @@ fn setup(
                     Visibility::default(),
                 ))
                 .with_children(|p| {
-                    // cone do feixe (o Light Engine pode esconder/
-                    // substituir por volumetria propria)
                     p.spawn((
                         Mesh3d(meshes.add(Cone::new(radius, len).mesh().resolution(16))),
                         MeshMaterial3d(mat),
                         Transform::from_xyz(0.0, -len / 2.0 - 0.45, 0.0),
                     ));
                 });
-            // cabeca do moving head (entidade propria, ver BeamHead)
             commands
                 .spawn((
                     BeamHead { idx: beam_idx },
@@ -2682,13 +2364,11 @@ fn setup(
             beam_idx += 1;
         }
     }
-    // fixtures dos lasers do Light Engine (12, na viga frontal)
     for i in 0..12 {
         let x = -22.0 + i as f32 * (44.0 / 11.0);
         bx(&mut commands, &k, Vec3::new(x, 26.62, stage_z + 1.8), Vec3::new(0.58, 0.42, 0.72), &k.black_paint);
         cyl_at(&mut commands, &k, Vec3::new(x, 26.52, stage_z + 2.18), 0.10, 0.08, &lens_mat, Quat::from_rotation_x(PI / 2.0));
     }
-    // fixtures dos spots quentes da cabine
     for sx in [-13.0f32, 13.0] {
         let pos = Vec3::new(sx, 25.6, stage_z + 2.2);
         let dir = (Vec3::new(0.0, 3.6, stage_z + 5.0) - pos).normalize();
@@ -2696,10 +2376,6 @@ fn setup(
         cyl_at(&mut commands, &k, pos + dir * 0.48, 0.26, 0.07, &warm_bulb, Quat::from_rotation_arc(Vec3::Y, dir));
         bar(&mut commands, &k, pos + Vec3::new(0.0, 0.3, 0.0), Vec3::new(sx, 26.35, stage_z + 1.9), 0.04, &k.alu_dark);
     }
-
-    // ================= BLINDERS =================
-    // fileira na viga frontal: caixa com 4 lentes (bucket por
-    // paridade do idx, que e como o Light Engine alterna no drop)
     for i in 0..15 {
         let lx = -24.5 + i as f32 * 3.5;
         let mat = k.blinder[i % 2].clone();
@@ -2719,7 +2395,6 @@ fn setup(
         }
         bar(&mut commands, &k, Vec3::new(lx, 26.22, stage_z + 2.5), Vec3::new(lx, 26.55, stage_z + 2.1), 0.04, &k.alu_dark);
     }
-    // lampadas do arco do portal (entram no chase/blinder)
     for i in 0..17 {
         let a = PI * i as f32 / 16.0;
         let idx = 20 + i;
@@ -2735,8 +2410,6 @@ fn setup(
         ));
         ball(&mut commands, &k, pos + Vec3::new(0.0, 0.0, 0.28), 0.21, &mat);
     }
-
-    // ---- bandeiras de festival nas laterais ----
     let flag_colors: [[f32; 3]; 5] = [
         [1.0, 0.35, 0.55],
         [0.15, 0.8, 1.0],
@@ -2771,8 +2444,6 @@ fn setup(
             ));
         }
     }
-
-    // ---- cordoes de luz (festoon) com cabo em catenaria ----
     let bulb_mats: Vec<Handle<StandardMaterial>> = (0..8)
         .map(|_| {
             materials.add(StandardMaterial {
@@ -2791,7 +2462,6 @@ fn setup(
                 bar(&mut commands, &k, Vec3::new(x, 0.0, pz), Vec3::new(x, 6.5, pz), 0.06, &k.alu_dark);
                 bx(&mut commands, &k, Vec3::new(x, 0.22, pz), Vec3::new(0.7, 0.44, 0.7), &k.black_paint);
             }
-            // cabo do cordao
             let pts: Vec<Vec3> = (0..=8)
                 .map(|i| {
                     let t = i as f32 / 8.0;
@@ -2818,8 +2488,6 @@ fn setup(
             }
         }
     }
-
-    // ---- roda-gigante ao fundo (landmark de festival) ----
     let wheel_center = Vec3::new(58.0, 17.0, -78.0);
     let rim_mat = materials.add(StandardMaterial {
         base_color: Color::BLACK,
@@ -2889,7 +2557,6 @@ fn setup(
                     unlit: true,
                     ..default()
                 });
-                // cabine com teto, janelas e pendural
                 p.spawn((
                     Mesh3d(k.cyl.clone()),
                     MeshMaterial3d(k.alu_dark.clone()),
@@ -2913,8 +2580,6 @@ fn setup(
                 ));
             }
         });
-
-    // ---- arvores em silhueta nas bordas ----
     let tree_mat = materials.add(StandardMaterial {
         base_color: Color::srgb(0.008, 0.034, 0.028),
         metallic: 0.0,
@@ -2945,14 +2610,11 @@ fn setup(
         blob(&mut commands, &k, Vec3::new(x, 0.04, z), 5.5, 5.5);
     }
 }
-
-// ---------- animacao ----------
 fn rotate_ferris(time: Res<Time>, mut q: Query<&mut Transform, With<FerrisWheel>>) {
     for mut tr in &mut q {
         tr.rotation = Quat::from_rotation_z(time.elapsed_secs() * 0.045);
     }
 }
-
 fn sway_flags(time: Res<Time>, mut q: Query<(&Flag, &mut Transform)>) {
     let t = time.elapsed_secs();
     for (flag, mut tr) in &mut q {
@@ -2964,7 +2626,6 @@ fn sway_flags(time: Res<Time>, mut q: Query<(&Flag, &mut Transform)>) {
         );
     }
 }
-
 fn twinkle_bulbs(
     time: Res<Time>,
     q: Query<&BulbMat>,
@@ -2983,27 +2644,19 @@ fn twinkle_bulbs(
         }
     }
 }
-
 fn bob_dj(time: Res<Time>, music: Res<Music>, mut q: Query<&mut Transform, With<DjFigure>>) {
     let t = time.elapsed_secs();
     for mut tr in &mut q {
-        // pulo sincronizado com o beat; amplitude cresce com a energia
-        // (base = topo do riser da cabine)
         let jump = (music.beat_phase * PI).sin() * (0.05 + 0.17 * music.overall);
         tr.translation.y = 2.80 + if music.playing { jump } else { 0.0 };
         tr.rotation = Quat::from_rotation_y((t * 0.8).sin() * 0.22);
     }
 }
-
 fn rotate_gears(time: Res<Time>, mut q: Query<(&GearDecor, &mut Transform)>) {
     for (gear, mut tr) in &mut q {
         tr.rotation = Quat::from_rotation_z(time.elapsed_secs() * 0.12 * gear.dir);
     }
 }
-
-/// Copia a rotacao de cada BeamPivot para a cabeca fisica do
-/// fixture correspondente (mesmo idx), antes da propagacao de
-/// transforms — sem atraso de frame visivel.
 fn sync_beam_heads(
     pivots: Query<(&BeamPivot, &Transform), Without<BeamHead>>,
     mut heads: Query<(&BeamHead, &mut Transform), Without<BeamPivot>>,
