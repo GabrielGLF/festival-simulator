@@ -1,5 +1,10 @@
 //! Cenário "parque de diversões na galáxia" — entorno do mainstage.
-//! Fase 5: passada cinematográfica anti-cartoon.
+//! Fase 5 + passada "preto de verdade" (ref. Alive 2007): o entorno
+//! é silhueta quase preta; cor = luz saturada pontual (lâmpadas,
+//! janelas, filetes), nunca albedo pastel. Albedos bem baixos para
+//! o wash/luar desenhar só arestas e especular; emissivo HDR só em
+//! fontes pequenas. Elemento medíocre visível é pior que ausência:
+//! planeta recuado/alto/menor, flora baixa e afastada da pista.
 //!
 //! Direção de arte: noite profunda, cores dessaturadas e materiais
 //! físicos (PBR) reagindo ao luar + wash do palco que já existem na
@@ -152,14 +157,18 @@ impl CoasterTrack {
 // Emissivos HDR contidos e dessaturados (antes: 2.4+ saturado em
 // superfícies inteiras = cartoon). O bloom agora nasce das lâmpadas
 // pontuais (bulb_*, ~2.6) e dos orbes pequenos, não das paredes.
+// Saturado e um pouco mais alto que antes: com o albedo quase
+// preto (ver glow_material), isto é LUZ (filete/ponto), não tinta.
 const GLOW: [[f32; 3]; 5] = [
-    [0.72, 0.20, 0.48], // 0 magenta profundo
-    [0.12, 0.52, 0.68], // 1 ciano-petróleo
-    [0.34, 0.20, 0.72], // 2 violeta
-    [0.92, 0.56, 0.24], // 3 âmbar
-    [0.18, 0.66, 0.44], // 4 menta
+    [1.05, 0.16, 0.58], // 0 magenta
+    [0.10, 0.80, 1.05], // 1 ciano
+    [0.42, 0.20, 1.05], // 2 violeta
+    [1.30, 0.60, 0.16], // 3 âmbar
+    [0.14, 0.92, 0.46], // 4 menta
 ];
-const PLANET_POS: Vec3 = Vec3::new(-80.0, 64.0, -150.0);
+// Recuado, alto e à esquerda: presença de fundo fora do
+// enquadramento principal do palco (antes (-80, 64, -150), r=26).
+const PLANET_POS: Vec3 = Vec3::new(-98.0, 88.0, -174.0);
 
 // ================= ruído procedural =================
 
@@ -288,15 +297,17 @@ fn fbm(x: f32, y: f32, seed: u32, octaves: u32, period: i32) -> f32 {
 /// PBR (emissivo baixo só levanta o lado noturno do preto absoluto).
 fn planet_texture() -> Image {
     // paradas das bandas, polo → equador (espelhado depois)
+    // Bandas profundas e dessaturadas (~0.25x do pastel anterior):
+    // o planeta lê como massa escura com faixas, não como desenho.
     let stops: [[f32; 3]; 8] = [
-        [0.62, 0.70, 0.80], // polo gelado
-        [0.18, 0.42, 0.55], // petróleo
-        [0.30, 0.30, 0.58], // violeta-ardósia
-        [0.78, 0.68, 0.52], // creme gasto
-        [0.66, 0.34, 0.46], // rosa empoeirado
-        [0.24, 0.38, 0.62], // azul-aço
-        [0.55, 0.50, 0.66], // lavanda cinzenta
-        [0.84, 0.74, 0.56], // faixa clara do equador
+        [0.15, 0.18, 0.23], // polo gelado escuro
+        [0.035, 0.10, 0.14], // petróleo profundo
+        [0.07, 0.07, 0.15], // violeta-ardósia
+        [0.19, 0.155, 0.105], // creme gasto escuro
+        [0.16, 0.065, 0.095], // rosa empoeirado profundo
+        [0.05, 0.09, 0.155], // azul-aço escuro
+        [0.115, 0.105, 0.155], // lavanda cinzenta escura
+        [0.21, 0.17, 0.115], // faixa do equador (a mais clara, ainda escura)
     ];
     make_image(1024, 512, |x, y| {
         let u = x as f32 / 1024.0;
@@ -311,7 +322,7 @@ fn planet_texture() -> Image {
         // turbulência: detalhe fractal esticado na horizontal
         let turb = fbm(u * 28.0, v * 90.0, 21, 4, 28);
         let detail = fbm(u * 90.0, v * 160.0, 33, 3, 90);
-        c = scale3(c, 0.86 + turb * 0.26 + (detail - 0.5) * 0.10);
+        c = scale3(c, 0.70 + turb * 0.38 + (detail - 0.5) * 0.12);
         // estrias finas dentro das faixas
         let streak = 0.96 + 0.04 * (v * 420.0 + (u * TAU * 5.0).sin() * 3.0).sin();
         c = scale3(c, streak);
@@ -327,18 +338,18 @@ fn planet_texture() -> Image {
                 let ang = dv.atan2(du);
                 let spiral = 0.5 + 0.5 * (d * 14.0 - ang * 2.0).sin();
                 let body = smoothstep(1.0, 0.55, d) * strength;
-                let storm = mix3([0.72, 0.36, 0.30], [0.92, 0.72, 0.50], spiral);
+                let storm = mix3([0.20, 0.07, 0.065], [0.32, 0.19, 0.11], spiral);
                 c = mix3(c, storm, body * 0.85);
                 // colar claro ao redor da tempestade
                 let collar = smoothstep(1.45, 1.05, d) * smoothstep(0.75, 1.05, d);
-                c = mix3(c, [0.88, 0.82, 0.70], collar * 0.35 * strength);
+                c = mix3(c, [0.24, 0.22, 0.18], collar * 0.18 * strength);
             }
         }
         // capuz polar escuro + véu auroral sutil no polo norte
         let polar = smoothstep(0.86, 1.0, band);
-        c = mix3(c, [0.30, 0.38, 0.52], polar * 0.55);
+        c = mix3(c, [0.045, 0.07, 0.12], polar * 0.65);
         let aurora_veil = smoothstep(0.80, 0.93, band) * smoothstep(1.0, 0.95, band);
-        c = mix3(c, [0.25, 0.65, 0.55], aurora_veil * 0.18);
+        c = mix3(c, [0.05, 0.20, 0.16], aurora_veil * 0.10);
         to_rgba(c, 1.0)
     })
 }
@@ -351,8 +362,8 @@ fn planet_clouds_texture() -> Image {
         let v = y as f32 / 256.0;
         let n = fbm(u * 10.0, v * 42.0, 55, 4, 10);
         let band_mask = smoothstep(0.0, 0.18, v) * smoothstep(1.0, 0.82, v);
-        let alpha = smoothstep(0.55, 0.85, n) * 0.5 * band_mask;
-        to_rgba([0.85, 0.88, 0.95], alpha)
+        let alpha = smoothstep(0.55, 0.85, n) * 0.26 * band_mask;
+        to_rgba([0.26, 0.30, 0.40], alpha)
     })
 }
 
@@ -372,9 +383,9 @@ fn ring_texture() -> Image {
             + 0.28 * (v * 190.0 + fbm(u * 8.0, v * 6.0, 71, 3, 8) * 9.0).sin();
         let clumps = 0.80 + 0.40 * fbm(u * 72.0, v * 5.0, 73, 3, 72);
         let mut alpha = envelope * cassini * inner_faint * bands * clumps;
-        alpha = clamp01(alpha) * 0.92;
+        alpha = clamp01(alpha) * 0.55;
         // cor: gelo empoeirado, mais azulado por fora
-        let mut c = mix3([0.82, 0.74, 0.62], [0.62, 0.72, 0.88], smoothstep(0.3, 1.0, v));
+        let mut c = mix3([0.30, 0.26, 0.20], [0.17, 0.25, 0.42], smoothstep(0.3, 1.0, v));
         c = scale3(c, 0.75 + bands * 0.35);
         // sombra do planeta projetada no anel (setor azimutal suave)
         let du = (u - 0.70).abs().min(1.0 - (u - 0.70).abs());
@@ -392,7 +403,7 @@ fn moon_texture() -> Image {
         let v = y as f32 / 128.0;
         let n = fbm(u * 14.0, v * 7.0, 91, 5, 14);
         let maria = smoothstep(0.55, 0.75, fbm(u * 5.0, v * 3.0, 93, 3, 5));
-        let mut c = mix3([0.52, 0.54, 0.58], [0.30, 0.32, 0.38], maria);
+        let mut c = mix3([0.15, 0.16, 0.19], [0.065, 0.075, 0.105], maria);
         c = scale3(c, 0.78 + n * 0.45);
         // crateras determinísticas
         for i in 0..26u32 {
@@ -425,9 +436,9 @@ fn nebula_texture(seed: u32, hue_a: [f32; 3], hue_b: [f32; 3], hue_hot: [f32; 3]
         let density = fbm(u * 5.0 + wx * 1.6, v * 3.2 + wy * 1.2, seed + 31, 5, 0);
         let detail = fbm(u * 14.0 + wx * 2.0, v * 9.0, seed + 47, 4, 0);
         // poeira escura: segundo campo subtrai do brilho
-        let dust = smoothstep(0.52, 0.78, fbm(u * 4.0 + 9.1, v * 2.6, seed + 61, 4, 0));
-        let mut glow = smoothstep(0.38, 0.92, density * 0.75 + detail * 0.35);
-        glow *= 1.0 - dust * 0.82;
+        let dust = smoothstep(0.46, 0.72, fbm(u * 4.0 + 9.1, v * 2.6, seed + 61, 4, 0));
+        let mut glow = smoothstep(0.54, 0.98, density * 0.75 + detail * 0.35);
+        glow *= 1.0 - dust * 0.93;
         // fade elíptico nas bordas do plano
         let edge = (1.0 - ((u - 0.5) * 2.0).powi(2)).max(0.0)
             * (1.0 - ((v - 0.5) * 2.0).powi(2)).max(0.0);
@@ -436,13 +447,13 @@ fn nebula_texture(seed: u32, hue_a: [f32; 3], hue_b: [f32; 3], hue_hot: [f32; 3]
         let t = fbm(u * 2.5, v * 1.8, seed + 77, 3, 0);
         let mut c = mix3(hue_a, hue_b, t);
         c = mix3(c, hue_hot, smoothstep(0.72, 0.98, glow) * 0.7);
-        c = scale3(c, 0.35 + glow * 0.85);
+        c = scale3(c, 0.10 + glow * 0.50);
         // estrelinhas dentro da nebulosa (tamanhos variados)
         let star = hash01(x.wrapping_mul(374_761_393) ^ y.wrapping_mul(668_265_263) ^ seed);
         let boost = if star > 0.9993 {
-            0.85
+            0.55
         } else if star > 0.9982 {
-            0.4
+            0.24
         } else {
             0.0
         };
@@ -472,10 +483,10 @@ fn aurora_texture() -> Image {
         // perfil vertical: pico na base, cauda longa para cima
         let base_edge = (-v * 9.0).exp();
         let body = (-v * 2.6).exp() * smoothstep(0.0, 0.06, v);
-        let alpha = clamp01((base_edge * 0.9 + body * 0.55) * ray_k);
-        let mut c = mix3([0.35, 1.0, 0.72], [0.15, 0.75, 0.85], smoothstep(0.05, 0.45, v));
-        c = mix3(c, [0.55, 0.35, 0.95], smoothstep(0.45, 0.95, v));
-        c = scale3(c, 0.7 + base_edge * 0.7);
+        let alpha = clamp01((base_edge * 0.55 + body * 0.28) * ray_k);
+        let mut c = mix3([0.04, 0.52, 0.28], [0.02, 0.30, 0.40], smoothstep(0.05, 0.45, v));
+        c = mix3(c, [0.15, 0.06, 0.36], smoothstep(0.45, 0.95, v));
+        c = scale3(c, 0.42 + base_edge * 0.55);
         to_rgba(scale3(c, alpha), alpha)
     })
 }
@@ -491,8 +502,8 @@ fn mist_texture() -> Image {
             * smoothstep(1.0, 0.75, u)
             * smoothstep(0.0, 0.35, v)
             * smoothstep(1.0, 0.55, v);
-        let alpha = clamp01((n - 0.32) * 1.5) * edge * 0.55;
-        to_rgba(scale3([0.55, 0.62, 0.85], alpha), alpha)
+        let alpha = clamp01((n - 0.38) * 1.5) * edge * 0.30;
+        to_rgba(scale3([0.15, 0.19, 0.33], alpha), alpha)
     })
 }
 
@@ -508,8 +519,8 @@ fn rock_texture() -> Image {
         let warp = (fbm(u * 4.0, v * 4.0, 201, 4, 4) - 0.5) * 0.10;
         let strata = 0.5 + 0.5 * ((v + warp) * 20.0).sin();
         let mineral = fbm(u * 7.0, v * 7.0, 203, 5, 7);
-        let mut c = mix3([0.16, 0.15, 0.22], [0.30, 0.27, 0.34], mineral);
-        c = mix3(c, [0.34, 0.29, 0.26], smoothstep(0.6, 0.85, fbm(u * 5.0, v * 5.0, 207, 3, 5)) * 0.6);
+        let mut c = mix3([0.042, 0.042, 0.066], [0.088, 0.082, 0.108], mineral);
+        c = mix3(c, [0.10, 0.083, 0.068], smoothstep(0.6, 0.85, fbm(u * 5.0, v * 5.0, 207, 3, 5)) * 0.6);
         c = scale3(c, 0.82 + strata * 0.30);
         // fraturas: linhas onde o ruído cruza 0.5
         let ridge = fbm(u * 9.0, v * 9.0, 211, 4, 9);
@@ -519,7 +530,7 @@ fn rock_texture() -> Image {
         let grain = hash01(x.wrapping_mul(19_873) ^ y.wrapping_mul(7_919));
         c = scale3(c, 0.92 + grain * 0.16);
         let moss = smoothstep(0.68, 0.9, fbm(u * 11.0, v * 11.0, 213, 3, 11));
-        c = mix3(c, [0.10, 0.34, 0.28], moss * 0.45);
+        c = mix3(c, [0.018, 0.095, 0.075], moss * 0.30);
         to_rgba(c, 1.0)
     })
 }
@@ -532,15 +543,15 @@ fn island_grass_texture() -> Image {
         let u = x as f32 / 256.0;
         let v = y as f32 / 256.0;
         let n = fbm(u * 12.0, v * 12.0, 231, 5, 12);
-        let mut c = mix3([0.03, 0.10, 0.08], [0.07, 0.22, 0.16], n);
+        let mut c = mix3([0.008, 0.028, 0.022], [0.018, 0.060, 0.042], n);
         // lâminas: ruído fino vertical
         let blade = fbm(u * 90.0, v * 24.0, 233, 2, 90);
         c = scale3(c, 0.85 + blade * 0.4);
         // pontos de luz (células raras)
         let cell = hash01((x / 3).wrapping_mul(31_337) ^ (y / 3).wrapping_mul(17_171));
-        if cell > 0.986 {
+        if cell > 0.992 {
             c = mix3(c, [0.45, 1.0, 0.85], 0.9);
-        } else if cell > 0.978 {
+        } else if cell > 0.988 {
             c = mix3(c, [1.0, 0.75, 0.40], 0.85);
         }
         to_rgba(c, 1.0)
@@ -558,10 +569,10 @@ fn ground_texture() -> Image {
         let v = y as f32 / 768.0;
         let n = fbm(u * 16.0, v * 16.0, 251, 5, 0);
         let patch = fbm(u * 5.0, v * 5.0, 253, 4, 0);
-        let mut c = mix3([0.020, 0.045, 0.032], [0.045, 0.085, 0.052], n);
+        let mut c = mix3([0.006, 0.013, 0.009], [0.012, 0.024, 0.015], n);
         // manchas de terra seca
         let dirt = smoothstep(0.58, 0.80, patch);
-        c = mix3(c, [0.075, 0.058, 0.040], dirt * 0.75);
+        c = mix3(c, [0.021, 0.016, 0.010], dirt * 0.75);
         // faixas de corte do gramado (bem sutis, diagonais)
         let mow = 0.5 + 0.5 * ((u + v * 0.35) * 90.0).sin();
         c = scale3(c, 0.96 + mow * 0.07);
@@ -569,21 +580,21 @@ fn ground_texture() -> Image {
         let du = (u - 0.5) / 0.20;
         let dv = (v - 0.56) / 0.16;
         let worn = smoothstep(1.25, 0.75, (du * du + dv * dv).sqrt());
-        c = mix3(c, [0.065, 0.055, 0.048], worn * 0.65);
+        c = mix3(c, [0.017, 0.015, 0.013], worn * 0.65);
         // cascalho atrás do palco + caminhos das entradas
         let backstage = smoothstep(0.40, 0.44, v) * smoothstep(0.50, 0.46, v)
             * smoothstep(0.36, 0.42, u) * smoothstep(0.64, 0.58, u);
-        c = mix3(c, [0.055, 0.052, 0.060], backstage * 0.8);
+        c = mix3(c, [0.014, 0.014, 0.016], backstage * 0.8);
         for path_v in [0.506f32, 0.594] {
             let path = smoothstep(0.016, 0.008, (v - path_v).abs())
                 * smoothstep(0.30, 0.38, (u - 0.5).abs());
-            c = mix3(c, [0.070, 0.060, 0.050], path * 0.7);
+            c = mix3(c, [0.019, 0.016, 0.013], path * 0.7);
         }
         // grão/cascalho fino + escurecimento radial
         let grain = hash01(x.wrapping_mul(27_383) ^ y.wrapping_mul(11_557));
         c = scale3(c, 0.88 + grain * 0.24);
         let r = ((u - 0.5).powi(2) + (v - 0.52).powi(2)).sqrt();
-        c = scale3(c, 1.0 - smoothstep(0.32, 0.72, r) * 0.55);
+        c = scale3(c, 1.0 - smoothstep(0.28, 0.68, r) * 0.78);
         to_rgba(c, 1.0)
     })
 }
@@ -597,12 +608,12 @@ fn pista_texture() -> Image {
         let u = x as f32 / 768.0;
         let v = y as f32 / 576.0;
         let n = fbm(u * 14.0, v * 11.0, 271, 5, 0);
-        let mut c = mix3([0.045, 0.042, 0.058], [0.085, 0.078, 0.095], n);
+        let mut c = mix3([0.013, 0.012, 0.018], [0.026, 0.024, 0.031], n);
         // manchas de terra/umidade
         let stain = smoothstep(0.55, 0.82, fbm(u * 6.0, v * 5.0, 273, 4, 0));
-        c = mix3(c, [0.040, 0.036, 0.034], stain * 0.7);
+        c = mix3(c, [0.011, 0.010, 0.009], stain * 0.7);
         let damp = smoothstep(0.60, 0.85, fbm(u * 4.0 + 7.0, v * 3.0, 277, 3, 0));
-        c = mix3(c, [0.028, 0.034, 0.052], damp * 0.65);
+        c = mix3(c, [0.008, 0.010, 0.016], damp * 0.65);
         // placas: juntas escuras a cada ~4,5 m com variação por placa
         let px = (u * 16.0).fract();
         let py = (v * 12.0).fract();
@@ -617,11 +628,11 @@ fn pista_texture() -> Image {
         let du = (u - 0.5) / 0.42;
         let dv = (v - 0.5) / 0.40;
         let traffic = smoothstep(1.1, 0.5, (du * du + dv * dv).sqrt());
-        c = mix3(c, [0.095, 0.088, 0.100], traffic * 0.35);
+        c = mix3(c, [0.030, 0.028, 0.032], traffic * 0.35);
         // confete gasto: pontinhos de cor dessaturada
         let conf = hash01(x.wrapping_mul(41_771) ^ y.wrapping_mul(29_357));
         if conf > 0.9986 {
-            let palette = [[0.45, 0.20, 0.38], [0.18, 0.38, 0.48], [0.50, 0.38, 0.16]];
+            let palette = [[0.16, 0.06, 0.13], [0.05, 0.13, 0.17], [0.17, 0.12, 0.04]];
             c = palette[(conf * 997.0) as usize % 3];
         }
         let grain = hash01(x.wrapping_mul(13_103) ^ y.wrapping_mul(5_269));
@@ -638,7 +649,7 @@ fn metal_panel_texture() -> Image {
         let u = x as f32 / 256.0;
         let v = y as f32 / 256.0;
         let brushed = fbm(u * 120.0, v * 6.0, 301, 3, 120);
-        let mut c = scale3([0.62, 0.65, 0.72], 0.80 + brushed * 0.38);
+        let mut c = scale3([0.30, 0.32, 0.38], 0.75 + brushed * 0.40);
         // juntas de chapa (grade 2×2)
         let px = (u * 2.0).fract();
         let py = (v * 2.0).fract();
@@ -653,7 +664,7 @@ fn metal_panel_texture() -> Image {
         }
         // escorrimento vertical de sujeira/ferrugem
         let streak = smoothstep(0.62, 0.9, fbm(u * 26.0, v * 2.0, 307, 3, 26));
-        c = mix3(c, [0.42, 0.33, 0.26], streak * 0.35 * v);
+        c = mix3(c, [0.15, 0.11, 0.08], streak * 0.35 * v);
         // arranhões claros raros
         let scratch = hash01(x.wrapping_mul(7_919) ^ (y / 7).wrapping_mul(104_729));
         if scratch > 0.997 {
@@ -677,13 +688,13 @@ fn windows_texture(seed: u32) -> Image {
             return [0, 0, 0, 255];
         }
         let h = hash01(seed ^ col.wrapping_mul(9_973) ^ row.wrapping_mul(6_157));
-        let floor_dark = hash01(seed + 5 ^ row.wrapping_mul(3_307)) > 0.82;
-        if h > 0.36 || floor_dark {
+        let floor_dark = hash01(seed + 5 ^ row.wrapping_mul(3_307)) > 0.68;
+        if h > 0.20 || floor_dark {
             // janela apagada: vidro quase preto azulado
             return to_rgba([0.015, 0.025, 0.045], 1.0);
         }
         let warm = hash01(seed + 9 ^ col.wrapping_mul(1_297) ^ row.wrapping_mul(7_919)) > 0.38;
-        let k = 0.55 + 0.45 * hash01(seed + 13 ^ col.wrapping_mul(2_711) ^ row.wrapping_mul(4_099));
+        let k = 0.70 + 0.60 * hash01(seed + 13 ^ col.wrapping_mul(2_711) ^ row.wrapping_mul(4_099));
         // persiana: metade inferior mais escura em algumas janelas
         let blind = if h < 0.12 && ly > 0.5 { 0.45 } else { 1.0 };
         let c = if warm {
@@ -703,7 +714,7 @@ fn lantern_paper_texture() -> Image {
         let v = y as f32 / 128.0;
         let ribs = 0.82 + 0.18 * (u * TAU * 14.0).sin().abs();
         let core = (-((v - 0.5) / 0.34).powi(2)).exp();
-        let shade = (0.45 + core * 0.75) * ribs;
+        let shade = (0.30 + core * 0.62) * ribs;
         let c = mix3([0.85, 0.55, 0.30], [1.0, 0.88, 0.66], core);
         to_rgba(scale3(c, shade), 1.0)
     })
@@ -719,17 +730,17 @@ fn mushroom_cap_texture() -> Image {
         if v < 0.40 {
             // guelras: lâminas radiais claras/escuras
             let gill = 0.55 + 0.45 * (u * TAU * 48.0).sin().abs();
-            let c = scale3([0.92, 0.88, 0.80], gill * (0.5 + v));
+            let c = scale3([0.28, 0.26, 0.22], gill * (0.5 + v));
             return to_rgba(c, 1.0);
         }
         if v < 0.52 {
             // aro da borda: faixa mais clara (translucidez fake)
             let k = smoothstep(0.40, 0.46, v) * smoothstep(0.52, 0.46, v);
-            return to_rgba(scale3([1.0, 0.96, 0.90], 0.55 + k * 0.45), 1.0);
+            return to_rgba(scale3([0.40, 0.38, 0.34], 0.45 + k * 0.45), 1.0);
         }
         // topo: base média com manchas e grão
         let spots = smoothstep(0.62, 0.8, fbm(u * 10.0, v * 5.0, 401, 4, 10));
-        let mut c = mix3([0.55, 0.55, 0.58], [0.95, 0.93, 0.88], spots * 0.8);
+        let mut c = mix3([0.09, 0.09, 0.11], [0.32, 0.30, 0.28], spots * 0.8);
         let grain = fbm(u * 40.0, v * 20.0, 403, 3, 40);
         c = scale3(c, 0.88 + grain * 0.24);
         to_rgba(c, 1.0)
@@ -747,8 +758,8 @@ fn waterfall_texture() -> Image {
         let mut alpha = smoothstep(0.42, 0.85, threads * 0.7 + fall * 0.45);
         alpha *= smoothstep(0.0, 0.10, v) * smoothstep(1.0, 0.55, v);
         alpha *= smoothstep(0.0, 0.18, u) * smoothstep(1.0, 0.82, u);
-        let c = mix3([0.55, 0.80, 0.95], [0.85, 0.95, 1.0], fall);
-        to_rgba(scale3(c, alpha), alpha * 0.75)
+        let c = mix3([0.16, 0.30, 0.42], [0.30, 0.45, 0.58], fall);
+        to_rgba(scale3(c, alpha), alpha * 0.45)
     })
 }
 
@@ -929,13 +940,14 @@ fn glow_material(
     rgb: [f32; 3],
 ) -> Handle<StandardMaterial> {
     materials.add(StandardMaterial {
+        // albedo ~8% do emissivo: corpo preto, cor só como luz
         base_color: Color::srgb(
-            (rgb[0] * 0.55).min(1.0),
-            (rgb[1] * 0.55).min(1.0),
-            (rgb[2] * 0.55).min(1.0),
+            (rgb[0] * 0.08).min(1.0),
+            (rgb[1] * 0.08).min(1.0),
+            (rgb[2] * 0.08).min(1.0),
         ),
         emissive: LinearRgba::new(rgb[0], rgb[1], rgb[2], 1.0),
-        perceptual_roughness: 0.55,
+        perceptual_roughness: 0.40,
         ..default()
     })
 }
@@ -980,10 +992,10 @@ fn build_kit(
     let paper_tex = images.add(lantern_paper_texture());
     let fall_tex = images.add(waterfall_texture());
 
-    let beacon = bulb_material(materials, [2.6, 0.22, 0.16]);
+    let beacon = bulb_material(materials, [3.4, 0.20, 0.14]);
     anim.pulses.push(PulseMat {
         mat: beacon.clone(),
-        base: [2.6, 0.22, 0.16],
+        base: [3.4, 0.20, 0.14],
         phase: 0.0,
         speed: 1.15,
         amp: 1.0,
@@ -991,10 +1003,10 @@ fn build_kit(
     });
 
     let waterfall = materials.add(StandardMaterial {
-        base_color: Color::srgba(0.75, 0.88, 1.0, 0.85),
+        base_color: Color::srgba(0.35, 0.50, 0.65, 0.55),
         base_color_texture: Some(fall_tex.clone()),
         emissive_texture: Some(fall_tex),
-        emissive: LinearRgba::new(0.35, 0.55, 0.75, 1.0),
+        emissive: LinearRgba::new(0.10, 0.20, 0.34, 1.0),
         unlit: true,
         alpha_mode: AlphaMode::Blend,
         cull_mode: None,
@@ -1018,7 +1030,7 @@ fn build_kit(
         (0.02, 0.72),
     ];
 
-    let cart_colors = [[0.55, 0.10, 0.28], [0.08, 0.34, 0.52], [0.62, 0.36, 0.08]];
+    let cart_colors = [[0.20, 0.03, 0.10], [0.025, 0.12, 0.20], [0.24, 0.13, 0.025]];
 
     Kit {
         sphere: meshes.add(Sphere::new(1.0).mesh().uv(20, 14)),
@@ -1040,11 +1052,11 @@ fn build_kit(
         island_top: meshes.add(irregular_disc(701, 3.0)),
         puddle: meshes.add(irregular_disc(733, 1.0)),
         glow,
-        bulb_warm: bulb_material(materials, [2.7, 1.60, 0.68]),
-        bulb_cool: bulb_material(materials, [0.75, 1.65, 2.3]),
+        bulb_warm: bulb_material(materials, [3.6, 1.85, 0.62]),
+        bulb_cool: bulb_material(materials, [0.55, 1.90, 3.2]),
         beacon,
         rock: materials.add(StandardMaterial {
-            base_color: Color::srgb(0.85, 0.84, 0.92),
+            base_color: Color::srgb(0.30, 0.30, 0.36),
             base_color_texture: Some(rock_tex.clone()),
             perceptual_roughness: 0.96,
             metallic: 0.0,
@@ -1053,33 +1065,33 @@ fn build_kit(
             ..default()
         }),
         island_grass: materials.add(StandardMaterial {
-            base_color: Color::WHITE,
+            base_color: Color::srgb(0.38, 0.45, 0.40),
             base_color_texture: Some(grass_tex.clone()),
             emissive_texture: Some(grass_tex),
-            emissive: LinearRgba::new(0.30, 0.42, 0.36, 1.0),
+            emissive: LinearRgba::new(0.12, 0.20, 0.15, 1.0),
             perceptual_roughness: 1.0,
             cull_mode: None,
             double_sided: true,
             ..default()
         }),
         steel: materials.add(StandardMaterial {
-            base_color: Color::srgb(0.42, 0.47, 0.56),
+            base_color: Color::srgb(0.10, 0.12, 0.16),
             base_color_texture: Some(panel_tex.clone()),
-            perceptual_roughness: 0.38,
+            perceptual_roughness: 0.30,
             metallic: 0.88,
             ..default()
         }),
         steel_dark: materials.add(StandardMaterial {
-            base_color: Color::srgb(0.16, 0.18, 0.24),
+            base_color: Color::srgb(0.035, 0.040, 0.055),
             base_color_texture: Some(panel_tex.clone()),
             perceptual_roughness: 0.52,
             metallic: 0.78,
             ..default()
         }),
         silhouette: materials.add(StandardMaterial {
-            base_color: Color::srgb(0.10, 0.11, 0.20),
+            base_color: Color::srgb(0.018, 0.020, 0.035),
             base_color_texture: Some(panel_tex.clone()),
-            emissive: LinearRgba::new(0.012, 0.016, 0.045, 1.0),
+            emissive: LinearRgba::new(0.002, 0.003, 0.008, 1.0),
             perceptual_roughness: 0.72,
             metallic: 0.45,
             ..default()
@@ -1087,10 +1099,10 @@ fn build_kit(
         tower: std::array::from_fn(|i| {
             let win_tex = images.add(windows_texture(801 + i as u32 * 131));
             materials.add(StandardMaterial {
-                base_color: Color::srgb(0.20, 0.22, 0.32),
+                base_color: Color::srgb(0.030, 0.034, 0.052),
                 base_color_texture: Some(panel_tex.clone()),
                 emissive_texture: Some(win_tex),
-                emissive: LinearRgba::new(1.35, 1.25, 1.10, 1.0),
+                emissive: LinearRgba::new(1.9, 1.7, 1.45, 1.0),
                 uv_transform: Affine2::from_scale(Vec2::new(4.0, 2.0)),
                 perceptual_roughness: 0.58,
                 metallic: 0.55,
@@ -1098,14 +1110,14 @@ fn build_kit(
             })
         }),
         stem: materials.add(StandardMaterial {
-            base_color: Color::srgb(0.30, 0.26, 0.34),
-            emissive: LinearRgba::new(0.035, 0.025, 0.07, 1.0),
+            base_color: Color::srgb(0.045, 0.040, 0.060),
+            emissive: LinearRgba::new(0.004, 0.003, 0.010, 1.0),
             perceptual_roughness: 0.92,
             ..default()
         }),
         leaf: materials.add(StandardMaterial {
-            base_color: Color::srgb(0.05, 0.20, 0.16),
-            emissive: LinearRgba::new(0.02, 0.16, 0.11, 1.0),
+            base_color: Color::srgb(0.008, 0.035, 0.028),
+            emissive: LinearRgba::new(0.002, 0.028, 0.018, 1.0),
             perceptual_roughness: 0.85,
             ..default()
         }),
@@ -1113,13 +1125,13 @@ fn build_kit(
             let c = GLOW[i];
             materials.add(StandardMaterial {
                 base_color: Color::srgb(
-                    (c[0] * 0.5).min(1.0),
-                    (c[1] * 0.5).min(1.0),
-                    (c[2] * 0.5).min(1.0),
+                    (c[0] * 0.10).min(1.0),
+                    (c[1] * 0.10).min(1.0),
+                    (c[2] * 0.10).min(1.0),
                 ),
                 base_color_texture: Some(cap_tex.clone()),
                 emissive_texture: Some(cap_tex.clone()),
-                emissive: LinearRgba::new(c[0] * 0.34, c[1] * 0.34, c[2] * 0.34, 1.0),
+                emissive: LinearRgba::new(c[0] * 0.15, c[1] * 0.15, c[2] * 0.15, 1.0),
                 perceptual_roughness: 0.62,
                 cull_mode: None,
                 double_sided: true,
@@ -1127,19 +1139,19 @@ fn build_kit(
             })
         }),
         lantern_paper: std::array::from_fn(|i| {
-            // âmbar / rosa empoeirado / ciano pálido
-            let tint = [[1.0, 0.78, 0.50], [0.95, 0.55, 0.62], [0.55, 0.82, 0.95]][i];
+            // âmbar / magenta / ciano saturados (luz, não papel pastel)
+            let tint = [[1.0, 0.60, 0.26], [0.95, 0.30, 0.42], [0.28, 0.72, 0.95]][i];
             materials.add(StandardMaterial {
-                base_color: Color::srgb(tint[0], tint[1], tint[2]),
+                base_color: Color::srgb(tint[0] * 0.30, tint[1] * 0.30, tint[2] * 0.30),
                 base_color_texture: Some(paper_tex.clone()),
                 emissive_texture: Some(paper_tex.clone()),
-                emissive: LinearRgba::new(tint[0] * 1.5, tint[1] * 1.5, tint[2] * 1.5, 1.0),
+                emissive: LinearRgba::new(tint[0] * 1.05, tint[1] * 1.05, tint[2] * 1.05, 1.0),
                 perceptual_roughness: 0.9,
                 ..default()
             })
         }),
         runway: materials.add(StandardMaterial {
-            base_color: Color::srgb(0.30, 0.28, 0.26),
+            base_color: Color::srgb(0.07, 0.065, 0.06),
             base_color_texture: Some(rock_tex),
             perceptual_roughness: 1.0,
             ..default()
@@ -1149,14 +1161,14 @@ fn build_kit(
             materials.add(StandardMaterial {
                 base_color: Color::srgb(c[0], c[1], c[2]),
                 base_color_texture: Some(panel_tex.clone()),
-                emissive: LinearRgba::new(c[0] * 0.10, c[1] * 0.10, c[2] * 0.10, 1.0),
+                emissive: LinearRgba::new(c[0] * 0.05, c[1] * 0.05, c[2] * 0.05, 1.0),
                 perceptual_roughness: 0.32,
                 metallic: 0.55,
                 ..default()
             })
         }),
         seat: materials.add(StandardMaterial {
-            base_color: Color::srgb(0.07, 0.07, 0.10),
+            base_color: Color::srgb(0.025, 0.025, 0.035),
             perceptual_roughness: 0.85,
             ..default()
         }),
@@ -1257,40 +1269,38 @@ fn spawn_sky(
     let nebula_tex = [
         images.add(nebula_texture(
             11,
-            [0.10, 0.08, 0.30],
-            [0.38, 0.16, 0.52],
-            [0.85, 0.42, 0.55],
+            [0.030, 0.024, 0.10],
+            [0.13, 0.05, 0.19],
+            [0.34, 0.14, 0.20],
         )),
         images.add(nebula_texture(
             47,
-            [0.04, 0.14, 0.32],
-            [0.20, 0.22, 0.55],
-            [0.35, 0.70, 0.85],
+            [0.012, 0.045, 0.11],
+            [0.06, 0.07, 0.19],
+            [0.10, 0.28, 0.36],
         )),
         images.add(nebula_texture(
             83,
-            [0.22, 0.12, 0.30],
-            [0.52, 0.26, 0.30],
-            [0.95, 0.60, 0.32],
+            [0.07, 0.04, 0.10],
+            [0.18, 0.085, 0.10],
+            [0.38, 0.20, 0.09],
         )),
     ];
-    // (centro, tamanho, textura, alfa)
-    let nebulas: [(Vec3, Vec2, usize, f32); 7] = [
-        (Vec3::new(-72.0, 80.0, -168.0), Vec2::new(220.0, 92.0), 0, 0.42),
-        (Vec3::new(78.0, 90.0, -172.0), Vec2::new(210.0, 88.0), 1, 0.40),
-        (Vec3::new(0.0, 114.0, -174.0), Vec2::new(300.0, 78.0), 0, 0.28),
-        (Vec3::new(-122.0, 32.0, -166.0), Vec2::new(150.0, 68.0), 1, 0.34),
-        (Vec3::new(124.0, 36.0, -170.0), Vec2::new(160.0, 70.0), 2, 0.30),
-        // camada próxima (parallax): menor, mais recortada
-        (Vec3::new(-46.0, 96.0, -152.0), Vec2::new(120.0, 52.0), 1, 0.30),
-        (Vec3::new(58.0, 66.0, -148.0), Vec2::new(105.0, 46.0), 0, 0.26),
+    // (centro, tamanho, textura, alfa) — sem a camada próxima:
+    // véu distante e profundo, o preto manda. Alfas ~0.4x de antes.
+    let nebulas: [(Vec3, Vec2, usize, f32); 5] = [
+        (Vec3::new(-72.0, 88.0, -176.0), Vec2::new(220.0, 92.0), 0, 0.17),
+        (Vec3::new(78.0, 96.0, -178.0), Vec2::new(210.0, 88.0), 1, 0.16),
+        (Vec3::new(0.0, 120.0, -180.0), Vec2::new(300.0, 78.0), 0, 0.11),
+        (Vec3::new(-128.0, 40.0, -172.0), Vec2::new(150.0, 68.0), 1, 0.13),
+        (Vec3::new(130.0, 44.0, -176.0), Vec2::new(160.0, 70.0), 2, 0.12),
     ];
     for (i, (pos, size, tex, alpha)) in nebulas.into_iter().enumerate() {
         let mat = materials.add(StandardMaterial {
             base_color: Color::srgba(1.0, 1.0, 1.0, alpha),
             base_color_texture: Some(nebula_tex[tex].clone()),
             emissive_texture: Some(nebula_tex[tex].clone()),
-            emissive: LinearRgba::new(0.30, 0.30, 0.36, 1.0),
+            emissive: LinearRgba::new(0.10, 0.10, 0.14, 1.0),
             unlit: true,
             alpha_mode: AlphaMode::Blend,
             cull_mode: None,
@@ -1322,8 +1332,8 @@ fn spawn_sky(
                 Vec3::new(60.0, 100.0, -160.0),
                 Vec3::new(140.0, 90.0, -150.0),
             ],
-            24.0,
-            [0.14, 0.48, 0.34],
+            16.0,
+            [0.05, 0.30, 0.18],
             0.0,
             0.016,
         ),
@@ -1335,8 +1345,8 @@ fn spawn_sky(
                 Vec3::new(95.0, 118.0, -170.0),
                 Vec3::new(150.0, 108.0, -162.0),
             ],
-            28.0,
-            [0.26, 0.20, 0.50],
+            18.0,
+            [0.10, 0.06, 0.26],
             2.4,
             -0.011,
         ),
@@ -1347,15 +1357,15 @@ fn spawn_sky(
                 Vec3::new(40.0, 78.0, -144.0),
                 Vec3::new(120.0, 84.0, -150.0),
             ],
-            15.0,
-            [0.10, 0.38, 0.37],
+            10.0,
+            [0.03, 0.22, 0.20],
             4.1,
             0.022,
         ),
     ];
     for (points, width, emis, phase, scroll) in ribbons {
         let mat = materials.add(StandardMaterial {
-            base_color: Color::srgba(1.0, 1.0, 1.0, 0.42),
+            base_color: Color::srgba(1.0, 1.0, 1.0, 0.20),
             base_color_texture: Some(aurora_tex.clone()),
             emissive_texture: Some(aurora_tex.clone()),
             emissive: LinearRgba::new(emis[0], emis[1], emis[2], 1.0),
@@ -1405,26 +1415,26 @@ fn spawn_sky(
     // por esfera backside aditiva (rim no limbo) ----
     let planet_tex = images.add(planet_texture());
     let planet_mat = materials.add(StandardMaterial {
-        base_color: Color::WHITE,
+        base_color: Color::srgb(0.55, 0.58, 0.68),
         base_color_texture: Some(planet_tex.clone()),
         emissive_texture: Some(planet_tex),
-        emissive: LinearRgba::new(0.15, 0.16, 0.20, 1.0),
+        emissive: LinearRgba::new(0.018, 0.022, 0.038, 1.0),
         perceptual_roughness: 0.92,
         fog_enabled: false,
         ..default()
     });
     commands.spawn((
         SceneryAnim::Planet,
-        Mesh3d(meshes.add(Sphere::new(26.0).mesh().uv(56, 36))),
+        Mesh3d(meshes.add(Sphere::new(17.5).mesh().uv(56, 36))),
         MeshMaterial3d(planet_mat),
         Transform::from_translation(PLANET_POS),
     ));
     let cloud_tex = images.add(planet_clouds_texture());
     let cloud_mat = materials.add(StandardMaterial {
-        base_color: Color::srgba(0.9, 0.93, 1.0, 0.85),
+        base_color: Color::srgba(0.45, 0.50, 0.62, 0.50),
         base_color_texture: Some(cloud_tex.clone()),
         emissive_texture: Some(cloud_tex),
-        emissive: LinearRgba::new(0.07, 0.08, 0.11, 1.0),
+        emissive: LinearRgba::new(0.008, 0.010, 0.018, 1.0),
         perceptual_roughness: 1.0,
         alpha_mode: AlphaMode::Blend,
         cull_mode: None,
@@ -1434,14 +1444,14 @@ fn spawn_sky(
     });
     commands.spawn((
         SceneryAnim::PlanetClouds,
-        Mesh3d(meshes.add(Sphere::new(26.45).mesh().uv(48, 30))),
+        Mesh3d(meshes.add(Sphere::new(17.8).mesh().uv(48, 30))),
         MeshMaterial3d(cloud_mat),
         Transform::from_translation(PLANET_POS),
     ));
     // halo atmosférico: só o verso da esfera maior (anel no limbo)
     let halo_mat = materials.add(StandardMaterial {
-        base_color: Color::srgba(0.35, 0.60, 0.95, 0.16),
-        emissive: LinearRgba::new(0.05, 0.12, 0.24, 1.0),
+        base_color: Color::srgba(0.20, 0.42, 0.80, 0.07),
+        emissive: LinearRgba::new(0.015, 0.05, 0.11, 1.0),
         unlit: true,
         alpha_mode: AlphaMode::Add,
         cull_mode: Some(Face::Front),
@@ -1449,7 +1459,7 @@ fn spawn_sky(
         ..default()
     });
     commands.spawn((
-        Mesh3d(meshes.add(Sphere::new(28.6).mesh().uv(40, 26))),
+        Mesh3d(meshes.add(Sphere::new(19.0).mesh().uv(40, 26))),
         MeshMaterial3d(halo_mat),
         Transform::from_translation(PLANET_POS),
     ));
@@ -1462,7 +1472,7 @@ fn spawn_sky(
         base_color: Color::srgba(1.0, 1.0, 1.0, 0.96),
         base_color_texture: Some(ring_tex.clone()),
         emissive_texture: Some(ring_tex.clone()),
-        emissive: LinearRgba::new(0.20, 0.19, 0.18, 1.0),
+        emissive: LinearRgba::new(0.60, 0.55, 0.62, 1.0),
         unlit: true,
         alpha_mode: AlphaMode::Blend,
         cull_mode: None,
@@ -1474,7 +1484,7 @@ fn spawn_sky(
         mat: ring_mat.clone(),
         speed: Vec2::new(0.0035, 0.0),
     });
-    let ring_profile: [(f32, f32); 3] = [(29.5, 0.0), (38.0, 0.0), (47.5, 0.0)];
+    let ring_profile: [(f32, f32); 3] = [(19.5, 0.0), (24.5, 0.0), (30.5, 0.0)];
     commands.spawn((
         SceneryAnim::PlanetRing,
         Mesh3d(meshes.add(meshkit::lathe(&ring_profile, 128, Normals::Smooth))),
@@ -1484,10 +1494,10 @@ fn spawn_sky(
     ));
     // véu externo (anel C/F tênue) reutilizando a textura com alfa baixo
     let veil_mat = materials.add(StandardMaterial {
-        base_color: Color::srgba(0.75, 0.85, 1.0, 0.20),
+        base_color: Color::srgba(0.60, 0.72, 1.0, 0.08),
         base_color_texture: Some(ring_tex.clone()),
         emissive_texture: Some(ring_tex),
-        emissive: LinearRgba::new(0.10, 0.14, 0.20, 1.0),
+        emissive: LinearRgba::new(0.18, 0.24, 0.36, 1.0),
         unlit: true,
         alpha_mode: AlphaMode::Blend,
         cull_mode: None,
@@ -1495,7 +1505,7 @@ fn spawn_sky(
         fog_enabled: false,
         ..default()
     });
-    let veil_profile: [(f32, f32); 2] = [(47.5, 0.0), (55.0, 0.0)];
+    let veil_profile: [(f32, f32); 2] = [(30.5, 0.0), (35.0, 0.0)];
     commands.spawn((
         SceneryAnim::PlanetRing,
         Mesh3d(meshes.add(meshkit::lathe(&veil_profile, 96, Normals::Smooth))),
@@ -1507,17 +1517,17 @@ fn spawn_sky(
     // ---- luas rochosas iluminadas (não orbes neon) ----
     let moon_tex = images.add(moon_texture());
     let moon_mat = materials.add(StandardMaterial {
-        base_color: Color::WHITE,
+        base_color: Color::srgb(0.60, 0.62, 0.68),
         base_color_texture: Some(moon_tex.clone()),
         emissive_texture: Some(moon_tex),
-        emissive: LinearRgba::new(0.09, 0.10, 0.12, 1.0),
+        emissive: LinearRgba::new(0.012, 0.014, 0.020, 1.0),
         perceptual_roughness: 1.0,
         fog_enabled: false,
         ..default()
     });
     for (radius, speed, phase, tilt, size) in [
-        (48.0f32, 0.026f32, 0.8f32, 0.35f32, 3.1f32),
-        (61.0, -0.018, 3.6, -0.20, 2.1),
+        (33.0f32, 0.026f32, 0.8f32, 0.35f32, 2.0f32),
+        (42.0, -0.018, 3.6, -0.20, 1.35),
     ] {
         commands.spawn((
             SceneryAnim::Moon {
@@ -1544,7 +1554,7 @@ fn spawn_ground(
 ) {
     // overlay do entorno sobre o gramado do main.rs (topo em y=0)
     let ground_mat = materials.add(StandardMaterial {
-        base_color: Color::WHITE,
+        base_color: Color::srgb(0.55, 0.58, 0.62),
         base_color_texture: Some(images.add(ground_texture())),
         perceptual_roughness: 1.0,
         metallic: 0.0,
@@ -1557,7 +1567,7 @@ fn spawn_ground(
     ));
     // overlay da pista sobre o dancefloor do main.rs (topo em y=0.06)
     let pista_mat = materials.add(StandardMaterial {
-        base_color: Color::WHITE,
+        base_color: Color::srgb(0.62, 0.64, 0.70),
         base_color_texture: Some(images.add(pista_texture())),
         perceptual_roughness: 0.94,
         metallic: 0.0,
@@ -1572,8 +1582,8 @@ fn spawn_ground(
     // poças: discos irregulares quase-espelho (especular do wash/
     // luar) com véu emissivo azulado de "céu refletido"
     let puddle_mat = materials.add(StandardMaterial {
-        base_color: Color::srgb(0.020, 0.030, 0.055),
-        emissive: LinearRgba::new(0.030, 0.045, 0.085, 1.0),
+        base_color: Color::srgb(0.008, 0.012, 0.024),
+        emissive: LinearRgba::new(0.008, 0.014, 0.032, 1.0),
         perceptual_roughness: 0.06,
         metallic: 0.0,
         cull_mode: None,
@@ -1608,10 +1618,10 @@ fn spawn_ground(
     // bases de torres, montanha-russa e fundo do parque com a fog
     let mist_tex = images.add(mist_texture());
     let mist_mat = materials.add(StandardMaterial {
-        base_color: Color::srgba(1.0, 1.0, 1.0, 0.50),
+        base_color: Color::srgba(1.0, 1.0, 1.0, 0.26),
         base_color_texture: Some(mist_tex.clone()),
         emissive_texture: Some(mist_tex),
-        emissive: LinearRgba::new(0.20, 0.24, 0.42, 1.0),
+        emissive: LinearRgba::new(0.045, 0.060, 0.12, 1.0),
         unlit: true,
         alpha_mode: AlphaMode::Blend,
         cull_mode: None,
@@ -1645,11 +1655,11 @@ fn spawn_ground(
 fn spawn_islands(commands: &mut Commands, kit: &Kit) {
     // (posição, escala, fase) — emolduram o palco sem tapá-lo
     let islands: [(Vec3, f32, f32); 5] = [
-        (Vec3::new(-52.0, 26.0, -95.0), 1.25, 0.0),
-        (Vec3::new(78.0, 38.0, -115.0), 1.10, 1.6),
-        (Vec3::new(-88.0, 42.0, -122.0), 0.95, 3.1),
-        (Vec3::new(44.0, 52.0, -142.0), 0.80, 4.4),
-        (Vec3::new(-30.0, 58.0, -150.0), 0.68, 5.5),
+        (Vec3::new(-58.0, 32.0, -108.0), 0.95, 0.0),
+        (Vec3::new(84.0, 44.0, -126.0), 0.85, 1.6),
+        (Vec3::new(-94.0, 48.0, -132.0), 0.75, 3.1),
+        (Vec3::new(48.0, 58.0, -150.0), 0.65, 4.4),
+        (Vec3::new(-34.0, 64.0, -158.0), 0.55, 5.5),
     ];
     for (idx, (pos, s, phase)) in islands.into_iter().enumerate() {
         let glow = &kit.glow[idx % 5];
@@ -1713,7 +1723,7 @@ fn spawn_islands(commands: &mut Commands, kit: &Kit) {
                             Mesh3d(kit.cone.clone()),
                             MeshMaterial3d(kit.leaf.clone()),
                             Transform::from_xyz(x, 1.05, z)
-                                .with_scale(Vec3::new(0.34, 0.75, 0.34)),
+                                .with_scale(Vec3::new(0.24, 0.58, 0.24)),
                         ));
                     }
                 }
@@ -1727,24 +1737,19 @@ fn spawn_islands(commands: &mut Commands, kit: &Kit) {
                             .with_rotation(Quat::from_rotation_z(0.16))
                             .with_scale(Vec3::new(0.34, 3.6, 0.34)),
                     ));
-                    for (off, r, gi) in [
-                        (Vec3::new(-1.9, 5.3, 0.4), 1.95, idx % 5),
-                        (Vec3::new(-0.1, 4.4, 1.2), 1.30, (idx + 2) % 5),
-                        (Vec3::new(-3.1, 4.2, -0.6), 1.10, (idx + 4) % 5),
+                    for (off, r) in [
+                        (Vec3::new(-1.9, 5.3, 0.4), 1.95),
+                        (Vec3::new(-0.1, 4.4, 1.2), 1.30),
+                        (Vec3::new(-3.1, 4.2, -0.6), 1.10),
                     ] {
-                        // copa: material de folhagem profunda tingido
-                        // pelo glow via esfera interna menor emissiva
+                        // copa = silhueta quase preta; a cor vem só
+                        // das frutinhas-lâmpada abaixo (sem esfera
+                        // glow interna tingindo a copa de pastel)
                         p.spawn((
                             Mesh3d(kit.sphere.clone()),
                             MeshMaterial3d(kit.leaf.clone()),
                             Transform::from_translation(off)
                                 .with_scale(Vec3::new(r, r * 0.80, r)),
-                        ));
-                        p.spawn((
-                            Mesh3d(kit.sphere.clone()),
-                            MeshMaterial3d(kit.glow[gi].clone()),
-                            Transform::from_translation(off + Vec3::new(0.0, -r * 0.18, r * 0.30))
-                                .with_scale(Vec3::new(r * 0.72, r * 0.55, r * 0.72)),
                         ));
                     }
                     // frutinhas luminosas penduradas
@@ -1774,14 +1779,14 @@ fn spawn_islands(commands: &mut Commands, kit: &Kit) {
                             MeshMaterial3d(kit.glow[gi].clone()),
                             Transform::from_translation(off)
                                 .with_rotation(Quat::from_rotation_z(tilt))
-                                .with_scale(Vec3::new(0.85, h * 0.5, 0.85)),
+                                .with_scale(Vec3::new(0.52, h * 0.5, 0.52)),
                         ));
                         p.spawn((
                             Mesh3d(kit.crystal.clone()),
                             MeshMaterial3d(kit.bulb_cool.clone()),
                             Transform::from_translation(off)
                                 .with_rotation(Quat::from_rotation_z(tilt))
-                                .with_scale(Vec3::new(0.34, h * 0.30, 0.34)),
+                                .with_scale(Vec3::new(0.20, h * 0.30, 0.20)),
                         ));
                     }
                 }
@@ -1808,7 +1813,7 @@ fn spawn_islands(commands: &mut Commands, kit: &Kit) {
                             glow.clone()
                         }),
                         Transform::from_xyz(a.cos() * 4.9, -1.35, a.sin() * 4.9)
-                            .with_scale(Vec3::splat(0.17)),
+                            .with_scale(Vec3::splat(0.14)),
                     ));
                 }
                 // cristal na ponta inferior
@@ -1816,7 +1821,7 @@ fn spawn_islands(commands: &mut Commands, kit: &Kit) {
                     Mesh3d(kit.crystal.clone()),
                     MeshMaterial3d(kit.glow[3].clone()),
                     Transform::from_xyz(0.0, -8.6, 0.0)
-                        .with_scale(Vec3::new(0.42, 1.15, 0.42)),
+                        .with_scale(Vec3::new(0.30, 0.85, 0.30)),
                 ));
             });
     }
@@ -1826,11 +1831,12 @@ fn spawn_islands(commands: &mut Commands, kit: &Kit) {
 
 fn spawn_flora(commands: &mut Commands, kit: &Kit) {
     for side in [-1.0f32, 1.0] {
-        // fileira externa (x=±44), entre as bandeiras
-        for i in 0..11 {
-            let z = 24.0 - i as f32 * 5.0;
-            let x = side * (44.0 + (hash01(i as u32 * 7 + if side > 0.0 { 3 } else { 0 }) - 0.5) * 2.4);
-            let h = 2.2 + hash01(i as u32 * 13 + 5) * 2.4;
+        // fileira externa afastada (x=±47) e baixa: silhueta com
+        // pontinho de luz, não cogumelo pastel gigante na lateral
+        for i in 0..8 {
+            let z = 24.0 - i as f32 * 6.5;
+            let x = side * (47.0 + (hash01(i as u32 * 7 + if side > 0.0 { 3 } else { 0 }) - 0.5) * 2.4);
+            let h = 1.3 + hash01(i as u32 * 13 + 5) * 1.5;
             let glow_idx = (i + if side > 0.0 { 2 } else { 0 }) % 5;
             if i % 2 == 0 {
                 spawn_mushroom(commands, kit, Vec3::new(x, 0.0, z), h, glow_idx);
@@ -1838,20 +1844,9 @@ fn spawn_flora(commands: &mut Commands, kit: &Kit) {
                 spawn_alien_plant(commands, kit, Vec3::new(x, 0.0, z), h, glow_idx);
             }
         }
-        // cogumelos baixinhos na beira da pista (x=±37.2), fugindo
-        // dos vãos dos portais (z≈12 e z≈-18)
-        for (i, z) in [22.0f32, 3.0, -5.0, -26.0].into_iter().enumerate() {
-            let glow_idx = (i * 2 + if side > 0.0 { 1 } else { 0 }) % 5;
-            spawn_mushroom(
-                commands,
-                kit,
-                Vec3::new(side * 37.2, 0.0, z),
-                1.1 + hash01(i as u32 * 17) * 0.7,
-                glow_idx,
-            );
-        }
-        // tufos de grama alienígena e pedrinhas espalhados na beira
-        for i in 0..16u32 {
+        // (sem cogumelos na beira da pista: removidos — competiam
+        // com o palco; sobram tufos escuros baixos + pontinho glow)
+        for i in 0..12u32 {
             let z = 27.0 - i as f32 * 3.6 + hash01(i * 23 + if side > 0.0 { 5 } else { 0 }) * 1.6;
             let x = side * (38.6 + hash01(i * 29) * 4.5);
             let s = 0.5 + hash01(i * 31) * 0.7;
@@ -1860,7 +1855,7 @@ fn spawn_flora(commands: &mut Commands, kit: &Kit) {
                 &kit.cone,
                 &kit.leaf,
                 Vec3::new(x, s * 0.5, z),
-                Vec3::new(s * 0.55, s, s * 0.55),
+                Vec3::new(s * 0.36, s, s * 0.36),
                 Quat::from_rotation_z(side * (hash01(i * 37) - 0.5) * 0.5),
             );
             if i % 3 == 0 {
@@ -1897,7 +1892,7 @@ fn spawn_mushroom(commands: &mut Commands, kit: &Kit, pos: Vec3, h: f32, glow_id
         Quat::from_rotation_x(PI / 2.0),
     );
     // capuz lathe com guelras/aro/manchas + orbe discreto no topo
-    let cap_r = 0.85 + h * 0.30;
+    let cap_r = 0.55 + h * 0.20;
     let cap_pos = pos + Vec3::new(-lean * h, h + cap_r * 0.10, 0.0);
     put(
         commands,
@@ -1932,7 +1927,7 @@ fn spawn_mushroom(commands: &mut Commands, kit: &Kit, pos: Vec3, h: f32, glow_id
                 &kit.cap,
                 &kit.cap_mats[(glow_idx + 2) % 5],
                 pos + off + Vec3::new(0.0, 0.58, 0.0),
-                Vec3::splat(0.44),
+                Vec3::splat(0.34),
                 Quat::IDENTITY,
             );
         } else {
@@ -1966,21 +1961,21 @@ fn spawn_alien_plant(commands: &mut Commands, kit: &Kit, pos: Vec3, h: f32, glow
         put(
             commands,
             &kit.cone,
-            &kit.glow[glow_idx],
+            &kit.leaf,
             top + dir * h * 0.30,
-            Vec3::new(0.36, h * 0.64, 0.15),
+            Vec3::new(0.30, h * 0.64, 0.13),
             Quat::from_rotation_arc(Vec3::Y, dir),
         );
         put_bulb(
             commands,
             kit,
-            &kit.bulb_warm,
+            &kit.glow[glow_idx],
             top + dir * h * 0.62,
-            0.075,
+            0.09,
         );
     }
     // centro: orbe âmbar + estames finos
-    put_bulb(commands, kit, &kit.bulb_warm, top + Vec3::new(0.0, h * 0.16, 0.0), 0.26);
+    put_bulb(commands, kit, &kit.bulb_warm, top + Vec3::new(0.0, h * 0.16, 0.0), 0.20);
     for k in 0..3 {
         let a = k as f32 / 3.0 * TAU + pos.x;
         let tip = top + Vec3::new(a.cos() * 0.34, h * 0.34, a.sin() * 0.34);
@@ -2111,7 +2106,7 @@ fn spawn_coaster(commands: &mut Commands, kit: &Kit) -> CoasterTrack {
             &kit.steel,
             a.pos + side_a * 0.48,
             b.pos + side_b * 0.48,
-            0.11,
+            0.09,
         );
         put_segment(
             commands,
@@ -2119,7 +2114,7 @@ fn spawn_coaster(commands: &mut Commands, kit: &Kit) -> CoasterTrack {
             &kit.steel,
             a.pos - side_a * 0.48,
             b.pos - side_b * 0.48,
-            0.11,
+            0.09,
         );
         // espinha central sob os dormentes + filete de luz embaixo
         // (a cada 2 amostras, cobrindo o trecho inteiro)
@@ -2140,7 +2135,7 @@ fn spawn_coaster(commands: &mut Commands, kit: &Kit) -> CoasterTrack {
                 &kit.glow[1],
                 a.pos - up_a * 0.55,
                 c.pos - up_c * 0.55,
-                0.045,
+                0.035,
             );
         }
         // dormentes de aço escuro a cada 3 amostras
@@ -2244,7 +2239,7 @@ fn spawn_coaster(commands: &mut Commands, kit: &Kit) -> CoasterTrack {
             &kit.cuboid,
             &kit.glow[3],
             station + Vec3::new(-4.2 + k as f32 * 1.7, 3.1, 3.82),
-            Vec3::new(1.05, 1.5, 0.10),
+            Vec3::new(0.80, 1.10, 0.10),
             Quat::IDENTITY,
         );
     }
@@ -2289,7 +2284,7 @@ fn spawn_coaster(commands: &mut Commands, kit: &Kit) -> CoasterTrack {
         &kit.cuboid,
         &kit.glow[3],
         station + Vec3::new(0.0, 9.9, 4.05),
-        Vec3::new(7.5, 0.55, 0.14),
+        Vec3::new(7.5, 0.32, 0.14),
         Quat::IDENTITY,
     );
     for k in 0..13 {
@@ -2467,7 +2462,7 @@ fn spawn_towers(commands: &mut Commands, kit: &Kit, meshes: &mut Assets<Mesh>) {
                     &kit.bulb_warm
                 },
                 Vec3::new(x + a.cos() * r * 0.90, h * 0.73, z + a.sin() * r * 0.90),
-                0.20,
+                0.17,
             );
         }
         // faixa LED vertical fina na face voltada para a pista
@@ -2476,7 +2471,7 @@ fn spawn_towers(commands: &mut Commands, kit: &Kit, meshes: &mut Assets<Mesh>) {
             &kit.cuboid,
             glow,
             Vec3::new(x, h * 0.42, z + r * 0.78),
-            Vec3::new(0.22, h * 0.76, 0.12),
+            Vec3::new(0.14, h * 0.76, 0.12),
             Quat::IDENTITY,
         );
         // antena + beacon vermelho piscando (aviação de verdade)
@@ -2489,14 +2484,14 @@ fn spawn_towers(commands: &mut Commands, kit: &Kit, meshes: &mut Assets<Mesh>) {
             Quat::IDENTITY,
         );
         put_bulb(commands, kit, &kit.beacon, Vec3::new(x, h * 1.04 + 4.9, z), 0.34);
-        put_bulb(commands, kit, glow, Vec3::new(x, h * 0.99, z), 0.55);
+        put_bulb(commands, kit, glow, Vec3::new(x, h * 0.99, z), 0.34);
     }
 }
 
 // ---------- 7. lanternas/drones sobre a pista ----------
 
 fn spawn_lanterns(commands: &mut Commands, kit: &Kit) {
-    for i in 0..34u32 {
+    for i in 0..22u32 {
         let center = Vec3::new(
             -30.0 + 60.0 * hash01(i * 3 + 101),
             10.5 + 6.5 * hash01(i * 3 + 102),
@@ -2559,7 +2554,7 @@ fn spawn_lanterns(commands: &mut Commands, kit: &Kit) {
                 } else {
                     // lanterna de papel: textura nervurada, tampa e
                     // borla; tamanhos variados
-                    let s = 0.85 + hash01(i * 11 + 3) * 0.55;
+                    let s = 0.62 + hash01(i * 11 + 3) * 0.38;
                     p.spawn((
                         Mesh3d(kit.sphere.clone()),
                         MeshMaterial3d(kit.lantern_paper[(i as usize) % 3].clone()),
@@ -2626,11 +2621,11 @@ fn spawn_portals(commands: &mut Commands, kit: &Kit, meshes: &mut Assets<Mesh>) 
                     &kit.cuboid,
                     glow,
                     Vec3::new(x - side * 0.56, 4.5, cz + dz),
-                    Vec3::new(0.12, 7.6, 0.26),
+                    Vec3::new(0.09, 7.6, 0.16),
                     Quat::IDENTITY,
                 );
                 // luminária esférica no topo (globo de parque)
-                put_bulb(commands, kit, &kit.bulb_warm, Vec3::new(x, 9.95, cz + dz), 0.46);
+                put_bulb(commands, kit, &kit.bulb_warm, Vec3::new(x, 9.95, cz + dz), 0.34);
                 put(
                     commands,
                     &kit.cylinder,
@@ -2654,7 +2649,7 @@ fn spawn_portals(commands: &mut Commands, kit: &Kit, meshes: &mut Assets<Mesh>) 
                 &kit.cuboid,
                 glow,
                 Vec3::new(x - side * 0.46, 9.35, cz),
-                Vec3::new(0.12, 0.26, 11.6),
+                Vec3::new(0.09, 0.18, 11.6),
                 Quat::IDENTITY,
             );
             // arco duplo de aço com lâmpadas ao longo da curva
@@ -2685,7 +2680,7 @@ fn spawn_portals(commands: &mut Commands, kit: &Kit, meshes: &mut Assets<Mesh>) 
                         glow
                     },
                     Vec3::new(x - side * 0.42, 4.6 + a.sin() * 5.0, cz + a.cos() * 5.0),
-                    0.15,
+                    0.12,
                 );
             }
             // cristal facetado no centro da verga
@@ -2694,7 +2689,7 @@ fn spawn_portals(commands: &mut Commands, kit: &Kit, meshes: &mut Assets<Mesh>) 
                 &kit.crystal,
                 glow,
                 Vec3::new(x, 10.75, cz),
-                Vec3::new(0.48, 1.05, 0.48),
+                Vec3::new(0.34, 0.78, 0.34),
                 Quat::IDENTITY,
             );
             // caminho de cascalho guiando para dentro + balizas baixas
