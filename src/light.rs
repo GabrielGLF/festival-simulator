@@ -221,7 +221,8 @@ fn lerp_emissive(cur: LinearRgba, target: LinearRgba, t: f32) -> LinearRgba {
 /// Envelope do kick: 1.0 pousando no beat, decai dentro do beat.
 fn kick_env(music: &Music) -> f32 {
     if music.playing {
-        (1.0 - music.beat_phase).powi(4)
+        // ataque instantaneo no beat projetado, decaimento rapido
+        (-music.beat_phase * 5.5).exp()
     } else {
         0.0
     }
@@ -280,9 +281,9 @@ fn spawn_light_rig(
     mut materials: ResMut<Assets<StandardMaterial>>,
 ) {
     let stage_z = -30.0;
-    // lasers: 8 feixes finos no truss, varrendo sobre a multidão
-    for i in 0..8 {
-        let x = -16.0 + i as f32 * (32.0 / 7.0);
+    // lasers: 12 feixes finos no truss, varrendo sobre a multidão
+    for i in 0..12 {
+        let x = -22.0 + i as f32 * (44.0 / 11.0);
         let mat = materials.add(StandardMaterial {
             base_color: Color::srgba(1.0, 0.2, 0.8, 0.0),
             emissive: LinearRgba::new(0.0, 0.0, 0.0, 1.0),
@@ -292,14 +293,14 @@ fn spawn_light_rig(
             fog_enabled: false,
             ..default()
         });
-        let len = 58.0;
+        let len = 66.0;
         commands
             .spawn((
                 LaserPivot {
                     idx: i,
                     mat: mat.clone(),
                 },
-                Transform::from_xyz(x, 18.1, stage_z + 1.4),
+                Transform::from_xyz(x, 26.6, stage_z + 1.8),
                 Visibility::default(),
             ))
             .with_children(|p| {
@@ -312,7 +313,7 @@ fn spawn_light_rig(
     }
 
     // jatos de CO2 na frente do palco
-    for (i, x) in [-15.0f32, -8.0, 8.0, 15.0].into_iter().enumerate() {
+    for (i, x) in [-20.0f32, -10.0, 10.0, 20.0].into_iter().enumerate() {
         let mat = materials.add(StandardMaterial {
             base_color: Color::srgba(0.92, 0.96, 1.0, 0.0),
             emissive: LinearRgba::new(0.55, 0.62, 0.75, 1.0),
@@ -330,7 +331,7 @@ fn spawn_light_rig(
             Mesh3d(meshes.add(Cone::new(1.15, 7.5).mesh().resolution(14))),
             MeshMaterial3d(mat),
             // cone invertido: base larga pra cima, como nuvem do jato
-            Transform::from_xyz(x, 2.2, stage_z + 7.2)
+            Transform::from_xyz(x, 2.6, stage_z + 9.0)
                 .with_rotation(Quat::from_rotation_x(PI))
                 .with_scale(Vec3::new(1.0, 0.01, 1.0)),
             Visibility::Hidden,
@@ -543,11 +544,32 @@ fn beams_and_lasers(
     let color_k = (dt * 11.0).min(1.0); // cor assenta rápido após o beat
 
     for (beam, mut tr) in &mut beams {
-        // pares espelhados cruzando (X), fase por posição
-        let side = if beam.idx < 3 { -1.0 } else { 1.0 };
-        let local = (beam.idx % 3) as f32;
-        let sweep = (mt * PI * rate * 2.0 + local * 0.85).sin() * amp * flip;
-        let sway_x = tilt + (mt * PI * rate + local * 1.3).sin() * 0.13;
+        // pares espelhados cruzando (X), fase por posicao; cada
+        // fileira tem papel: truss varre a pista, torres cruzam alto,
+        // chao aponta pra cima como leque atras da multidao.
+        let (side, local) = match beam.row {
+            0 => (
+                if beam.idx < 6 { -1.0 } else { 1.0 },
+                (beam.idx % 6) as f32,
+            ),
+            1 => (
+                if beam.idx < 15 { -1.0 } else { 1.0 },
+                (beam.idx % 3) as f32,
+            ),
+            _ => (
+                if beam.idx < 22 { -1.0 } else { 1.0 },
+                (beam.idx % 4) as f32,
+            ),
+        };
+        let row_phase = beam.row as f32 * 1.7;
+        let sweep =
+            (mt * PI * rate * 2.0 + local * 0.62 + row_phase).sin() * amp * flip;
+        let sway_x = match beam.row {
+            // chao: cone invertido pra cima (tilt negativo), leque
+            2 => -0.42 - energy * 0.35 + (mt * PI * rate + local * 1.1).sin() * 0.10,
+            1 => tilt * 0.72 + (mt * PI * rate + local * 1.3).sin() * 0.10,
+            _ => tilt + (mt * PI * rate + local * 1.3).sin() * 0.13,
+        };
         let idle = (t * 0.30 + beam.phase).sin() * 0.03;
         tr.rotation = Quat::from_euler(EulerRot::XYZ, sway_x, 0.0, side * sweep + idle);
 
@@ -562,7 +584,7 @@ fn beams_and_lasers(
         if let Some(mut m) = materials.get_mut(&beam.mat) {
             let k = beam_k * (0.75 + 0.55 * kick);
             m.emissive = lerp_emissive(m.emissive, emissive(c, 1.7 * k), color_k);
-            let alpha = (0.045 + 0.13 * beam_k + 0.03 * kick).min(0.30);
+            let alpha = (0.030 + 0.085 * beam_k + 0.025 * kick).min(0.22);
             let cur_a = m.base_color.alpha();
             m.base_color = Color::srgba(c[0], c[1], c[2], cur_a + (alpha - cur_a) * color_k);
         }
@@ -856,7 +878,7 @@ fn fx_particles(
     // --- spawn confete (canhões na frente do palco) ---
     if show.pending_confetti {
         show.pending_confetti = false;
-        let cannons = [-14.0f32, -6.0, 6.0, 14.0];
+        let cannons = [-20.0f32, -8.0, 8.0, 20.0];
         let mut ci = 0usize;
         for (mut p, mut tr, mut vis) in &mut particles {
             if p.kind != 0 || p.life > 0.0 {
@@ -864,7 +886,7 @@ fn fx_particles(
             }
             let cx = cannons[ci % 4];
             ci += 1;
-            tr.translation = Vec3::new(cx + show.range(-0.6, 0.6), 3.0, -22.5);
+            tr.translation = Vec3::new(cx + show.range(-0.6, 0.6), 3.4, -20.5);
             p.vel = Vec3::new(
                 show.range(-2.6, 2.6),
                 show.range(9.5, 14.5),
@@ -884,9 +906,9 @@ fn fx_particles(
     if show.pending_fireworks {
         show.pending_fireworks = false;
         let centers = [
-            Vec3::new(-22.0, 32.0, -58.0),
-            Vec3::new(0.0, 38.0, -64.0),
-            Vec3::new(22.0, 32.0, -58.0),
+            Vec3::new(-30.0, 42.0, -66.0),
+            Vec3::new(0.0, 50.0, -72.0),
+            Vec3::new(30.0, 42.0, -66.0),
         ];
         let mut ci = 0usize;
         for (mut p, mut tr, mut vis) in &mut particles {
@@ -966,7 +988,7 @@ fn fx_particles(
         }
         *vis = Visibility::Inherited;
         tr.scale = Vec3::new(0.6 + env * 0.9, env.max(0.01), 0.6 + env * 0.9);
-        tr.translation.y = 2.2 + env * 3.4;
+        tr.translation.y = 2.6 + env * 4.2;
         if let Some(mut m) = materials.get_mut(&jet.mat) {
             m.base_color = Color::srgba(0.92, 0.96, 1.0, env * 0.34);
         }
@@ -975,18 +997,18 @@ fn fx_particles(
 
 // ================= Camera Director =================
 const SHOTS: [(Vec3, Vec3); 6] = [
-    // frontal ampla (público)
-    (Vec3::new(0.0, 5.4, 25.0), Vec3::new(0.0, 9.2, -30.0)),
+    // frontal ampla (publico)
+    (Vec3::new(0.0, 7.0, 36.0), Vec3::new(0.0, 12.5, -30.0)),
     // lateral esquerda
-    (Vec3::new(-21.0, 7.5, 6.0), Vec3::new(2.0, 9.0, -30.0)),
-    // sobre a multidão
-    (Vec3::new(0.0, 17.0, 19.0), Vec3::new(0.0, 6.5, -30.0)),
+    (Vec3::new(-30.0, 10.0, 10.0), Vec3::new(2.0, 12.0, -30.0)),
+    // sobre a multidao
+    (Vec3::new(0.0, 22.0, 26.0), Vec3::new(0.0, 8.0, -30.0)),
     // close da cabine
-    (Vec3::new(7.5, 5.2, -13.0), Vec3::new(0.0, 3.6, -27.0)),
+    (Vec3::new(10.0, 6.5, -10.0), Vec3::new(0.0, 4.5, -26.0)),
     // lateral direita
-    (Vec3::new(21.0, 7.5, 6.0), Vec3::new(-2.0, 9.0, -30.0)),
-    // aérea ampla
-    (Vec3::new(0.0, 25.0, 40.0), Vec3::new(0.0, 7.0, -30.0)),
+    (Vec3::new(30.0, 10.0, 10.0), Vec3::new(-2.0, 12.0, -30.0)),
+    // aerea ampla
+    (Vec3::new(0.0, 34.0, 54.0), Vec3::new(0.0, 9.0, -30.0)),
 ];
 const SHOT_NAMES: [&str; 6] = [
     "frontal",
