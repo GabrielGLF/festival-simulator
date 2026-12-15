@@ -5,7 +5,7 @@ entardecer/noite) que, nas próximas fases, reagirá à música do Gabriel
 no VirtualDJ: público chegando, luzes sincronizadas, hype subindo e
 descendo com o set.
 
-**Estado atual: Fase 5 — Realismo cinematográfico** (render/pós de cinema com bloom contido, vinheta, grão de filme e atmosfera; palco construído como produção real — truss modelado, line arrays, cabine detalhada, materiais PBR com desgaste procedural; multidão com corpos humanos, roupas dessaturadas e animação com peso; feixes volumétricos com haze, hotspots com gobo e reflexo no chão; parque galáctico sem cartoon — planeta com terminador real, anéis em bandas, montanha-russa de aço, chão texturizado com poças). Fase anterior: Fase 4 — Palco monumental + sincronia + parque galáctico — multidão
+**Estado atual: Fase 6 — Festival Music Engine** (sistema próprio de leitura musical em tempo real: Bridge v2 lê fundo o VirtualDJ — deck audível por volume/crossfader, espectro/VU, EQ/filter, hot cues com contagem de beats, eventos de análise da música — mais áudio real WASAPI com auto-instalação; máquina de estados com histerese quantizada no grid, drop antecipado por cue nomeado e por impacto de graves no downbeat, push SSE p/ o jogo, HUD com qualidade do sinal e contagem pro drop; ver [docs/MUSIC_ENGINE.md](docs/MUSIC_ENGINE.md)). Fase anterior: Fase 5 — Realismo cinematográfico (render/pós de cinema com bloom contido, vinheta, grão de filme e atmosfera; palco construído como produção real — truss modelado, line arrays, cabine detalhada, materiais PBR com desgaste procedural; multidão com corpos humanos, roupas dessaturadas e animação com peso; feixes volumétricos com haze, hotspots com gobo e reflexo no chão; parque galáctico sem cartoon — planeta com terminador real, anéis em bandas, montanha-russa de aço, chão texturizado com poças). Fase anterior: Fase 4 — Palco monumental + sincronia + parque galáctico — multidão
 de 700 pessoas reagindo à música (chegada com a energia acumulada do
 set, pulo no beat, mãos no buildup, reação coletiva no drop,
 lanterninhas no breakdown) e direção de arte refeita a partir da foto
@@ -271,9 +271,13 @@ uma vista de fantasia sci-fi, como um parque de diversões na galáxia.
 3. ~~**Fase 4 — Palco monumental + sincronia + parque galáctico**~~
    feita; validar sincronia fina (teclas [ ]) e visual no PC do
    Gabriel, idealmente com vídeo.
-4. **Fase 5 — Polimento**: energia real via WASAPI, `wasm-opt`,
-   avaliar WebGPU e build nativo Windows, primeira pessoa atrás da
-   cabine.
+4. ~~**Fase 5 — Realismo cinematográfico**~~ feita e aprovada pelo
+   Gabriel (após correção de exposição/filtro).
+5. ~~**Fase 6 — Festival Music Engine**~~ feita; validar no PC real
+   (escala dos verbos de espectro/VU, cues nomeados, WASAPI) e
+   recalibrar limiares se preciso.
+6. **Polimento**: `wasm-opt`, avaliar WebGPU e build nativo Windows,
+   primeira pessoa atrás da cabine.
 
 ## Estrutura
 
@@ -286,9 +290,10 @@ show3d/
 ├── src/light.rs        # Light Engine + telão + efeitos + câmeras (Fase 3)
 ├── src/scenery.rs      # parque galáctico ao redor da pista (Fase 4)
 ├── src/meshkit.rs      # modelagem procedural (lathe/extrusão/curvas)
-├── src/music.rs        # Music Engine cliente (polling/interpolação/HUD)
+├── src/music.rs        # Music Engine cliente (SSE/polling/HUD)
 ├── bridge/             # Festival Bridge (Python) + README
 ├── docs/ARQUITETURA.md # spec traduzida, protocolo, pesquisa de API
+├── docs/MUSIC_ENGINE.md # Fase 6: leitura do VDJ, estados, drop
 ├── dist/               # página servível (index.html + show3d.js + wasm)
 ├── tools/              # wasm-bindgen CLI, chrome headless, shot*.py
 └── README.md
