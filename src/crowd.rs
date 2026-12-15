@@ -173,14 +173,14 @@ const PART_ARM_R: u8 = 12;
 const PART_SHADOW: u8 = 13;
 
 #[derive(Component)]
-struct Part {
+pub(crate) struct Part {
     person: Entity,
     kind: u8,
     base: Vec3,
 }
 
 #[derive(Component)]
-struct PhoneLight {
+pub(crate) struct PhoneLight {
     person: Entity,
 }
 
