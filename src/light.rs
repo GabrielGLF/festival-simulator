@@ -1479,7 +1479,7 @@ fn led_chase_and_blinders(
         // joelho suave: energia entra com curva, sem estourar o chão
         // (o PointLight já tem falloff físico com a distância)
         light.intensity = w.base_intensity
-            * (0.18 + 0.95 * energy.powf(1.3) + blinder_boost + strobe_boost);
+            * (0.62 + 0.75 * energy.powf(1.3) + blinder_boost + strobe_boost);
     }
 
     // pools de wash no chão: reflexo colorido do piso brilhante,
@@ -1792,7 +1792,7 @@ const SHOTS: [(Vec3, Vec3); 6] = [
     // lateral direita
     (Vec3::new(30.0, 10.0, 10.0), Vec3::new(-2.0, 12.0, -30.0)),
     // aerea ampla
-    (Vec3::new(0.0, 34.0, 54.0), Vec3::new(0.0, 9.0, -30.0)),
+    (Vec3::new(0.0, 27.0, 50.0), Vec3::new(0.0, 11.0, -30.0)),
 ];
 const SHOT_NAMES: [&str; 6] = [
     "frontal",
