@@ -15,16 +15,26 @@ use crowd::CrowdPlugin;
 use light::LightPlugin;
 use music::{Music, MusicPlugin};
 #[cfg(target_arch = "wasm32")]
-pub fn qa_light() -> bool {
+fn qa_raw() -> String {
     #[wasm_bindgen::prelude::wasm_bindgen]
     extern "C" {
         #[wasm_bindgen(js_namespace = window, js_name = __festivalQa, getter)]
         static QA: wasm_bindgen::JsValue;
     }
-    QA.as_string().map(|s| s == "1").unwrap_or(false)
+    QA.as_string().unwrap_or_default()
 }
 #[cfg(not(target_arch = "wasm32"))]
-pub fn qa_light() -> bool { false }
+fn qa_raw() -> String { String::new() }
+pub fn qa_light() -> bool {
+    qa_raw().split(',').next() == Some("1")
+}
+pub fn qa_value(key: &str) -> Option<String> {
+    if !qa_light() { return None; }
+    qa_raw().split(',').skip(1).find_map(|part| {
+        let (k, v) = part.split_once('=')?;
+        if k == key { Some(v.to_string()) } else { None }
+    })
+}
 fn main() {
     App::new()
         .add_plugins(
@@ -383,7 +393,7 @@ fn screen_graphic_overlay_texture() -> Image {
         c
     })
 }
-fn draw_screen_graphic(music: &Music, t: f32) -> Vec<u8> {
+fn draw_screen_graphic(music: &Music, t: f32, field: [f32; 3], accent_c: [f32; 3]) -> Vec<u8> {
     const MAGENTA: [u8; 3] = [255, 0, 110];
     const BLUE: [u8; 3] = [0, 70, 255];
     const RED: [u8; 3] = [255, 10, 24];
@@ -401,27 +411,15 @@ fn draw_screen_graphic(music: &Music, t: f32) -> Vec<u8> {
     let phrase = (music.bar() / 4).rem_euclid(4);
     let state = music.musical_state.as_str();
     let drop = music.playing && (music.drop || state == "DROP");
-    let (primary, accent) = if drop {
-        (RED, AMBER)
-    } else {
-        match state {
-            "BREAKDOWN" | "LOW_ENERGY" => (BLUE, MAGENTA),
-            "BUILDUP" => (AMBER, RED),
-            "HIGH_ENERGY" => match phrase {
-                0 => (MAGENTA, AMBER),
-                1 => (RED, AMBER),
-                2 => (BLUE, MAGENTA),
-                _ => (AMBER, MAGENTA),
-            },
-            "GROOVE" => match phrase {
-                0 => (MAGENTA, AMBER),
-                1 => (BLUE, MAGENTA),
-                2 => (MAGENTA, BLUE),
-                _ => (AMBER, MAGENTA),
-            },
-            _ => (MAGENTA, AMBER),
-        }
+    let to_u8 = |c: [f32; 3]| -> [u8; 3] {
+        [
+            (c[0].clamp(0.0, 1.0) * 255.0) as u8,
+            (c[1].clamp(0.0, 1.0) * 255.0) as u8,
+            (c[2].clamp(0.0, 1.0) * 255.0) as u8,
+        ]
     };
+    let (primary, accent) = (to_u8(field), to_u8(accent_c));
+    let _ = (MAGENTA, BLUE, RED, AMBER);
     let kick = music.pulse();
     let (low, mid, high) = (
         music.low.clamp(0.0, 1.0),
@@ -448,9 +446,9 @@ fn draw_screen_graphic(music: &Music, t: f32) -> Vec<u8> {
     } else if state == "HIGH_ENERGY" && phrase % 2 == 1 {
         Some("ENERGY")
     } else if state == "GROOVE" && phrase == 3 {
-        Some("ALIVE")
+        Some("GABRIEL")
     } else if state == "BREAKDOWN" && phrase % 2 == 0 {
-        Some("ALIVE")
+        Some("NOITE")
     } else {
         None
     };
@@ -481,21 +479,21 @@ fn draw_screen_graphic(music: &Music, t: f32) -> Vec<u8> {
         for x in 0..w {
             let u = x as f32 / w as f32;
             let v = 1.0 - y as f32 / h as f32; // 0 = topo, 1 = base
-            let mut c = dim(primary, 0.055);
+            let mut c = dim(primary, 0.10);
             c[2] = c[2].saturating_add(6);
             let a = ((u * 2.11 + v) * 5.0).fract();
             let b = ((u * 2.11 - v) * 5.0).fract();
             if a < 0.035 || b < 0.035 {
-                c = dim(primary, 0.22);
+                c = dim(primary, 0.16);
             }
             if (x % 16 == 8 || x % 16 == 9) && (y % 16 == 8 || y % 16 == 9) {
-                c = dim(accent, 0.35 + 0.65 * high.max(energy * 0.6));
+                c = dim(accent, 0.18 + 0.30 * high.max(energy * 0.6));
             }
             let d = (u - 0.5).abs() * 2.11 + (v - 0.54).abs();
             if d > radius + 0.04 {
                 let ring = (d * 7.0 - music.beat_total * 0.5).fract();
                 if ring < 0.10 {
-                    c = dim(accent, 0.28 + 0.35 * kick);
+                    c = dim(accent, 0.14 + 0.18 * kick);
                 }
             }
             if music.playing {
@@ -552,6 +550,10 @@ fn draw_screen_graphic(music: &Music, t: f32) -> Vec<u8> {
                 if mask[idx] {
                     c = dim(accent, 1.0);
                 }
+            }
+            let (cx, cy) = ((x % 6) as f32 - 2.5, (y % 6) as f32 - 2.5);
+            if cx * cx + cy * cy > 7.5 {
+                c = [0, 0, 0, 255];
             }
             data.extend_from_slice(&c);
         }
@@ -1217,7 +1219,7 @@ fn setup(
     commands.spawn((
         Camera3d::default(),
         Projection::Perspective(PerspectiveProjection {
-            fov: 55.0_f32.to_radians(),
+            fov: 50.0_f32.to_radians(),
             ..default()
         }),
         post::cinematic_camera(),
@@ -1407,6 +1409,7 @@ fn setup(
             ..default()
         }),
         scenography: materials.add(StandardMaterial {
+            base_color: Color::srgb(0.16, 0.15, 0.22),
             base_color_texture: Some(images.add(scenography_texture())),
             metallic_roughness_texture: Some(mr_paint.clone()),
             metallic: 1.0,
@@ -1610,9 +1613,6 @@ fn setup(
     ));
     let screen_overlay = overlay_mat(&mut materials, &overlay_tex, Vec2::new(7.35, 3.48));
     bx(&mut commands, &k, Vec3::new(0.0, 13.2, stage_z - 1.60), Vec3::new(29.4, 13.9, 0.03), &screen_overlay);
-    let screen_graphic_tex = images.add(screen_graphic_overlay_texture());
-    let screen_graphic = overlay_mat(&mut materials, &screen_graphic_tex, Vec2::ONE);
-    bx(&mut commands, &k, Vec3::new(0.0, 13.2, stage_z - 1.56), Vec3::new(29.4, 13.9, 0.03), &screen_graphic);
     led_bx(&mut commands, &k, Vec3::new(0.0, 20.62, stage_z - 1.55), Vec3::new(30.6, 0.18, 0.08), 2.0, Quat::IDENTITY);
     led_bx(&mut commands, &k, Vec3::new(0.0, 5.78, stage_z - 1.55), Vec3::new(30.6, 0.18, 0.08), 2.0, Quat::IDENTITY);
     led_bx(&mut commands, &k, Vec3::new(-15.32, 13.2, stage_z - 1.55), Vec3::new(0.18, 15.0, 0.08), 2.0, Quat::IDENTITY);
@@ -1917,7 +1917,7 @@ fn setup(
     let sign_mat = materials.add(StandardMaterial {
         base_color: Color::BLACK,
         emissive_texture: Some(sign_tex),
-        emissive: LinearRgba::new(3.8, 3.4, 2.8, 1.0),
+        emissive: LinearRgba::new(2.1, 1.9, 1.5, 1.0),
         reflectance: 0.0,
         perceptual_roughness: 1.0,
         fog_enabled: false,
@@ -1952,7 +1952,6 @@ fn setup(
         let layers = [
             (31.0f32, 8.0f32, 21.0f32, if side < 0.0 { 0.5 } else { 3.5 }),
             (37.5, 7.0, 16.0, if side < 0.0 { 0.25 } else { 3.75 }),
-            (43.0, 6.0, 11.0, if side < 0.0 { 0.0 } else { 4.0 }),
         ];
         for (dist, w, h, order) in layers {
             let rot = Quat::from_rotation_y(side * -0.38);
@@ -2084,7 +2083,7 @@ fn setup(
         (0.0, 1.0),
     ];
     let crystal_mesh = meshes.add(meshkit::lathe(&crystal_profile, 6, meshkit::Normals::Flat));
-    let crystal_glows = [(0.25, 2.9, 4.1), (4.1, 0.6, 3.2), (0.6, 3.7, 2.0)];
+    let crystal_glows = [(0.06, 0.55, 0.85), (0.85, 0.14, 0.65), (0.14, 0.75, 0.42)];
     for side in [-1.0f32, 1.0] {
         for (j, (dx, h, tilt)) in [(34.0f32, 15.0f32, 0.16f32), (39.5, 10.5, -0.22), (46.0, 7.5, 0.30)]
             .into_iter()
@@ -2092,7 +2091,7 @@ fn setup(
         {
             let (gx, gy, gz) = crystal_glows[j];
             let cry_mat = materials.add(StandardMaterial {
-                base_color: Color::srgba(0.04, 0.09, 0.17, 0.86),
+                base_color: Color::srgba(0.02, 0.04, 0.08, 0.62),
                 emissive: LinearRgba::new(gx, gy, gz, 1.0),
                 emissive_texture: Some(petal_tex.clone()),
                 alpha_mode: AlphaMode::Blend,
@@ -3004,6 +3003,7 @@ fn stage_glow(
     time: Res<Time>,
     music: Res<Music>,
     mode: Res<pyramid::ModeState>,
+    field_colors: Res<light::FieldColors>,
     screens: Query<&ScreenMat>,
     leds: Query<&LedPulseMat>,
     mut lights: Query<(&StageGlowLight, &mut PointLight)>,
@@ -3054,7 +3054,7 @@ fn stage_glow(
         *screen_timer -= time.delta_secs();
         if *screen_timer <= 0.0 {
             *screen_timer = 0.05;
-            let frame = draw_screen_graphic(&music, time.elapsed_secs());
+            let frame = draw_screen_graphic(&music, time.elapsed_secs(), field_colors.accent, field_colors.field);
             for scr in &screens {
                 if let Some(mut img) = images.get_mut(&scr.image) {
                     img.data = Some(frame.clone());
