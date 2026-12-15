@@ -274,6 +274,7 @@ struct LightShow {
     cam_trans: f32,
     cam_since_beat: f32,
     screen_timer: f32,
+    screen_beat: i64,
 }
 
 impl Default for LightShow {
@@ -309,6 +310,7 @@ impl Default for LightShow {
             cam_trans: 1.0,
             cam_since_beat: 0.0,
             screen_timer: 0.0,
+            screen_beat: i64::MIN,
         }
     }
 }
@@ -400,6 +402,29 @@ fn deep_field(c: [f32; 3]) -> [f32; 3] {
 }
 
 fn field_colors(show: &LightShow, music: &Music, st: Show) -> ([f32; 3], [f32; 3]) {
+    // SINCRONIA (Fase 8.2): a troca de campo TERMINA no downbeat.
+    // Antes a cor cortava na fronteira e cada consumidor suavizava
+    // DEPOIS (wash dt*5 = ~200 ms, feixe dt*11, LED dt*14): o olho
+    // lia a troca no meio do fade, atrasada vs. o telão (que corta
+    // seco). Agora o blend acontece nos últimos 0,5 beat ANTES da
+    // fronteira e no downbeat o campo já é o novo, inteiro.
+    let period_beats = match st {
+        Show::Drop => 8.0,
+        Show::High | Show::Groove | Show::Buildup => 16.0,
+        Show::Idle | Show::Low | Show::Breakdown => 32.0,
+    };
+    let pos = music.beat_total.rem_euclid(period_beats);
+    let (f0, a0) = field_colors_seq(show, music, st, 0);
+    if music.playing && pos > period_beats - 0.5 {
+        let (f1, a1) = field_colors_seq(show, music, st, 1);
+        let x = (pos - (period_beats - 0.5)) / 0.5;
+        let k = x * x * (3.0 - 2.0 * x);
+        return (mix(f0, f1, k), mix(a0, a1, k));
+    }
+    (f0, a0)
+}
+
+fn field_colors_seq(show: &LightShow, music: &Music, st: Show, ahead: i64) -> ([f32; 3], [f32; 3]) {
     // RODADA 5 — rotação ÚNICA e em todo estado. Antes o diretor
     // girava show.palette por frase E daqui girava o índice: no
     // High os dois giros somavam 2*frase (só magenta/violeta,
@@ -409,7 +434,7 @@ fn field_colors(show: &LightShow, music: &Music, st: Show) -> ([f32; 3], [f32; 3
     // monocromático percorre a paleta inteira e o acento é o
     // próximo campo (esparso: LED/rim/telão, não feixe/laser).
     let bar = music.bar();
-    let seq = match st {
+    let seq = ahead + match st {
         Show::Drop => bar / 2,
         Show::High | Show::Groove | Show::Buildup => bar / 4,
         Show::Idle | Show::Low | Show::Breakdown => bar / 8,
@@ -880,7 +905,13 @@ fn set_additive(
     if let Some(mut m) = materials.get_mut(handle) {
         let lin = Color::srgb(c[0], c[1], c[2]).to_linear();
         let cur = m.base_color.to_linear();
-        let l = |a: f32, b: f32| a + (b - a) * lerp_k;
+        // SINCRONIA (8.2): ataque instantâneo (pico no beat, 1
+        // frame), release suave no lerp_k dado. Antes o lerp
+        // simétrico deslocava o pico percebido p/ depois do beat.
+        let target_e = (lin.red * hdr_k).max(lin.green * hdr_k).max(lin.blue * hdr_k);
+        let cur_e = cur.red.max(cur.green).max(cur.blue);
+        let k = if target_e >= cur_e { 1.0 } else { lerp_k };
+        let l = |a: f32, b: f32| a + (b - a) * k;
         m.base_color = Color::linear_rgba(
             l(cur.red, lin.red * hdr_k),
             l(cur.green, lin.green * hdr_k),
@@ -1307,7 +1338,8 @@ fn light_director(
     let dt = time.delta_secs().min(0.05);
     let now = time.elapsed_secs();
     let energy = (music.festival_energy / 100.0).clamp(0.0, 1.0);
-    show.smooth_energy += (energy - show.smooth_energy) * (dt * 2.0).min(1.0);
+    let ek = if energy > show.smooth_energy { dt * 14.0 } else { dt * 2.0 }; // 8.2 ataque rapido
+    show.smooth_energy += (energy - show.smooth_energy) * ek.min(1.0);
 
     // presets por tecla
     for (key, idx) in [
@@ -1336,7 +1368,7 @@ fn light_director(
     // de preset (teclas 1-4).
     let phrase = (music.bar() / 4).rem_euclid(4) as usize;
     let preset = &PRESETS[show.preset];
-    let k = (dt * 2.2).min(1.0);
+    let k = (dt * 9.0).min(1.0); // 8.2 preset assenta no beat
     for i in 0..4 {
         show.palette[i] = mix(show.palette[i], preset.palette[i], k);
     }
@@ -1873,7 +1905,7 @@ fn led_chase_and_blinders(
                         field
                     };
                     let k = (0.35 + 1.4 * wave) * chase_k + 0.25 * kick * master; // rodada 5: pico buildup ~5.1 -> ~2.2
-                    m.emissive = lerp_emissive(m.emissive, emissive(c, k), (dt * 14.0).min(1.0));
+                    m.emissive = emissive(c, k); // 8.2: ataque no beat, sem lerp (~70 ms de atraso)
                 }
                 1 => {
                     // asa: textura rola em subdivisões + tinte do campo
@@ -1997,7 +2029,7 @@ fn led_chase_and_blinders(
             _ => field,
         };
         let target = Color::srgb(c[0], c[1], c[2]);
-        light.color = light.color.mix(&target, (dt * 5.0).min(1.0));
+        light.color = target; // 8.2: sem fade pos-beat (~200 ms); campo pre-transiciona
         let blinder_boost = match st {
             Show::Drop | Show::High => kick * 0.25, // rodada 5: era 0.70
             Show::Buildup => kick * 0.15,
@@ -2113,9 +2145,13 @@ fn screen_procedural(
         1.10
     };
     show.screen_timer -= time.delta_secs();
-    let redraw = show.screen_timer <= 0.0;
+    // 8.2: redraw imediato na virada do beat (texto/estado pop no
+    // downbeat, nao ate 50 ms depois no timer de 20 Hz)
+    let beat_now = music.beat_total.floor() as i64;
+    let redraw = show.screen_timer <= 0.0 || beat_now != show.screen_beat;
     if redraw {
-        show.screen_timer = 0.05; // 20 Hz basta e poupa CPU
+        show.screen_timer = 0.05;
+        show.screen_beat = beat_now;
     }
     for s in &q {
         if let Some(mut m) = materials.get_mut(&s.mat) {
