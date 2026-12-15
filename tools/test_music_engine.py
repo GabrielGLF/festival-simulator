@@ -9,7 +9,9 @@ presente, é usado num cenário e pulado sem ele).
 Parte 1: máquina de estados pura com relógio/beat sintéticos
 (buildup->drop por cue, drop por impacto, breakdown->groove sem falso
 drop, deck audível sem ping-pong, groove estável, parsers/capability)
-+ v3: silêncio com histerese, envelopes de instrumentos,
++ v3: silêncio estrutural em 2 estágios (respiro/blackout,
+conservador: groove e breakdown curto sem falso positivo),
+envelopes de instrumentos,
 autocalibração com offset conhecido, análise de faixa com WAV
 sintético e evidência da análise na máquina de estados.
 Parte 2: integração — Bridge em modo demo e Bridge contra um mock do
@@ -234,47 +236,124 @@ def test_parsers_capability():
 
 
 def test_silence_detector():
-    det = bridge.SilenceDetector()
-    bpm = 120.0
-    events = []
-    flags = {}
+    """Fase 10: silêncio estrutural conservador em 2 estágios.
+    (1) groove 128 BPM com gaps entre kicks + breakdown de 1 beat:
+    zero falso positivo (nem respiro); gap de 2 beats: só respiro.
+    (2) corte real >= 2 s: respiro antes do blackout. (3) saída no
+    kick, sem tempo mínimo. Calibração: blackout exige >= 2,5 beats
+    E >= 1,35 s desde o último som (o maior manda, por BPM)."""
 
-    def level_at(b):
-        if b < 8:      # groove: pausa de 0,4 beat entre kicks
-            return 0.75 if (b % 1.0) < 0.6 else 0.02
-        if b < 11:     # silêncio de verdade (3 beats)
-            return 0.01
-        if b < 12:
-            return 0.70
-        if b < 12.5:   # silêncio curto: retorno médio antes do mínimo
-            return 0.01
-        if b < 14:
-            return 0.18
-        if b < 14.48:  # silêncio curto: retorno FORTE sai na hora
+    def run(bpm, total_beats, level_at, onset_at):
+        det = bridge.SilenceDetector()
+        stages = {}
+        events = []
+        b = 0.0
+        while b <= total_beats:
+            silence, stage, ev, ev_beat, _ = det.update(
+                b * 60.0 / bpm, b, True, level_at(b),
+                onset=onset_at(b), bpm=bpm)
+            assert silence == (stage == 2)
+            stages[round(b, 2)] = stage
+            if ev:
+                events.append((ev, round(ev_beat, 2)))
+            b += 0.01
+        return stages, events
+
+    def groove_level(missing=()):
+        def level_at(b):
+            if math.floor(b) in missing:
+                return 0.01
+            return 0.75 if (b % 1.0) < 0.55 else 0.02
+        return level_at
+
+    def groove_onset(missing=()):
+        def onset_at(b):
+            if math.floor(b) in missing:
+                return 0.0
+            return 0.9 if (b % 1.0) < 0.06 else 0.0
+        return onset_at
+
+    # (1a) groove estável 128 BPM: gap quieto entre kicks toda batida
+    stages, events = run(128.0, 32.0, groove_level(), groove_onset())
+    ok_groove = max(stages.values()) == 0 and not events
+    # (1b) breakdown curto: 1 kick perdido (beat 17), volta no 18
+    stages1, events1 = run(128.0, 24.0, groove_level({17}),
+                           groove_onset({17}))
+    ok_one = max(stages1.values()) == 0 and not events1
+    # (1c) 2 kicks perdidos: respiro (estágio 1), NUNCA blackout
+    stages2, events2 = run(128.0, 24.0, groove_level({17, 18}),
+                           groove_onset({17, 18}))
+    ok_two = (max(stages2.values()) == 1
+              and [e for e, _ in events2]
+              == ["silence_breath", "silence_breath_end"]
+              and abs(events2[1][1] - 19.0) < 0.05)
+    report("7a silêncio: groove/breakdown curto sem falso positivo",
+           ok_groove and ok_one and ok_two,
+           "groove128 max_stage=%d eventos=%s | 1 kick perdido "
+           "max_stage=%d eventos=%s | 2 kicks perdidos max_stage=%d "
+           "eventos=%s"
+           % (max(stages.values()), events, max(stages1.values()),
+              events1, max(stages2.values()), events2))
+
+    # (2)+(3) corte real: último kick no 16, quieto até o kick do 21
+    # (4,45 beats quietos = ~2,1 s a 128 BPM): respiro -> blackout,
+    # saída imediata no kick do 21
+    def cut_level(b):
+        if b < 16.0:
+            return 0.75 if (b % 1.0) < 0.55 else 0.02
+        if b < 16.55:
+            return 0.75
+        if b < 21.0:
             return 0.01
         return 0.80
 
-    b = 0.0
-    while b <= 16.0:
-        onset = 0.9 if 11.0 <= b < 11.05 else 0.0
-        silence, ev, ev_beat, _ = det.update(
-            b * 60.0 / bpm, b, True, level_at(b), onset=onset, bpm=bpm)
-        if ev:
-            events.append((ev, round(ev_beat, 2)))
-        flags[round(b, 2)] = silence
-        b += 0.01
-    starts = [beat for ev, beat in events if ev == "silence_start"]
-    ends = [beat for ev, beat in events if ev == "silence_end"]
-    # start retroativo: o trecho quieto começou na pausa do beat 7,6
-    ok = (not any(flags[round(x, 2)] for x in (2.0, 4.5, 7.9))
-          and flags[10.0] and not flags[11.1]
-          and flags[12.48] and not flags[12.6]      # mínimo de 0,5 beat
-          and not flags[14.6]                        # retorno forte
-          and len(starts) == 3 and abs(starts[0] - 7.6) < 0.05
-          and len(ends) == 3 and abs(ends[0] - 11.0) < 0.05)
-    report("7 silêncio com histerese (sem piscar no groove)", ok,
-           "starts=%s ends=%s (esperado ~[7.6,12,14] / ~[11,12.5,14.48])"
-           % (starts, ends))
+    def cut_onset(b):
+        return 0.9 if (b < 17.0 or b >= 21.0) and (b % 1.0) < 0.06 \
+            else 0.0
+
+    stages3, events3 = run(128.0, 24.0, cut_level, cut_onset)
+    breath_at = [bt for e, bt in events3 if e == "silence_breath"]
+    start_at = [bt for e, bt in events3 if e == "silence_start"]
+    end_at = [bt for e, bt in events3 if e == "silence_end"]
+    ok_cut = (len(breath_at) == 1 and 18.2 <= breath_at[0] <= 18.6
+              and len(start_at) == 1 and 19.2 <= start_at[0] <= 19.7
+              and breath_at[0] < start_at[0]
+              and stages3[20.5] == 2 and stages3[21.1] == 0
+              and len(end_at) == 1 and abs(end_at[0] - 21.0) < 0.05)
+    # calibração por BPM: 90 BPM manda o beat (2,5 beats = 1,67 s);
+    # 160 BPM manda o segundo (1,35 s = 3,6 beats)
+    calib = {}
+    for bpm in (90.0, 160.0):
+        st, ev = run(bpm, 16.0,
+                     lambda b: 0.70 if b < 8.0 else 0.01,
+                     lambda b: 0.0)
+        calib[bpm] = [bt for e, bt in ev if e == "silence_start"]
+    ok_calib = (calib[90.0] and calib[90.0][0] >= 10.5
+                and calib[160.0] and calib[160.0][0] >= 11.55)
+    # consenso de fontes: uma fonte ouvindo música veta o silêncio
+    ok_consensus = (
+        bridge.combine_silence_level([0.01, 0.80]) == 0.80
+        and bridge.combine_silence_level([0.01, 0.02]) == 0.02
+        and bridge.combine_silence_level([None, 0.5]) == 0.5
+        and bridge.combine_silence_level([]) is None)
+    # onset moderado (0,4) encerra o respiro, mas não o blackout;
+    # onset forte (0,9) encerra o blackout mesmo sem nível
+    _, ev_breath = run(128.0, 22.0, groove_level({17, 18}),
+                       lambda b: 0.4 if 19.0 <= b < 19.06
+                       else groove_onset({17, 18})(b))
+    _, ev_black = run(128.0, 24.0, cut_level,
+                      lambda b: 0.4 if 20.0 <= b < 20.06
+                      else cut_onset(b))
+    ok_onset_exit = (
+        [e for e, _ in ev_breath]
+        == ["silence_breath", "silence_breath_end"]
+        and [e for e, _ in ev_black]
+        == ["silence_breath", "silence_start", "silence_end"])
+    report("7b silêncio: corte real respiro->blackout, saída no kick",
+           ok_cut and ok_calib and ok_consensus and ok_onset_exit,
+           "eventos=%s (respiro ~18,4 blackout ~19,4 saída 21,0) "
+           "blackout@90bpm=%s @160bpm=%s consenso_max=%s"
+           % (events3, calib[90.0], calib[160.0], ok_consensus))
 
 
 def test_instruments():
@@ -382,13 +461,23 @@ def make_wav(path, segments, rate=22050):
 def test_track_analysis():
     tmp = tempfile.mkdtemp(prefix="festival-analysis-")
     wav_path = os.path.join(tmp, "track.wav")
-    # 120 BPM: quieto 0-14 beats, silêncio 14-16, drop grave no 16
-    make_wav(wav_path, [(7.0, [(440, 0.12)]), (1.0, []),
+    # 120 BPM: quieto 0-12 beats, silêncio estrutural 12-16
+    # (4 beats = 2 s), drop grave no 16
+    make_wav(wav_path, [(6.0, [(440, 0.12)]), (2.0, []),
                         (6.0, [(55, 0.75), (110, 0.25)])])
     samples, rate, decoder = bridge.decode_audio_file(wav_path)
     result = bridge.analyze_samples(samples, rate, 120.0, 0.0, 0.0) \
         if samples is not None else {"ready": False}
-    payload, strength = bridge.analysis_payload(result, 10.0)
+    payload, strength = bridge.analysis_payload(result, 8.0)
+    # segmento curto (1 beat de silêncio) NÃO vira previsão
+    short_path = os.path.join(tmp, "short.wav")
+    make_wav(short_path, [(6.0, [(440, 0.12)]), (0.5, []),
+                          (6.0, [(55, 0.75), (110, 0.25)])])
+    s_samples, s_rate, _ = bridge.decode_audio_file(short_path)
+    short_result = bridge.analyze_samples(s_samples, s_rate, 120.0,
+                                          0.0, 0.0) \
+        if s_samples is not None else {"ready": False}
+    short_payload, _ = bridge.analysis_payload(short_result, 8.0)
     fake_mp3 = os.path.join(tmp, "track.mp3")
     with open(fake_mp3, "wb") as fh:
         fh.write(b"not an mp3 at all")
@@ -396,17 +485,23 @@ def test_track_analysis():
     sil = result.get("silences") or [{}]
     ok = (result.get("ready") and result["drops"]
           and result["drops"][0]["beat"] == 16.0
-          and abs(sil[0].get("start_beat", -99) - 14.0) <= 0.75
+          and abs(sil[0].get("start_beat", -99) - 12.0) <= 0.75
           and abs(sil[0].get("end_beat", -99) - 16.0) <= 0.75
+          and sil[0].get("duration_beats", 0) >= 2.5
           and payload["ready"] and payload["next_drop_beat"] == 16.0
-          and abs(payload["beats_to_drop"] - 6.0) < 0.01
+          and abs(payload["beats_to_drop"] - 8.0) < 0.01
           and abs(payload["beats_to_silence"] - 4.0) <= 0.75
+          and payload["next_silence_duration_beats"] >= 2.5
+          and not short_result.get("silences")
+          and short_payload["beats_to_silence"] is None
+          and short_payload["next_silence_duration_beats"] is None
           and no_samples is None)
     report("10 análise de faixa (WAV sintético: drop+silêncio)", ok,
            "decoder=%s drops=%s silêncios=%s payload@10=%s força=%s "
            "mp3-sem-decoder=%r"
            % (decoder, result.get("drops"), result.get("silences"),
-              payload, strength, reason))
+              payload, strength, reason)
+           + " curto1beat_silences=%s" % short_result.get("silences"))
 
 
 def test_machine_silence_analysis():
@@ -414,12 +509,12 @@ def test_machine_silence_analysis():
         machine = bridge.MusicStateMachine()
         armed_at_10 = None
         b = 0.0
-        while b <= 36.0:
+        while b <= 40.0:
             if b < 16:
                 energy, low_base, mid, sil = 62, 0.55, 0.5, 0.70
-            elif b < 18:
+            elif b < 20:
                 energy, low_base, mid, sil = 20, 0.05, 0.05, 0.01
-            elif b < 32:
+            elif b < 36:
                 energy, low_base, mid, sil = energy_after_18, 0.55, 0.5, 0.85
             else:
                 energy, low_base, mid, sil = 92, 0.90, 0.8, 0.85
@@ -432,7 +527,7 @@ def test_machine_silence_analysis():
                 "cues": cues, "deck": 1, "track_key": "sim|sim",
                 "silence_level": sil, "silence_onset": 0.0,
                 # analysis_payload mantém o drop até 0,5 beat após cruzar
-                "analysis_next_drop_beat": 18.0 if b < 18.5 else None,
+                "analysis_next_drop_beat": 20.0 if b < 20.5 else None,
             })
             if abs(b - 10.0) < 0.005:
                 armed_at_10 = (snap["drop_armed"], snap["beats_to_drop"],
@@ -442,17 +537,22 @@ def test_machine_silence_analysis():
 
     machine, armed = run([], 90)
     ev = {(e["type"], round(e["beat"], 1)) for e in machine.events}
-    ok_analysis = (armed[0] and abs(armed[1] - 8.0) < 0.1
-                   and ("silence_start", 16.0) in ev
-                   and ("silence_end", 18.0) in ev
-                   and ("drop_impact", 18.0) in ev)
-    machine2, armed2 = run([{"pos": 32.0, "name": "Drop"}], 70)
+    # respiro antes do blackout; silence_start é a DECLARAÇÃO do
+    # estágio 2 (~18,7), não o início do trecho quieto (16)
+    ok_analysis = (armed[0] and abs(armed[1] - 10.0) < 0.1
+                   and any(e == "silence_breath" and 18.0 <= bt <= 18.6
+                           for e, bt in ev)
+                   and any(e == "silence_start" and 18.6 <= bt <= 19.0
+                           for e, bt in ev)
+                   and ("silence_end", 20.0) in ev
+                   and ("drop_impact", 20.0) in ev)
+    # energia pós-silêncio abaixo dos limiares de impacto/análise:
+    # se disparar drop no 20, foi a previsão (não pode, cue manda)
+    machine2, armed2 = run([{"pos": 32.0, "name": "Drop"}], 50)
     drop_beats = [round(e["beat"], 1) for e in machine2.events
                   if e["type"] == "drop_impact"]
-    # cue manda: countdown vem do cue e a análise NÃO dispara no 18
-    # (um drop por impacto no downbeat 20 é a máquina reagindo ao
-    # salto de grave pós-silêncio, não a previsão)
-    ok_cue = (abs(armed2[1] - 22.0) < 0.1 and 18.0 not in drop_beats
+    # cue manda: countdown vem do cue e a análise NÃO dispara no 20
+    ok_cue = (abs(armed2[1] - 22.0) < 0.1 and 20.0 not in drop_beats
               and 32.0 in drop_beats)
     report("11 máquina: silêncio + análise (cue nomeado manda)",
            ok_analysis and ok_cue,
@@ -522,12 +622,14 @@ V2_FIELDS = ["protocol_version", "signal_quality", "track_title",
              "eq_low", "eq_mid", "eq_high", "filter", "next_cue_name",
              "beats_to_next_cue", "beats_to_drop", "drop_armed",
              "energy_trend", "phrase_beat", "events", "event_seq"]
-V3_FIELDS = ["silence", "instruments", "hand", "auto_offset_ms",
-             "auto_offset_confidence", "analysis"]
+V3_FIELDS = ["silence", "silence_stage", "instruments", "hand",
+             "auto_offset_ms", "auto_offset_confidence", "analysis"]
 
 
 def v3_shape_ok(music):
     return bool(music) and isinstance(music.get("silence"), bool) \
+        and music.get("silence_stage") in (0, 1, 2) \
+        and music["silence"] == (music["silence_stage"] == 2) \
         and set(music.get("instruments") or {}) == \
         {"kick", "snare", "hat", "bass", "vocal"} \
         and all(0.0 <= v <= 1.0 for v in music["instruments"].values()) \
@@ -535,7 +637,8 @@ def v3_shape_ok(music):
         {"filter", "eq_low", "eq_mid", "eq_high", "crossfader",
          "deck_volume"} \
         and set(music.get("analysis") or {}) == \
-        {"ready", "beats_to_drop", "beats_to_silence", "next_drop_beat"}
+        {"ready", "beats_to_drop", "beats_to_silence", "next_drop_beat",
+         "next_silence_duration_beats"}
 V1_FIELDS = ["type", "timestamp", "source", "playing", "bpm",
              "beat_phase", "beat_number", "beat_detected", "low_energy",
              "mid_energy", "high_energy", "overall_energy",
@@ -737,6 +840,8 @@ def test_mock_vdj_integration():
             and analysis.get("ready") is True \
             and analysis.get("next_drop_beat") == 116.0 \
             and analysis.get("beats_to_silence") is not None \
+            and (analysis.get("next_silence_duration_beats") or 0) >= 2.5 \
+            and health.get("silence_stage") in (0, 1, 2) \
             and wav_path not in json.dumps(music)  # privacidade
         report("14 integração mock VirtualDJ (source/qualidade/v3/SSE)",
                ok,
