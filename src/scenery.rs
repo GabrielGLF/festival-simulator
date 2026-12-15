@@ -2491,11 +2491,16 @@ fn spawn_towers(commands: &mut Commands, kit: &Kit, meshes: &mut Assets<Mesh>) {
 // ---------- 7. lanternas/drones sobre a pista ----------
 
 fn spawn_lanterns(commands: &mut Commands, kit: &Kit) {
-    for i in 0..22u32 {
+    // pares espelhados fora do cone central frontal: lanterna
+    // aleatoria entre camera e palco quebrava a simetria (balao
+    // vermelho assimetrico na foto qa/final-festival.png)
+    for i in 0..16u32 {
+        let pair = i / 2;
+        let side = if i % 2 == 0 { -1.0 } else { 1.0 };
         let center = Vec3::new(
-            -30.0 + 60.0 * hash01(i * 3 + 101),
-            10.5 + 6.5 * hash01(i * 3 + 102),
-            -18.0 + 42.0 * hash01(i * 3 + 103),
+            side * (19.0 + 15.0 * hash01(pair * 3 + 101)),
+            13.0 + 6.0 * hash01(pair * 3 + 102),
+            -8.0 + 26.0 * hash01(pair * 3 + 103),
         );
         let anim = SceneryAnim::Lantern {
             center,
