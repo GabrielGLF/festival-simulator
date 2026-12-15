@@ -5,7 +5,7 @@ entardecer/noite) que, nas próximas fases, reagirá à música do Gabriel
 no VirtualDJ: público chegando, luzes sincronizadas, hype subindo e
 descendo com o set.
 
-**Estado atual: Fase 2 — Crowd Engine + passada visual** — multidão
+**Estado atual: Fase 3 — Reactive Festival (Light Engine)** — multidão
 de 700 pessoas reagindo à música (chegada com a energia acumulada do
 set, pulo no beat, mãos no buildup, reação coletiva no drop,
 lanterninhas no breakdown) e direção de arte refeita a partir da foto
@@ -183,15 +183,56 @@ em `tools/shot*.py` para reaproveitar.
 - Pacote de teste: `show3d-firstbeat.zip` (dist/ + bridge/ +
   LEIA-ME-FIRSTBEAT.txt com passo a passo).
 
+## Fase 3 — Reactive Festival (15/12/2026)
+
+Feedback do Gabriel na Fase 2: "as luzes ainda não sync com a
+música". A Fase 3 ataca exatamente isso: **toda cue de luz é
+agendada no grid musical** (`beat_total`, beats acumulados
+ressincronizados com o VirtualDJ), nunca em tempo de parede solto.
+
+- **Light Engine** (`src/light.rs`): paleta de cores roda a cada
+  frase (4 compassos) com transição suave; feixes trocam de cor no
+  beat (drop/high), compasso (groove) ou frase (breakdown) e balançam
+  em taxa musical por estado (lento no breakdown, cruzamento rápido
+  no buildup, padrão espelha a cada compasso no drop); **chase**
+  sequencial nos painéis das torres/asas/faixa em subdivisões do beat
+  (textura das asas rola no grid); **blinders** do truss pousam no
+  kick, alternando metades no drop; **lasers** (8 feixes finos)
+  varrem a pista com intensidade por estado; **strobe** curto só no
+  impacto do drop, em subdivisão, com cooldown de 12 s.
+- **Telão procedural reativo**: conteúdo redesenhado a 20 Hz — sol
+  respira com o grave, grade rola sincronizada ao beat, raios radiais
+  no drop/high, equalizador com as bandas low/mid/high, brilhos com o
+  agudo. Brilho pulsa; geometria continua parada.
+- **Efeitos de drop**: confete (600 partículas) dos canhõezinhos na
+  frente do palco, jatos de CO2 laterais, fogos atrás do palco em
+  drop forte — todos com cooldown e intensidade por energia.
+- **Camera Director**: 6 ângulos (frontal, laterais, sobre a
+  multidão, close da cabine, aérea), cortes guiados por estado
+  musical com tempo mínimo e transição suave de 1,8 s; drop corta
+  pra frontal/aérea, buildup aproxima da cabine, breakdown abre sobre
+  a multidão. Sem zoom pulsante no beat.
+- **Presets de gênero** por tecla: **1** Big Room, **2** Tech House,
+  **3** Trance, **4** Techno (paleta, chase, lasers, strobe e ritmo
+  dos feixes). **C** alterna câmera auto/manual, **V** próximo ângulo
+  no manual. Preset e câmera aparecem no HUD.
+- Estrutura do palco continua **rígida**: só LED, luz, telão,
+  partículas e pessoas reagem.
+
+Verificado nesta VM: build wasm release OK; jogo + Bridge demo em
+Chrome headless, HUD ciclando estados com linha de preset/câmera,
+zero erros. Sincronia fina e visual só o PC do Gabriel valida.
+
 ## Próximos passos sugeridos
 
 1. ~~**Fase 2 — Multidão**~~ feita (700 pessoas, ver acima); validar
    visual/desempenho no PC do Gabriel e calibrar contagem/energia.
-2. **Fase 3 — Reactive+**: estados musicais completos, presets de luz
-   por gênero, telão procedural reativo, energia real via WASAPI.
-3. **Fase 4 — Cinematic/Polimento**: Camera Director com cortes,
-   drop show (confete, fumaça, strobo, fogos, lasers), `wasm-opt`,
-   avaliar WebGPU e build nativo Windows, modelos/texturas melhores.
+2. ~~**Fase 3 — Reactive Festival**~~ feita (Light Engine no grid,
+   telão procedural, efeitos de drop, Camera Director, presets);
+   validar sincronia no PC do Gabriel e calibrar intensidades.
+3. **Fase 4 — Polimento**: energia real via WASAPI, `wasm-opt`,
+   avaliar WebGPU e build nativo Windows, modelos/texturas melhores,
+   primeira pessoa atrás da cabine.
 
 ## Estrutura
 
@@ -201,6 +242,7 @@ show3d/
 ├── Cargo.lock
 ├── src/main.rs         # cena (mainstage) + reações à música
 ├── src/crowd.rs        # Crowd Engine (multidão procedural, Fase 2)
+├── src/light.rs        # Light Engine + telão + efeitos + câmeras (Fase 3)
 ├── src/music.rs        # Music Engine cliente (polling/interpolação/HUD)
 ├── bridge/             # Festival Bridge (Python) + README
 ├── docs/ARQUITETURA.md # spec traduzida, protocolo, pesquisa de API
@@ -223,7 +265,9 @@ show3d/
 
 ## Status de publicação
 
-Publicado no endereço fixo https://gabrielglf.github.io/festival-simulator/
-(GitHub Pages, deploy automático a cada push na main). Ritual de uso:
-dois cliques em `bridge/Festival Simulator.bat`, VirtualDJ tocando,
-versão nova entra com F5.
+Publicado em 14/12/2026 no endereço fixo
+https://gabrielglf.github.io/festival-simulator/ (GitHub Pages, deploy
+automático a cada push na main; verificado por HTTP: index 200 e
+show3d_bg.wasm como application/wasm). Ritual de uso: dois cliques em
+`bridge/Festival Simulator.bat`, VirtualDJ tocando, versão nova entra
+com F5.
