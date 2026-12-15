@@ -355,7 +355,8 @@ pub(crate) fn update_music(
     }
 
     let mut demo_mode = false;
-    if now - music.last_ok_at > DEMO_AFTER_SECS {
+    let qa_state = crate::qa_value("state");
+    if qa_state.is_some() || now - music.last_ok_at > DEMO_AFTER_SECS {
         // ---- demo interno (sem Bridge) ----
         // Ciclo de 64 beats: BUILDUP de 2 compassos -> DROP de
         // 4 compassos no downbeat (beats 16 e 48 do ciclo).
@@ -371,21 +372,42 @@ pub(crate) fn update_music(
         music.signal_quality = "demo".into();
         music.playing = true;
         music.bpm = DEMO_BPM;
-        let beats = (now - music.started_at) * DEMO_BPM / 60.0
-            - music.sync_offset_ms / 1000.0 * DEMO_BPM / 60.0;
+        // QA: beat congelado representativo do estado pedido, p/
+        // screenshots comparáveis entre iterações (sem Bridge).
+        let beats = if let Some(qs) = &qa_state {
+            crate::qa_value("beat").and_then(|v| v.parse::<f32>().ok())
+                .unwrap_or(match qs.as_str() {
+                    "buildup" => 74.15,
+                    "drop" => 82.15,
+                    "breakdown" => 100.15,
+                    "high" => 66.15,
+                    _ => 66.15, // groove
+                })
+        } else {
+            (now - music.started_at) * DEMO_BPM / 60.0
+                - music.sync_offset_ms / 1000.0 * DEMO_BPM / 60.0
+        };
         music.beat_phase = beats.rem_euclid(1.0);
         // beat_total colado no relógio do demo: o drop cai no downbeat
         // do grid (beat_in_bar == 0), não num compasso deslocado.
         music.beat_total = beats;
         let cycle = (beats.floor() as i64).rem_euclid(64);
-        let (base, state) = match cycle {
+        let (base, state) = if let Some(qs) = &qa_state {
+            match qs.as_str() {
+                "buildup" => (0.72, "BUILDUP"),
+                "drop" => (0.95, "DROP"),
+                "breakdown" => (0.30, "BREAKDOWN"),
+                "high" => (0.88, "HIGH_ENERGY"),
+                _ => (0.62, "GROOVE"),
+            }
+        } else { match cycle {
             0..=7 => (0.35, "LOW_ENERGY"),
             8..=15 => (0.35 + 0.45 * (cycle - 8) as f32 / 8.0, "BUILDUP"),
             16..=31 => (0.95, "DROP"),
             32..=39 => (0.30, "BREAKDOWN"),
             40..=47 => (0.40 + 0.45 * (cycle - 40) as f32 / 8.0, "BUILDUP"),
             _ => (0.95, "DROP"),
-        };
+        } };
         let pulse = music.pulse();
         music.low = (base * (0.55 + 0.65 * pulse)).min(1.0);
         music.mid = base * 0.75;
