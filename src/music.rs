@@ -30,6 +30,14 @@ pub struct Music {
     pub bpm: f32,
     /// Fase do beat interpolada: 0.0 = no beat, avança até 1.0.
     pub beat_phase: f32,
+    /// Beats acumulados (parte fracionária = beat_phase). É o relógio
+    /// do grid musical: compasso = beat_total/4, frase = 4/8 compassos.
+    /// O Light Engine agenda cues nele, nunca em tempo de parede.
+    pub beat_total: f32,
+    /// true só no frame em que o drop começa (borda de subida).
+    pub drop_edge: bool,
+    /// Linha extra do HUD (preset/câmera), escrita pelo Light Engine.
+    pub hud_extra: String,
     pub low: f32,
     pub mid: f32,
     pub high: f32,
@@ -55,6 +63,9 @@ impl Default for Music {
             playing: true,
             bpm: DEMO_BPM,
             beat_phase: 0.0,
+            beat_total: 0.0,
+            drop_edge: false,
+            hud_extra: String::new(),
             low: 0.0,
             mid: 0.0,
             high: 0.0,
@@ -73,6 +84,14 @@ impl Default for Music {
 }
 
 impl Music {
+    /// Beat dentro do compasso 4/4: 0 = downbeat.
+    pub fn beat_in_bar(&self) -> u32 {
+        (self.beat_total.floor() as i64).rem_euclid(4) as u32
+    }
+    /// Compasso atual (contagem contínua).
+    pub fn bar(&self) -> i64 {
+        (self.beat_total / 4.0).floor() as i64
+    }
     /// Pulso visual do beat: 1.0 no instante do beat, decai até 0.
     pub fn pulse(&self) -> f32 {
         if self.playing {
@@ -141,7 +160,9 @@ fn poll_bridge(time: Res<Time>, mut music: ResMut<Music>) {
 }
 
 /// Consome respostas, interpola a fase e mantém o demo interno.
-fn update_music(time: Res<Time>, mut music: ResMut<Music>) {
+pub(crate) fn update_music(time: Res<Time>, mut music: ResMut<Music>) {
+    let was_drop = music.drop;
+    music.drop_edge = false;
     let now = time.elapsed_secs();
     let dt = time.delta_secs();
     if music.started_at == 0.0 {
@@ -217,6 +238,21 @@ fn update_music(time: Res<Time>, mut music: ResMut<Music>) {
         // ---- interpolação local da fase entre polls ----
         music.beat_phase = (music.beat_phase + dt * music.bpm / 60.0).fract();
     }
+
+    // ---- relógio do grid: beat_total avança com o BPM e a parte
+    // fracionária é colada na fase ressincronizada (snap do Bridge
+    // corrige o grid sem pular compassos) ----
+    if music.playing && music.bpm > 20.0 {
+        music.beat_total += dt * music.bpm / 60.0;
+        let mut diff = music.beat_phase - music.beat_total.fract();
+        if diff > 0.5 {
+            diff -= 1.0;
+        } else if diff < -0.5 {
+            diff += 1.0;
+        }
+        music.beat_total += diff;
+    }
+    music.drop_edge = music.drop && !was_drop;
 }
 
 /// HUD em HTML (overlay da página), alimentado pelo estado do jogo —
@@ -228,13 +264,14 @@ fn push_hud(time: Res<Time>, mut music: ResMut<Music>) {
     }
     music.hud_timer = 0.25;
     let json = format!(
-        "{{\"bpm\":{:.0},\"state\":\"{}\",\"energy\":{:.0},\"source\":\"{}\",\"playing\":{},\"drop\":{}}}",
+        "{{\"bpm\":{:.0},\"state\":\"{}\",\"energy\":{:.0},\"source\":\"{}\",\"playing\":{},\"drop\":{},\"extra\":\"{}\"}}",
         music.bpm,
         music.musical_state,
         music.festival_energy,
         music.source,
         music.playing,
-        music.drop
+        music.drop,
+        music.hud_extra
     );
     send_hud(&json);
 }
