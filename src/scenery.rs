@@ -153,11 +153,11 @@ impl CoasterTrack {
 // superfícies inteiras = cartoon). O bloom agora nasce das lâmpadas
 // pontuais (bulb_*, ~2.6) e dos orbes pequenos, não das paredes.
 const GLOW: [[f32; 3]; 5] = [
-    [1.55, 0.28, 1.00], // 0 magenta profundo
-    [0.16, 1.10, 1.45], // 1 ciano-petróleo
-    [0.62, 0.30, 1.45], // 2 violeta
-    [1.85, 1.02, 0.34], // 3 âmbar
-    [0.26, 1.35, 0.82], // 4 menta
+    [0.72, 0.20, 0.48], // 0 magenta profundo
+    [0.12, 0.52, 0.68], // 1 ciano-petróleo
+    [0.34, 0.20, 0.72], // 2 violeta
+    [0.92, 0.56, 0.24], // 3 âmbar
+    [0.18, 0.66, 0.44], // 4 menta
 ];
 const PLANET_POS: Vec3 = Vec3::new(-80.0, 64.0, -150.0);
 
@@ -1119,7 +1119,7 @@ fn build_kit(
                 ),
                 base_color_texture: Some(cap_tex.clone()),
                 emissive_texture: Some(cap_tex.clone()),
-                emissive: LinearRgba::new(c[0] * 0.62, c[1] * 0.62, c[2] * 0.62, 1.0),
+                emissive: LinearRgba::new(c[0] * 0.34, c[1] * 0.34, c[2] * 0.34, 1.0),
                 perceptual_roughness: 0.62,
                 cull_mode: None,
                 double_sided: true,
@@ -1290,7 +1290,7 @@ fn spawn_sky(
             base_color: Color::srgba(1.0, 1.0, 1.0, alpha),
             base_color_texture: Some(nebula_tex[tex].clone()),
             emissive_texture: Some(nebula_tex[tex].clone()),
-            emissive: LinearRgba::new(0.72, 0.72, 0.80, 1.0),
+            emissive: LinearRgba::new(0.30, 0.30, 0.36, 1.0),
             unlit: true,
             alpha_mode: AlphaMode::Blend,
             cull_mode: None,
@@ -1323,7 +1323,7 @@ fn spawn_sky(
                 Vec3::new(140.0, 90.0, -150.0),
             ],
             24.0,
-            [0.30, 1.05, 0.72],
+            [0.14, 0.48, 0.34],
             0.0,
             0.016,
         ),
@@ -1336,7 +1336,7 @@ fn spawn_sky(
                 Vec3::new(150.0, 108.0, -162.0),
             ],
             28.0,
-            [0.55, 0.38, 1.05],
+            [0.26, 0.20, 0.50],
             2.4,
             -0.011,
         ),
@@ -1348,7 +1348,7 @@ fn spawn_sky(
                 Vec3::new(120.0, 84.0, -150.0),
             ],
             15.0,
-            [0.18, 0.80, 0.78],
+            [0.10, 0.38, 0.37],
             4.1,
             0.022,
         ),
@@ -1408,7 +1408,7 @@ fn spawn_sky(
         base_color: Color::WHITE,
         base_color_texture: Some(planet_tex.clone()),
         emissive_texture: Some(planet_tex),
-        emissive: LinearRgba::new(0.42, 0.43, 0.50, 1.0),
+        emissive: LinearRgba::new(0.15, 0.16, 0.20, 1.0),
         perceptual_roughness: 0.92,
         fog_enabled: false,
         ..default()
@@ -1424,7 +1424,7 @@ fn spawn_sky(
         base_color: Color::srgba(0.9, 0.93, 1.0, 0.85),
         base_color_texture: Some(cloud_tex.clone()),
         emissive_texture: Some(cloud_tex),
-        emissive: LinearRgba::new(0.22, 0.24, 0.30, 1.0),
+        emissive: LinearRgba::new(0.07, 0.08, 0.11, 1.0),
         perceptual_roughness: 1.0,
         alpha_mode: AlphaMode::Blend,
         cull_mode: None,
@@ -1441,7 +1441,7 @@ fn spawn_sky(
     // halo atmosférico: só o verso da esfera maior (anel no limbo)
     let halo_mat = materials.add(StandardMaterial {
         base_color: Color::srgba(0.35, 0.60, 0.95, 0.16),
-        emissive: LinearRgba::new(0.16, 0.34, 0.62, 1.0),
+        emissive: LinearRgba::new(0.05, 0.12, 0.24, 1.0),
         unlit: true,
         alpha_mode: AlphaMode::Add,
         cull_mode: Some(Face::Front),
@@ -1462,7 +1462,7 @@ fn spawn_sky(
         base_color: Color::srgba(1.0, 1.0, 1.0, 0.96),
         base_color_texture: Some(ring_tex.clone()),
         emissive_texture: Some(ring_tex.clone()),
-        emissive: LinearRgba::new(0.55, 0.52, 0.50, 1.0),
+        emissive: LinearRgba::new(0.20, 0.19, 0.18, 1.0),
         unlit: true,
         alpha_mode: AlphaMode::Blend,
         cull_mode: None,
@@ -1487,7 +1487,7 @@ fn spawn_sky(
         base_color: Color::srgba(0.75, 0.85, 1.0, 0.20),
         base_color_texture: Some(ring_tex.clone()),
         emissive_texture: Some(ring_tex),
-        emissive: LinearRgba::new(0.30, 0.40, 0.55, 1.0),
+        emissive: LinearRgba::new(0.10, 0.14, 0.20, 1.0),
         unlit: true,
         alpha_mode: AlphaMode::Blend,
         cull_mode: None,
@@ -1510,7 +1510,7 @@ fn spawn_sky(
         base_color: Color::WHITE,
         base_color_texture: Some(moon_tex.clone()),
         emissive_texture: Some(moon_tex),
-        emissive: LinearRgba::new(0.22, 0.23, 0.27, 1.0),
+        emissive: LinearRgba::new(0.09, 0.10, 0.12, 1.0),
         perceptual_roughness: 1.0,
         fog_enabled: false,
         ..default()
