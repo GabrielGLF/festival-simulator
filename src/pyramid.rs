@@ -38,6 +38,7 @@ pub(crate) struct ModeState {
     applied: Option<VisualMode>,
     flash_until_beat: f32,
     wall_timer: f32,
+    wall_beat: i64,
     color: [f32; 3],
 }
 
@@ -48,6 +49,7 @@ impl Default for ModeState {
             applied: None,
             flash_until_beat: -100.0,
             wall_timer: 0.0,
+            wall_beat: i64::MIN,
             color: FIELD[0],
         }
     }
@@ -847,15 +849,23 @@ fn pyramid_director(
     let kick = kick_env(&music);
     let phrase = (music.bar() / 4).rem_euclid(6) as usize;
     // campo monocromático: frase manda; breakdown esfria p/ branco-azul,
-    // drop puxa vermelho/branco em frases alternadas
-    let target = match st {
+    // drop puxa vermelho/branco em frases alternadas.
+    // SINCRONIA (8.2): sem lerp pos-beat (era dt*9, ~110 ms de
+    // atraso percebido); o blend acontece nos ultimos 0,5 beat
+    // ANTES da fronteira de frase e no downbeat a cor ja e a nova.
+    let target_for = |ph: usize| match st {
         PState::Breakdown | PState::Low => mix(FIELD[0], FIELD[5], 0.16),
         PState::Idle => FIELD[0],
-        PState::Drop if phrase % 2 == 0 => FIELD[2],
-        _ => FIELD[phrase % 5],
+        PState::Drop if ph % 2 == 0 => FIELD[2],
+        _ => FIELD[ph % 5],
     };
-    let ck = (dt * 9.0).min(1.0); // corte gráfico, sem lama pastel no meio
-    mode.color = mix(mode.color, target, ck);
+    let pos16 = music.beat_total.rem_euclid(16.0);
+    mode.color = if music.playing && pos16 > 15.5 {
+        let x = (pos16 - 15.5) / 0.5;
+        mix(target_for(phrase), target_for(phrase + 1), x * x * (3.0 - 2.0 * x))
+    } else {
+        target_for(phrase)
+    };
     let col = mode.color;
     // blackout curto: último beat antes do drop armado apaga quase tudo
     let blackout = music.drop_armed
@@ -880,8 +890,10 @@ fn pyramid_director(
 
     // parede LED (redesenha a 20 Hz)
     mode.wall_timer -= dt;
-    if mode.wall_timer <= 0.0 {
+    let beat_now = music.beat_total.floor() as i64;
+    if mode.wall_timer <= 0.0 || beat_now != mode.wall_beat {
         mode.wall_timer = 0.05;
+        mode.wall_beat = beat_now;
         let data = draw_wall(&music, st, col, master, flash_k, blackout);
         for w in &wall {
             if let Some(mut img) = images.get_mut(&w.image) {
