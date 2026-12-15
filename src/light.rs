@@ -15,8 +15,32 @@
 //!
 //! Teclas: 1-4 presets de gênero, C câmera auto/manual, V próximo
 //! ângulo (manual).
+//!
+//! Fase 5 — luz volumétrica SEM shader customizado (decisão de risco:
+//! WESL/WebGL2 do Bevy 0.20 sem poder compilar aqui; o caminho abaixo
+//! entrega o mesmo visual com primitivas do StandardMaterial):
+//! - feixe = 3 cones aditivos concêntricos (halo/meio/núcleo), mesh
+//!   própria sem cap (o Cone primitivo fecharia a base com um disco
+//!   brilhante) e UV axial: gradiente procedural = queda de
+//!   intensidade ao longo do comprimento + estrias longitudinais
+//!   (breakup tipo gobo/haze). As camadas somadas (AlphaMode::Add)
+//!   criam o falloff de borda/silhueta que um cone único translúcido
+//!   não tem: centro quente, borda dissolvendo.
+//! - haze dentro do cone: motes (poeirinhas aditivas) derivando ao
+//!   longo do feixe + 3 camadas horizontais de névoa sobre a pista.
+//! - hotspot onde o feixe bate (plano aditivo com textura de gobo
+//!   projetado, elipse alongada pela incidência) + streak de reflexo
+//!   no chão da pista (fake de piso brilhante/molhado).
+//! - laser = núcleo fino + cone de glow/dispersão + ponto de impacto.
+//! - blinder = lâmpada + halo aditivo, envelope com queda rápida;
+//!   wash com pools de cor no chão e joelho suave de intensidade.
+//! Os cones originais de main.rs são escondidos e substituídos pelos
+//! volumétricos como filhos do mesmo BeamPivot (rotação/cues intactos).
 
+use bevy::asset::RenderAssetUsages;
 use bevy::prelude::*;
+use bevy::render::mesh::{Indices, PrimitiveTopology};
+use bevy::render::render_resource::{Extent3d, TextureDimension, TextureFormat};
 use std::f32::consts::PI;
 
 use crate::music::Music;
@@ -229,8 +253,85 @@ fn kick_env(music: &Music) -> f32 {
 }
 
 // ================= componentes novos =================
+// ================= Fase 5: parâmetros ajustáveis =================
+/// Geometria dos feixes por fileira (raio, comprimento) — espelha a
+/// tabela de main.rs (beam_rows). INTEGRAÇÃO: ideal exportar de lá.
+const BEAM_GEOM: [(f32, f32); 3] = [(2.5, 58.0), (2.1, 52.0), (1.9, 46.0)];
+/// Alfa base das 3 camadas do cone (halo, meio, núcleo).
+const BEAM_LAYER_ALPHA: [f32; 3] = [0.085, 0.15, 0.30];
+/// Raio relativo das camadas (fração do raio do feixe).
+const BEAM_LAYER_RADIUS: [f32; 3] = [1.0, 0.62, 0.34];
+/// Brilho emissivo das camadas por unidade de intensidade do feixe.
+const BEAM_EMISSIVE_K: f32 = 2.0;
+/// Poeirinhas de haze por feixe.
+const HAZE_MOTES_PER_BEAM: usize = 12;
+/// Alfa do hotspot projetado / do streak de reflexo no chão.
+const SPOT_ALPHA: f32 = 0.30;
+const STREAK_ALPHA: f32 = 0.13;
+/// Laser: raio do núcleo / do glow de dispersão.
+const LASER_CORE_RADIUS: f32 = 0.08;
+const LASER_GLOW_RADIUS: f32 = 0.34;
+
 #[derive(Component)]
 struct LaserPivot {
+    idx: usize,
+    mat: Handle<StandardMaterial>,
+    glow_mat: Handle<StandardMaterial>,
+    lens_mat: Handle<StandardMaterial>,
+}
+
+/// Feixe volumétrico (filho do BeamPivot de main.rs): materiais das
+/// 3 camadas do cone, do haze e da lente, atualizados por frame.
+#[derive(Component)]
+struct VolBeam {
+    idx: usize,
+    layer_mats: [Handle<StandardMaterial>; 3],
+    haze_mat: Handle<StandardMaterial>,
+    lens_mat: Handle<StandardMaterial>,
+}
+#[derive(Component)]
+struct VolAttached;
+#[derive(Component)]
+struct HaloAttached;
+#[derive(Component)]
+struct BlinderHalo {
+    idx: usize,
+    mat: Handle<StandardMaterial>,
+}
+/// Hotspot (kind 0) e streak de reflexo (kind 1) de um feixe.
+#[derive(Component)]
+struct BeamSpot {
+    idx: usize,
+    kind: u8,
+    mat: Handle<StandardMaterial>,
+}
+#[derive(Component)]
+struct LaserSpot {
+    idx: usize,
+    mat: Handle<StandardMaterial>,
+}
+/// Poeirinha de haze dentro do cone (coords locais do feixe:
+/// y negativo = ao longo do feixe, a partir da fonte).
+#[derive(Component)]
+struct HazeMote {
+    dist: f32,
+    len: f32,
+    radius: f32,
+    ang: f32,
+    rad_frac: f32,
+    phase: f32,
+    speed: f32,
+}
+/// Camada horizontal de névoa sobre a pista.
+#[derive(Component)]
+struct HazeLayer {
+    idx: usize,
+    mat: Handle<StandardMaterial>,
+    base_x: f32,
+}
+/// Pool de wash colorido refletido no chão.
+#[derive(Component)]
+struct WashPool {
     idx: usize,
     mat: Handle<StandardMaterial>,
 }
@@ -261,11 +362,13 @@ impl Plugin for LightPlugin {
             .add_systems(
                 Update,
                 (
+                    attach_volumetric,
                     light_director,
                     beams_and_lasers,
                     led_chase_and_blinders,
                     screen_procedural,
                     fx_particles,
+                    haze_motes,
                     camera_director,
                 )
                     .chain()
@@ -274,42 +377,364 @@ impl Plugin for LightPlugin {
     }
 }
 
+
+// ================= Fase 5: texturas procedurais =================
+fn hash01(n: f32) -> f32 {
+    let x = (n * 127.1).sin() * 43758.547;
+    x - x.floor()
+}
+fn smooth01(a: f32, b: f32, x: f32) -> f32 {
+    let t = ((x - a) / (b - a)).clamp(0.0, 1.0);
+    t * t * (3.0 - 2.0 * t)
+}
+/// Ruído de valor 2D determinístico (para a névoa).
+fn value_noise(x: f32, y: f32, seed: f32) -> f32 {
+    let (xi, yi) = (x.floor(), y.floor());
+    let (xf, yf) = (x - xi, y - yi);
+    let u = xf * xf * (3.0 - 2.0 * xf);
+    let v = yf * yf * (3.0 - 2.0 * yf);
+    let h = |i: f32, j: f32| hash01(i * 17.0 + j * 131.0 + seed * 57.0);
+    let a = h(xi, yi) + (h(xi + 1.0, yi) - h(xi, yi)) * u;
+    let b = h(xi, yi + 1.0) + (h(xi + 1.0, yi + 1.0) - h(xi, yi + 1.0)) * u;
+    a + (b - a) * v
+}
+
+/// Textura radial branca: RGB=255, alfa = perfil. No UV polar do Cone
+/// (centro=ponta/fonte, borda=base) o raio da textura é a posição ao
+/// longo do feixe; num plano, é o raio do hotspot/halo.
+fn radial_image(size: u32, profile: impl Fn(f32, f32) -> f32) -> Image {
+    let mut data = Vec::with_capacity((size * size * 4) as usize);
+    for y in 0..size {
+        for x in 0..size {
+            let u = x as f32 / (size - 1) as f32 * 2.0 - 1.0;
+            let v = y as f32 / (size - 1) as f32 * 2.0 - 1.0;
+            let r = (u * u + v * v).sqrt(); // 0 centro, 1 borda
+            let theta = v.atan2(u);
+            let a = profile(r, theta).clamp(0.0, 1.0);
+            data.extend_from_slice(&[255, 255, 255, (a * 255.0) as u8]);
+        }
+    }
+    Image::new(
+        Extent3d {
+            width: size,
+            height: size,
+            depth_or_array_layers: 1,
+        },
+        TextureDimension::D2,
+        data,
+        TextureFormat::Rgba8UnormSrgb,
+        RenderAssetUsages::default(),
+    )
+}
+
+/// Textura axial do feixe: u = volta no cone, v = posição ao longo
+/// (linha 0 = fonte). Quente na fonte, queda exponencial, some antes
+/// da base (sem fim duro) + estrias longitudinais suaves (breakup de
+/// gobo / lanes de haze). `variant` muda as estrias.
+fn beam_texture(variant: usize) -> Image {
+    let v = variant as f32;
+    axial_image(move |u, t| {
+        let axial = (-1.85 * t).exp() + 0.35 * (-9.0 * t).exp();
+        let end = 1.0 - smooth01(0.68, 1.0, t);
+        let streak = 1.0
+            + smooth01(0.03, 0.20, t)
+                * 0.20
+                * (u * PI * 2.0 * (9.0 + v * 2.0) + t * 14.0 + v * 2.1).sin();
+        axial * end * streak
+    })
+}
+/// Laser: quase sem queda axial (feixe colimado), corte suave no fim.
+fn laser_texture() -> Image {
+    axial_image(|u, t| {
+        (-0.50 * t).exp()
+            * (1.0 - smooth01(0.82, 1.0, t))
+            * (0.94 + 0.06 * (u * PI * 6.0 + t * 20.0).sin())
+    })
+}
+fn axial_image(profile: impl Fn(f32, f32) -> f32) -> Image {
+    let size = 256u32;
+    let mut data = Vec::with_capacity((size * size * 4) as usize);
+    for y in 0..size {
+        let t = y as f32 / (size - 1) as f32; // 0 fonte, 1 ponta
+        for x in 0..size {
+            let u = x as f32 / size as f32;
+            let a = profile(u, t).clamp(0.0, 1.0);
+            data.extend_from_slice(&[255, 255, 255, (a * 255.0) as u8]);
+        }
+    }
+    Image::new(
+        Extent3d {
+            width: size,
+            height: size,
+            depth_or_array_layers: 1,
+        },
+        TextureDimension::D2,
+        data,
+        TextureFormat::Rgba8UnormSrgb,
+        RenderAssetUsages::default(),
+    )
+}
+
+/// Cone de feixe sem cap: fonte na origem, abre até `radius` em
+/// y=-len. Anéis mais densos perto da fonte (onde o gradiente é
+/// mais íngreme); uv.y = posição ao longo do feixe.
+fn beam_cone_mesh(radius: f32, len: f32) -> Mesh {
+    const SEGMENTS: usize = 20;
+    const RINGS: [f32; 8] = [0.0, 0.06, 0.14, 0.25, 0.40, 0.58, 0.78, 1.0];
+    let mut positions = Vec::new();
+    let mut normals = Vec::new();
+    let mut uvs = Vec::new();
+    let mut indices = Vec::new();
+    for (ring, t) in RINGS.iter().enumerate() {
+        let r = 0.05 + (radius - 0.05) * t;
+        for seg in 0..=SEGMENTS {
+            let u = seg as f32 / SEGMENTS as f32;
+            let ang = u * PI * 2.0;
+            positions.push([ang.cos() * r, -len * t, ang.sin() * r]);
+            let n = Vec3::new(ang.cos(), radius / len, ang.sin()).normalize();
+            normals.push(n.to_array());
+            uvs.push([u, *t]);
+            if ring > 0 && seg < SEGMENTS {
+                let a = ((ring - 1) * (SEGMENTS + 1) + seg) as u32;
+                let b = a + (SEGMENTS + 1) as u32;
+                indices.extend_from_slice(&[a, b, a + 1, a + 1, b, b + 1]);
+            }
+        }
+    }
+    let mut mesh = Mesh::new(
+        PrimitiveTopology::TriangleList,
+        RenderAssetUsages::default(),
+    );
+    mesh.insert_attribute(Mesh::ATTRIBUTE_POSITION, positions);
+    mesh.insert_attribute(Mesh::ATTRIBUTE_NORMAL, normals);
+    mesh.insert_attribute(Mesh::ATTRIBUTE_UV_0, uvs);
+    mesh.insert_indices(Indices::U32(indices));
+    mesh
+}
+
+/// Gobo projetado no chão/multidão: núcleo quente + anéis/setores.
+fn gobo_texture() -> Image {
+    radial_image(256, |r, theta| {
+        if r >= 1.0 {
+            return 0.0;
+        }
+        let base = (1.0 - r * r).powf(1.6);
+        let pattern = 0.62 + 0.38 * (theta * 7.0 + r * 10.0).sin();
+        let rings = 0.78 + 0.22 * (r * 22.0).sin();
+        base * pattern * rings + 0.55 * (-r * r * 7.0).exp()
+    })
+}
+/// Halo suave (lente/blinder) e pool de wash.
+fn glow_texture() -> Image {
+    radial_image(128, |r, _| (-r * r * 3.2).exp())
+}
+fn pool_texture() -> Image {
+    radial_image(128, |r, _| {
+        if r >= 1.0 {
+            0.0
+        } else {
+            (1.0 - r * r).powi(2)
+        }
+    })
+}
+/// Névoa: fbm de ruído de valor com borda dissolvendo.
+fn haze_texture(seed: f32) -> Image {
+    let size = 256u32;
+    let mut data = Vec::with_capacity((size * size * 4) as usize);
+    for y in 0..size {
+        for x in 0..size {
+            let u = x as f32 / size as f32;
+            let v = y as f32 / size as f32;
+            let n = 0.55 * value_noise(u * 5.0, v * 5.0, seed)
+                + 0.30 * value_noise(u * 11.0, v * 11.0, seed + 3.0)
+                + 0.15 * value_noise(u * 23.0, v * 23.0, seed + 7.0);
+            let dx = u * 2.0 - 1.0;
+            let dy = v * 2.0 - 1.0;
+            let edge = (1.0 - (dx * dx + dy * dy)).clamp(0.0, 1.0);
+            let a = ((n - 0.28) * 1.7).clamp(0.0, 1.0) * edge;
+            data.extend_from_slice(&[255, 255, 255, (a * 255.0) as u8]);
+        }
+    }
+    Image::new(
+        Extent3d {
+            width: size,
+            height: size,
+            depth_or_array_layers: 1,
+        },
+        TextureDimension::D2,
+        data,
+        TextureFormat::Rgba8UnormSrgb,
+        RenderAssetUsages::default(),
+    )
+}
+
+/// Material aditivo com textura de perfil: a contribuição final é
+/// emissive × alfa_textura × alfa_base (Add pré-multiplica no shader
+/// do Bevy), então intensidade se controla nos dois.
+fn additive_mat(tex: Handle<Image>, alpha: f32) -> StandardMaterial {
+    StandardMaterial {
+        base_color: Color::srgba(0.0, 0.0, 0.0, alpha),
+        base_color_texture: Some(tex.clone()),
+        emissive: LinearRgba::new(0.0, 0.0, 0.0, 1.0),
+        emissive_texture: Some(tex),
+        unlit: true,
+        alpha_mode: AlphaMode::Add,
+        cull_mode: None,
+        fog_enabled: false,
+        ..default()
+    }
+}
+
+/// Aditivo sem textura (lente/motes: UV de esfera distorceria).
+fn additive_plain(alpha: f32) -> StandardMaterial {
+    StandardMaterial {
+        base_color: Color::srgba(0.0, 0.0, 0.0, alpha),
+        emissive: LinearRgba::new(0.0, 0.0, 0.0, 1.0),
+        unlit: true,
+        alpha_mode: AlphaMode::Add,
+        cull_mode: None,
+        fog_enabled: false,
+        ..default()
+    }
+}
+
+/// Aplica cor/intensidade a um material aditivo com suavização.
+fn set_additive(
+    materials: &mut Assets<StandardMaterial>,
+    handle: &Handle<StandardMaterial>,
+    c: [f32; 3],
+    emissive_k: f32,
+    alpha: f32,
+    lerp_k: f32,
+) {
+    if let Some(mut m) = materials.get_mut(handle) {
+        m.emissive = lerp_emissive(m.emissive, emissive(c, emissive_k), lerp_k);
+        let cur_a = m.base_color.alpha();
+        m.base_color = Color::srgba(0.0, 0.0, 0.0, cur_a + (alpha - cur_a) * lerp_k);
+    }
+}
+
 // ================= rig: lasers, CO2, partículas =================
 fn spawn_light_rig(
     mut commands: Commands,
     mut meshes: ResMut<Assets<Mesh>>,
     mut materials: ResMut<Assets<StandardMaterial>>,
+    mut images: ResMut<Assets<Image>>,
 ) {
     let stage_z = -30.0;
-    // lasers: 12 feixes finos no truss, varrendo sobre a multidão
+    let laser_tex = images.add(laser_texture());
+    let gobo_tex = images.add(gobo_texture());
+    let pool_tex = images.add(pool_texture());
+    let unit_plane = meshes.add(Cuboid::new(1.0, 0.02, 1.0));
+
+    // lasers: 12 no truss — núcleo fino colimado + cone de glow/
+    // dispersão + lente brilhante na fonte (bloom faz o halo)
     for i in 0..12 {
         let x = -22.0 + i as f32 * (44.0 / 11.0);
-        let mat = materials.add(StandardMaterial {
-            base_color: Color::srgba(1.0, 0.2, 0.8, 0.0),
-            emissive: LinearRgba::new(0.0, 0.0, 0.0, 1.0),
-            unlit: true,
-            alpha_mode: AlphaMode::Blend,
-            cull_mode: None,
-            fog_enabled: false,
-            ..default()
-        });
+        let mat = materials.add(additive_mat(laser_tex.clone(), 0.0));
+        let glow_mat = materials.add(additive_mat(laser_tex.clone(), 0.0));
+        let lens_mat = materials.add(additive_plain(0.0));
         let len = 66.0;
         commands
             .spawn((
                 LaserPivot {
                     idx: i,
                     mat: mat.clone(),
+                    glow_mat: glow_mat.clone(),
+                    lens_mat: lens_mat.clone(),
                 },
                 Transform::from_xyz(x, 26.6, stage_z + 1.8),
                 Visibility::default(),
             ))
             .with_children(|p| {
                 p.spawn((
-                    Mesh3d(meshes.add(Cone::new(0.55, len).mesh().resolution(12))),
+                    Mesh3d(meshes.add(beam_cone_mesh(LASER_GLOW_RADIUS, len))),
+                    MeshMaterial3d(glow_mat),
+                    Transform::default(),
+                ));
+                p.spawn((
+                    Mesh3d(meshes.add(beam_cone_mesh(LASER_CORE_RADIUS, len))),
                     MeshMaterial3d(mat),
-                    Transform::from_xyz(0.0, -len / 2.0, 0.0),
+                    Transform::default(),
+                ));
+                p.spawn((
+                    Mesh3d(meshes.add(Sphere::new(0.22).mesh().uv(10, 8))),
+                    MeshMaterial3d(lens_mat),
+                    Transform::default(),
                 ));
             });
+        // ponto de impacto do laser na multidão/chão
+        let spot_mat = materials.add(additive_mat(gobo_tex.clone(), 0.0));
+        commands.spawn((
+            LaserSpot {
+                idx: i,
+                mat: spot_mat.clone(),
+            },
+            Mesh3d(unit_plane.clone()),
+            MeshMaterial3d(spot_mat),
+            Transform::from_xyz(x, 1.7, 0.0).with_scale(Vec3::new(1.7, 1.0, 1.7)),
+            Visibility::Hidden,
+        ));
+    }
+
+    // hotspot + streak de reflexo de cada moving head (26)
+    for i in 0..26 {
+        for kind in 0..2u8 {
+            let tex = if kind == 0 {
+                gobo_tex.clone()
+            } else {
+                pool_tex.clone()
+            };
+            let mat = materials.add(additive_mat(tex, 0.0));
+            commands.spawn((
+                BeamSpot {
+                    idx: i,
+                    kind,
+                    mat: mat.clone(),
+                },
+                Mesh3d(unit_plane.clone()),
+                MeshMaterial3d(mat),
+                Transform::from_xyz(0.0, if kind == 0 { 0.95 } else { 0.075 }, 0.0),
+                Visibility::Hidden,
+            ));
+        }
+    }
+
+    // névoa ambiente: 3 camadas horizontais sobre a pista, derivando
+    // devagar — é o "ar" que os feixes atravessam
+    for (i, (y, w, d)) in [(5.5f32, 84.0f32, 58.0f32), (9.5, 96.0, 66.0), (14.0, 110.0, 76.0)]
+        .into_iter()
+        .enumerate()
+    {
+        let tex = images.add(haze_texture(i as f32 * 11.0 + 1.0));
+        let mat = materials.add(additive_mat(tex, 0.0));
+        commands.spawn((
+            HazeLayer {
+                idx: i,
+                mat: mat.clone(),
+                base_x: 0.0,
+            },
+            Mesh3d(unit_plane.clone()),
+            MeshMaterial3d(mat),
+            Transform::from_xyz(0.0, y, -2.0).with_scale(Vec3::new(w, 1.0, d)),
+            Visibility::default(),
+        ));
+    }
+
+    // pools de wash refletidos no chão da pista (fake de piso
+    // brilhante): 2 elipses suaves tingidas pela paleta
+    for (i, x) in [-15.0f32, 15.0].into_iter().enumerate() {
+        let mat = materials.add(additive_mat(pool_tex.clone(), 0.0));
+        commands.spawn((
+            WashPool {
+                idx: i,
+                mat: mat.clone(),
+            },
+            Mesh3d(unit_plane.clone()),
+            MeshMaterial3d(mat),
+            Transform::from_xyz(x, 0.085, -4.0).with_scale(Vec3::new(48.0, 1.0, 34.0)),
+            Visibility::default(),
+        ));
     }
 
     // jatos de CO2 na frente do palco
@@ -405,6 +830,144 @@ fn spawn_light_rig(
             Transform::from_xyz(0.0, -10.0, 0.0),
             Visibility::Hidden,
         ));
+    }
+}
+
+
+// ================= Fase 5: anexa volumetria aos pivôs =================
+/// Roda no Update até encontrar os BeamPivot/BlinderMat de main.rs
+/// (ordem de Startup não é garantida): esconde o cone translúcido
+/// original e anexa, como filhos do mesmo pivô, os 3 cones aditivos
+/// em camadas + lente + motes de haze. Rotação/cues não mudam.
+fn attach_volumetric(
+    mut commands: Commands,
+    mut meshes: ResMut<Assets<Mesh>>,
+    mut materials: ResMut<Assets<StandardMaterial>>,
+    mut images: ResMut<Assets<Image>>,
+    beams: Query<(Entity, &BeamPivot, Option<&Children>), Without<VolAttached>>,
+    blinders: Query<(Entity, &BlinderMat), Without<HaloAttached>>,
+) {
+    if beams.is_empty() && blinders.is_empty() {
+        return;
+    }
+    let beam_texes: Vec<Handle<Image>> =
+        (0..4).map(|v| images.add(beam_texture(v))).collect();
+    let glow_tex = images.add(glow_texture());
+    let mote_mesh = meshes.add(Sphere::new(0.09).mesh().uv(6, 4));
+    let lens_mesh = meshes.add(Sphere::new(0.34).mesh().uv(12, 9));
+    let halo_plane = meshes.add(Cuboid::new(3.4, 3.4, 0.02));
+
+    for (entity, beam, children) in &beams {
+        if let Some(children) = children {
+            for child in children.iter() {
+                commands.entity(child).insert(Visibility::Hidden);
+            }
+        }
+        let (radius, len) = BEAM_GEOM[(beam.row as usize).min(2)];
+        let tex = beam_texes[beam.idx % 4].clone();
+        let layer_mats: [Handle<StandardMaterial>; 3] = [
+            materials.add(additive_mat(tex.clone(), 0.0)),
+            materials.add(additive_mat(tex.clone(), 0.0)),
+            materials.add(additive_mat(tex.clone(), 0.0)),
+        ];
+        let haze_mat = materials.add(additive_plain(0.0));
+        let lens_mat = materials.add(additive_plain(0.0));
+        let layer_meshes: Vec<Handle<Mesh>> = BEAM_LAYER_RADIUS
+            .iter()
+            .map(|f| meshes.add(beam_cone_mesh(radius * f, len)))
+            .collect();
+        let idx = beam.idx;
+        commands.entity(entity).insert(VolAttached).with_children(|p| {
+            p.spawn((
+                VolBeam {
+                    idx,
+                    layer_mats: layer_mats.clone(),
+                    haze_mat: haze_mat.clone(),
+                    lens_mat: lens_mat.clone(),
+                },
+                Transform::default(),
+                Visibility::default(),
+            ))
+            .with_children(|v| {
+                for (layer, mesh) in layer_meshes.into_iter().enumerate() {
+                    v.spawn((
+                        Mesh3d(mesh),
+                        MeshMaterial3d(layer_mats[layer].clone()),
+                        Transform::default(),
+                    ));
+                }
+                // lente quente na fonte
+                v.spawn((
+                    Mesh3d(lens_mesh.clone()),
+                    MeshMaterial3d(lens_mat.clone()),
+                    Transform::default(),
+                ));
+                // poeirinhas de haze dentro do cone
+                for m in 0..HAZE_MOTES_PER_BEAM {
+                    let seed = idx as f32 * 31.7 + m as f32 * 7.13;
+                    let dist = 3.0 + hash01(seed) * (len * 0.82);
+                    v.spawn((
+                        HazeMote {
+                            dist,
+                            len,
+                            radius,
+                            ang: hash01(seed + 1.0) * PI * 2.0,
+                            rad_frac: hash01(seed + 2.0).sqrt() * 0.85,
+                            phase: hash01(seed + 3.0) * PI * 2.0,
+                            speed: 0.5 + hash01(seed + 4.0),
+                        },
+                        Mesh3d(mote_mesh.clone()),
+                        MeshMaterial3d(haze_mat.clone()),
+                        Transform::from_xyz(0.0, -dist, 0.0),
+                    ));
+                }
+            });
+        });
+    }
+
+    // halo aditivo cruzado em cada lâmpada blinder
+    for (entity, blinder) in &blinders {
+        let mat = materials.add(additive_mat(glow_tex.clone(), 0.0));
+        let idx = blinder.idx;
+        commands
+            .entity(entity)
+            .insert(HaloAttached)
+            .with_children(|p| {
+                for rot in [0.0f32, PI / 2.0] {
+                    p.spawn((
+                        BlinderHalo {
+                            idx,
+                            mat: mat.clone(),
+                        },
+                        Mesh3d(halo_plane.clone()),
+                        MeshMaterial3d(mat.clone()),
+                        Transform::default()
+                            .with_rotation(Quat::from_rotation_y(rot)),
+                    ));
+                }
+            });
+    }
+}
+
+/// Motes derivam devagar ao longo do feixe (fluxo da névoa) com
+/// balanço lateral; somem perto da fonte e da ponta via escala.
+fn haze_motes(time: Res<Time>, mut motes: Query<(&HazeMote, &mut Transform)>) {
+    let t = time.elapsed_secs();
+    for (mote, mut tr) in &mut motes {
+        let travel = (mote.dist + t * mote.speed * 1.4) % (mote.len * 0.88);
+        let dist = 2.0 + travel;
+        let cone_r = mote.radius * (dist / mote.len);
+        let ang = mote.ang + t * 0.05 * mote.speed;
+        let sway = (t * 0.6 + mote.phase).sin() * 0.18;
+        tr.translation = Vec3::new(
+            ang.cos() * cone_r * mote.rad_frac + sway,
+            -dist,
+            ang.sin() * cone_r * mote.rad_frac,
+        );
+        let fade = smooth01(2.0, 7.0, dist)
+            * (1.0 - smooth01(mote.len * 0.62, mote.len * 0.90, dist));
+        let s = (0.7 + mote.rad_frac) * fade.max(0.001);
+        tr.scale = Vec3::splat(s);
     }
 }
 
@@ -507,8 +1070,17 @@ fn beams_and_lasers(
     time: Res<Time>,
     music: Res<Music>,
     show: Res<LightShow>,
-    mut beams: Query<(&BeamPivot, &mut Transform), Without<LaserPivot>>,
-    mut lasers: Query<(&LaserPivot, &mut Transform), Without<BeamPivot>>,
+    mut beams: Query<
+        (&BeamPivot, &mut Transform),
+        (Without<LaserPivot>, Without<BeamSpot>, Without<LaserSpot>),
+    >,
+    mut lasers: Query<
+        (&LaserPivot, &mut Transform),
+        (Without<BeamPivot>, Without<BeamSpot>, Without<LaserSpot>),
+    >,
+    vol_beams: Query<&VolBeam>,
+    mut spots: Query<(&BeamSpot, &mut Transform, &mut Visibility), Without<LaserSpot>>,
+    mut laser_spots: Query<(&LaserSpot, &mut Transform, &mut Visibility), Without<BeamSpot>>,
     mut materials: ResMut<Assets<StandardMaterial>>,
 ) {
     let dt = time.delta_secs().min(0.05);
@@ -542,6 +1114,10 @@ fn beams_and_lasers(
         1.0
     };
     let color_k = (dt * 11.0).min(1.0); // cor assenta rápido após o beat
+    // estado por feixe p/ aplicar na volumetria/hotspots:
+    // (cor, intensidade, posição da fonte, direção, fileira)
+    let mut beam_state: [([f32; 3], f32, Vec3, Vec3, u8); 26] =
+        [([0.0; 3], 0.0, Vec3::ZERO, Vec3::NEG_Y, 0); 26];
 
     for (beam, mut tr) in &mut beams {
         // pares espelhados cruzando (X), fase por posicao; cada
@@ -581,13 +1157,115 @@ fn beams_and_lasers(
             _ => ((music.bar() / 4).rem_euclid(4) as usize + beam.idx) % 4,
         };
         let c = show.palette[ci];
-        if let Some(mut m) = materials.get_mut(&beam.mat) {
-            let k = beam_k * (0.75 + 0.55 * kick);
-            m.emissive = lerp_emissive(m.emissive, emissive(c, 1.7 * k), color_k);
-            let alpha = (0.030 + 0.085 * beam_k + 0.025 * kick).min(0.22);
-            let cur_a = m.base_color.alpha();
-            m.base_color = Color::srgba(c[0], c[1], c[2], cur_a + (alpha - cur_a) * color_k);
+        let k = beam_k * (0.75 + 0.55 * kick);
+        if beam.idx < 26 {
+            beam_state[beam.idx] = (
+                c,
+                k,
+                tr.translation,
+                tr.rotation * Vec3::NEG_Y,
+                beam.row,
+            );
         }
+    }
+
+    // ---- volumetria: 3 camadas aditivas + lente + haze ----
+    for vol in &vol_beams {
+        let (c, k, _, _, _) = beam_state[vol.idx.min(25)];
+        let kn = (k / 1.6).clamp(0.0, 1.0);
+        for layer in 0..3 {
+            set_additive(
+                &mut materials,
+                &vol.layer_mats[layer],
+                c,
+                BEAM_EMISSIVE_K * k,
+                BEAM_LAYER_ALPHA[layer] * (0.40 + 0.60 * kn),
+                color_k,
+            );
+        }
+        // lente: mistura com branco quente, bloom faz o halo
+        set_additive(
+            &mut materials,
+            &vol.lens_mat,
+            mix(c, [1.0, 0.97, 0.92], 0.55),
+            1.2 + 2.6 * k,
+            0.90,
+            color_k,
+        );
+        set_additive(
+            &mut materials,
+            &vol.haze_mat,
+            c,
+            0.9 * k,
+            0.16 * (0.40 + 0.60 * kn),
+            color_k,
+        );
+    }
+
+    // ---- hotspot projetado + streak de reflexo no chão ----
+    for (spot, mut tr, mut vis) in &mut spots {
+        let (c, k, pos, dir, row) = beam_state[spot.idx.min(25)];
+        let kn = (k / 1.6).clamp(0.0, 1.0);
+        if spot.kind == 1 && row == 2 {
+            *vis = Visibility::Hidden; // feixe de chão: sem streak
+            continue;
+        }
+        // interseção do eixo do feixe com o plano do alvo
+        let target_y = if spot.kind == 0 { 0.95 } else { 0.075 };
+        let (hit, dist, elong) = if dir.y < -0.08 {
+            let d = (target_y - pos.y) / dir.y;
+            (
+                pos + dir * d,
+                d,
+                (1.0 / (-dir.y)).clamp(1.0, 2.6),
+            )
+        } else {
+            // feixe pra cima (fileira do chão): pool na base da fixture
+            (Vec3::new(pos.x, target_y, pos.z), 14.0, 1.0)
+        };
+        // some suave fora da pista em vez de pop
+        let edge = smooth01(40.0, 33.0, hit.x.abs())
+            * smooth01(34.0, 27.0, hit.z.abs());
+        let dist_f = (26.0 / dist.max(1.0)).clamp(0.35, 1.15);
+        let (radius, _) = BEAM_GEOM[(row as usize).min(2)];
+        let spot_r = radius * (0.55 + dist * 0.045);
+        if spot.kind == 0 {
+            // gobo projetado: elipse alongada na direção do feixe,
+            // com oscilação lenta de rotação (gobo girando)
+            let azimuth = dir.x.atan2(dir.z);
+            let spin = (t * 0.35 + spot.idx as f32 * 1.7).sin() * 0.6;
+            tr.translation = Vec3::new(hit.x, target_y, hit.z);
+            tr.rotation = Quat::from_rotation_y(azimuth + spin);
+            tr.scale = Vec3::new(spot_r * 2.0, 1.0, spot_r * 2.0 * elong);
+            set_additive(
+                &mut materials,
+                &spot.mat,
+                c,
+                1.6 * k * dist_f,
+                SPOT_ALPHA * (0.35 + 0.65 * kn) * edge,
+                color_k,
+            );
+        } else {
+            // reflexo no piso: mancha alongada do hotspot em direção
+            // ao público (+z), como piso brilhante/molhado
+            let len = spot_r * 3.4;
+            tr.translation = Vec3::new(hit.x, target_y, hit.z + len * 0.32);
+            tr.rotation = Quat::IDENTITY;
+            tr.scale = Vec3::new(spot_r * 1.5, 1.0, len);
+            set_additive(
+                &mut materials,
+                &spot.mat,
+                c,
+                1.1 * k * dist_f,
+                STREAK_ALPHA * (0.35 + 0.65 * kn) * edge,
+                color_k,
+            );
+        }
+        *vis = if edge > 0.01 && k > 0.02 {
+            Visibility::Inherited
+        } else {
+            Visibility::Hidden
+        };
     }
 
     // lasers: leque varrendo a pista, intensidade por estado
@@ -600,19 +1278,64 @@ fn beams_and_lasers(
         Show::Drop => (1.0, 0.78, 1.35),
     };
     let laser_k = laser_k * preset.laser_k;
+    // (cor, intensidade, posição, direção) por laser p/ o impacto
+    let mut laser_state: [([f32; 3], f32, Vec3, Vec3); 12] =
+        [([0.0; 3], 0.0, Vec3::ZERO, Vec3::NEG_Y); 12];
     for (laser, mut tr) in &mut lasers {
         let i = laser.idx as f32;
         let yaw = (mt * PI * laser_rate * 2.0 + i * 0.55).sin() * laser_amp * flip;
         let tilt = 0.88 + (mt * PI * 0.25 + i * 0.8).sin() * 0.16;
         tr.rotation = Quat::from_euler(EulerRot::XYZ, tilt, 0.0, yaw);
         let c = show.palette[(laser.idx + music.bar().rem_euclid(4) as usize) % 4];
-        if let Some(mut m) = materials.get_mut(&laser.mat) {
-            let k = laser_k * (0.80 + 0.45 * kick);
-            m.emissive = lerp_emissive(m.emissive, emissive(c, 2.6 * k), color_k);
-            let alpha = (0.16 * laser_k).min(0.26);
-            let cur_a = m.base_color.alpha();
-            m.base_color = Color::srgba(c[0], c[1], c[2], cur_a + (alpha - cur_a) * color_k);
+        let k = laser_k * (0.80 + 0.45 * kick);
+        let kn = k.clamp(0.0, 1.2);
+        // núcleo fino bem quente + glow de dispersão em volta
+        set_additive(&mut materials, &laser.mat, c, 3.4 * k, 0.55 * kn, color_k);
+        set_additive(
+            &mut materials,
+            &laser.glow_mat,
+            c,
+            2.0 * k,
+            0.10 * kn,
+            color_k,
+        );
+        set_additive(
+            &mut materials,
+            &laser.lens_mat,
+            mix(c, [1.0, 1.0, 1.0], 0.4),
+            1.0 + 2.2 * k,
+            0.90,
+            color_k,
+        );
+        if laser.idx < 12 {
+            laser_state[laser.idx] = (c, k, tr.translation, tr.rotation * Vec3::NEG_Y);
         }
+    }
+    // ponto de impacto do laser (na altura da multidão)
+    for (spot, mut tr, mut vis) in &mut laser_spots {
+        let (c, k, pos, dir) = laser_state[spot.idx.min(11)];
+        if dir.y >= -0.08 || k < 0.03 {
+            *vis = Visibility::Hidden;
+            continue;
+        }
+        let d = (1.7 - pos.y) / dir.y;
+        let hit = pos + dir * d;
+        let edge = smooth01(40.0, 33.0, hit.x.abs())
+            * smooth01(34.0, 27.0, hit.z.abs());
+        tr.translation = Vec3::new(hit.x, 1.7, hit.z);
+        set_additive(
+            &mut materials,
+            &spot.mat,
+            c,
+            2.4 * k,
+            0.40 * k.clamp(0.0, 1.2) * edge,
+            color_k,
+        );
+        *vis = if edge > 0.01 {
+            Visibility::Inherited
+        } else {
+            Visibility::Hidden
+        };
     }
 }
 
@@ -623,6 +1346,9 @@ fn led_chase_and_blinders(
     show: Res<LightShow>,
     leds: Query<&LedPulseMat>,
     blinders: Query<&BlinderMat>,
+    halos: Query<&BlinderHalo>,
+    pools: Query<&WashPool>,
+    mut haze_layers: Query<(&HazeLayer, &mut Transform)>,
     mut wash: Query<(&WashLight, &mut PointLight)>,
     mut materials: ResMut<Assets<StandardMaterial>>,
 ) {
@@ -693,6 +1419,8 @@ fn led_chase_and_blinders(
         Show::High => 1.15,
         Show::Drop => 1.50,
     };
+    // (intensidade, cor) por blinder p/ o halo acompanhar
+    let mut blinder_state: [(f32, [f32; 3]); 40] = [(0.0, [1.0, 0.96, 0.90]); 40];
     for b in &blinders {
         // no drop, metade das lâmpadas alterna a cada beat
         let alt = if st == Show::Drop && (b.idx + music.beat_in_bar() as usize) % 2 == 1 {
@@ -700,7 +1428,9 @@ fn led_chase_and_blinders(
         } else {
             1.0
         };
-        let mut k = blinder_base * alt * (0.55 + 1.15 * kick);
+        // falloff realista: ataque no kick, queda rápida (lâmpada de
+        // verdade não fica acesa no nível do pico o beat inteiro)
+        let mut k = blinder_base * alt * (0.32 + 1.55 * kick.powf(1.6));
         if strobe_on {
             k = if strobe_wave > 0.0 {
                 3.4 * preset.strobe_k
@@ -708,15 +1438,31 @@ fn led_chase_and_blinders(
                 0.12
             };
         }
+        // branco quente; no breakdown puxa pra cor da paleta
+        let c = if st == Show::Breakdown || st == Show::Low {
+            mix([1.0, 0.92, 0.80], show.palette[1], 0.45)
+        } else {
+            [1.0, 0.96, 0.90]
+        };
         if let Some(mut m) = materials.get_mut(&b.mat) {
-            // branco quente; no breakdown puxa pra cor da paleta
-            let c = if st == Show::Breakdown || st == Show::Low {
-                mix([1.0, 0.92, 0.80], show.palette[1], 0.45)
-            } else {
-                [1.0, 0.96, 0.90]
-            };
             m.emissive = emissive(c, k);
         }
+        if b.idx < 40 {
+            blinder_state[b.idx] = (k, c);
+        }
+    }
+    // halo aditivo: cresce com o pico, some no vale (sem cartoon:
+    // alfa baixo, textura radial suave, bloom completa)
+    for halo in &halos {
+        let (k, c) = blinder_state[halo.idx.min(39)];
+        set_additive(
+            &mut materials,
+            &halo.mat,
+            c,
+            0.85 * k,
+            (0.16 * k).min(0.42),
+            (dt * 18.0).min(1.0),
+        );
     }
 
     // wash: cor da frase, intensidade com energia + impacto do kick
@@ -730,8 +1476,46 @@ fn led_chase_and_blinders(
             _ => kick * 0.20,
         };
         let strobe_boost = if strobe_on { strobe_wave * 0.9 } else { 0.0 };
-        light.intensity =
-            w.base_intensity * (0.22 + 1.05 * energy + blinder_boost + strobe_boost);
+        // joelho suave: energia entra com curva, sem estourar o chão
+        // (o PointLight já tem falloff físico com a distância)
+        light.intensity = w.base_intensity
+            * (0.18 + 0.95 * energy.powf(1.3) + blinder_boost + strobe_boost);
+    }
+
+    // pools de wash no chão: reflexo colorido do piso brilhante,
+    // respirando com energia + kick (sem mover geometria do palco)
+    for pool in &pools {
+        let c = show.palette[(pool.idx * 2 + (music.bar() / 4).rem_euclid(4) as usize) % 4];
+        set_additive(
+            &mut materials,
+            &pool.mat,
+            c,
+            0.55 + 0.65 * energy + 0.35 * kick,
+            0.05 + 0.07 * energy + 0.03 * kick,
+            (dt * 4.0).min(1.0),
+        );
+    }
+
+    // névoa ambiente: deriva lateral lenta, tingida pela paleta;
+    // mais densa no breakdown (haze aparece), fina no drop
+    let t = time.elapsed_secs();
+    let haze_k = match st {
+        Show::Breakdown | Show::Low => 1.25,
+        Show::Drop | Show::High => 0.70,
+        _ => 1.0,
+    };
+    for (layer, mut tr) in &mut haze_layers {
+        tr.translation.x =
+            layer.base_x + (t * 0.021 + layer.idx as f32 * 2.4).sin() * 5.0;
+        let c = mix(show.palette[layer.idx % 4], [0.75, 0.82, 1.0], 0.35);
+        set_additive(
+            &mut materials,
+            &layer.mat,
+            c,
+            0.35 + 0.45 * energy,
+            0.045 * haze_k * (0.55 + 0.45 * energy),
+            (dt * 2.5).min(1.0),
+        );
     }
 }
 
