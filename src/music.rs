@@ -2,9 +2,12 @@
 //!
 //! Busca o retrato musical do Festival Bridge
 //! (`GET http://127.0.0.1:5001/music`, protocolo music_update v1 —
-//! ver docs/ARQUITETURA.md) a ~12 Hz e interpola a fase do beat
-//! localmente entre respostas, para o pulso visual ser suave e
-//! sincronizado mesmo com polling.
+//! ver docs/ARQUITETURA.md) a ~25 Hz. O Bridge projeta a fase ate o
+//! instante de publicacao e carimba `timestamp`; aqui projetamos de
+//! novo pela idade do dado (mesmo relogio do PC) ate o frame atual,
+//! com ressincronizacao firme. Calibracao fina manual: teclas [ ]
+//! ajustam o atraso das luzes em passos de 10 ms (0 zera), persistido
+//! em localStorage — cada PC/saida de audio tem sua latencia.
 //!
 //! Sem Bridge acessível por mais de ~2,5 s, entra em demo interno
 //! (126 BPM sintético), sempre rotulado no HUD. O jogo nunca trava
@@ -15,7 +18,7 @@ use serde::Deserialize;
 use std::sync::{Arc, Mutex};
 
 pub const BRIDGE_URL: &str = "http://127.0.0.1:5001/music";
-const POLL_INTERVAL: f32 = 0.08; // ~12 Hz
+const POLL_INTERVAL: f32 = 0.04; // ~25 Hz
 const DEMO_AFTER_SECS: f32 = 2.5;
 const DEMO_BPM: f32 = 126.0;
 
@@ -46,7 +49,10 @@ pub struct Music {
     pub festival_energy: f32,
     pub musical_state: String,
     pub drop: bool,
+    /// Atraso manual das luzes em ms (teclas [ ] , 0 zera).
+    pub sync_offset_ms: f32,
     // --- internos ---
+    offset_loaded: bool,
     inbox: Arc<Mutex<Option<String>>>,
     inflight: Arc<Mutex<bool>>,
     poll_timer: f32,
@@ -73,6 +79,8 @@ impl Default for Music {
             festival_energy: 0.0,
             musical_state: "IDLE".into(),
             drop: false,
+            sync_offset_ms: 0.0,
+            offset_loaded: false,
             inbox: Arc::new(Mutex::new(None)),
             inflight: Arc::new(Mutex::new(false)),
             poll_timer: 0.0,
@@ -95,7 +103,8 @@ impl Music {
     /// Pulso visual do beat: 1.0 no instante do beat, decai até 0.
     pub fn pulse(&self) -> f32 {
         if self.playing {
-            (1.0 - self.beat_phase).powi(3)
+            // ataque instantaneo no beat, decaimento rapido (cue de luz)
+            (-self.beat_phase * 5.5).exp()
         } else {
             0.0
         }
@@ -105,6 +114,8 @@ impl Music {
 /// JSON do protocolo music_update v1 (campos que o cliente usa).
 #[derive(Deserialize)]
 struct MusicUpdate {
+    #[serde(default)]
+    timestamp: f64,
     source: String,
     playing: bool,
     bpm: f32,
@@ -160,7 +171,32 @@ fn poll_bridge(time: Res<Time>, mut music: ResMut<Music>) {
 }
 
 /// Consome respostas, interpola a fase e mantém o demo interno.
-pub(crate) fn update_music(time: Res<Time>, mut music: ResMut<Music>) {
+pub(crate) fn update_music(
+    time: Res<Time>,
+    keys: Res<ButtonInput<KeyCode>>,
+    mut music: ResMut<Music>,
+) {
+    // calibracao fina de sincronia: [ ] +-10 ms, 0 zera (persistido)
+    if !music.offset_loaded {
+        music.offset_loaded = true;
+        music.sync_offset_ms = load_offset_ms().clamp(-300.0, 300.0);
+    }
+    let mut offset_changed = false;
+    if keys.just_pressed(KeyCode::BracketRight) {
+        music.sync_offset_ms = (music.sync_offset_ms + 10.0).min(300.0);
+        offset_changed = true;
+    }
+    if keys.just_pressed(KeyCode::BracketLeft) {
+        music.sync_offset_ms = (music.sync_offset_ms - 10.0).max(-300.0);
+        offset_changed = true;
+    }
+    if keys.just_pressed(KeyCode::Digit0) {
+        music.sync_offset_ms = 0.0;
+        offset_changed = true;
+    }
+    if offset_changed {
+        save_offset_ms(music.sync_offset_ms);
+    }
     let was_drop = music.drop;
     music.drop_edge = false;
     let now = time.elapsed_secs();
@@ -180,9 +216,20 @@ pub(crate) fn update_music(time: Res<Time>, mut music: ResMut<Music>) {
             if upd.bpm > 20.0 {
                 music.bpm = upd.bpm;
             }
-            // ressincroniza a fase: snap se o erro for grande (troca de
-            // deck/música), senão corrige suavemente para não tremer.
-            let target = upd.beat_phase.fract();
+            // PROJECAO: a fase do JSON vale para upd.timestamp (relogio
+            // do mesmo PC); projeta pela idade do dado ate agora e
+            // aplica o atraso manual de calibracao.
+            let age_s = if upd.timestamp > 0.0 {
+                ((epoch_now_s() - upd.timestamp) as f32).clamp(0.0, 0.5)
+            } else {
+                0.0
+            };
+            let bpm_now = if upd.bpm > 20.0 { upd.bpm } else { music.bpm };
+            let projected = upd.beat_phase
+                + (age_s - music.sync_offset_ms / 1000.0) * bpm_now / 60.0;
+            // ressincroniza firme: snap se o erro for grande (troca de
+            // deck/musica), senao ganho alto sem deriva acumulada.
+            let target = projected.rem_euclid(1.0);
             let mut diff = target - music.beat_phase;
             if diff > 0.5 {
                 diff -= 1.0;
@@ -192,10 +239,7 @@ pub(crate) fn update_music(time: Res<Time>, mut music: ResMut<Music>) {
             if diff.abs() > 0.22 {
                 music.beat_phase = target;
             } else {
-                music.beat_phase = (music.beat_phase + diff * 0.55).fract();
-                if music.beat_phase < 0.0 {
-                    music.beat_phase += 1.0;
-                }
+                music.beat_phase = (music.beat_phase + diff * 0.85).rem_euclid(1.0);
             }
             // energias com suavização leve
             let a = 0.55;
@@ -216,7 +260,7 @@ pub(crate) fn update_music(time: Res<Time>, mut music: ResMut<Music>) {
         music.playing = true;
         music.bpm = DEMO_BPM;
         let beats = (now - music.started_at) * DEMO_BPM / 60.0;
-        music.beat_phase = beats.fract();
+        music.beat_phase = (beats - music.sync_offset_ms / 1000.0 * DEMO_BPM / 60.0).rem_euclid(1.0);
         let cycle = (beats as i64).rem_euclid(64);
         let (base, state) = match cycle {
             0..=7 => (0.35, "LOW_ENERGY"),
@@ -264,14 +308,15 @@ fn push_hud(time: Res<Time>, mut music: ResMut<Music>) {
     }
     music.hud_timer = 0.25;
     let json = format!(
-        "{{\"bpm\":{:.0},\"state\":\"{}\",\"energy\":{:.0},\"source\":\"{}\",\"playing\":{},\"drop\":{},\"extra\":\"{}\"}}",
+        "{{\"bpm\":{:.0},\"state\":\"{}\",\"energy\":{:.0},\"source\":\"{}\",\"playing\":{},\"drop\":{},\"extra\":\"{}\",\"offset\":{:.0}}}",
         music.bpm,
         music.musical_state,
         music.festival_energy,
         music.source,
         music.playing,
         music.drop,
-        music.hud_extra
+        music.hud_extra,
+        music.sync_offset_ms
     );
     send_hud(&json);
 }
@@ -288,3 +333,44 @@ fn send_hud(json: &str) {
 
 #[cfg(not(target_arch = "wasm32"))]
 fn send_hud(_json: &str) {}
+
+// ---------- relogio do PC + persistencia do offset ----------
+#[cfg(target_arch = "wasm32")]
+fn epoch_now_s() -> f64 {
+    #[wasm_bindgen::prelude::wasm_bindgen]
+    extern "C" {
+        #[wasm_bindgen(js_namespace = Date, js_name = now)]
+        fn date_now_ms() -> f64;
+    }
+    date_now_ms() / 1000.0
+}
+#[cfg(not(target_arch = "wasm32"))]
+fn epoch_now_s() -> f64 {
+    0.0
+}
+
+#[cfg(target_arch = "wasm32")]
+fn load_offset_ms() -> f32 {
+    #[wasm_bindgen::prelude::wasm_bindgen]
+    extern "C" {
+        #[wasm_bindgen(js_namespace = window, js_name = __festivalOffsetGet)]
+        fn get() -> f64;
+    }
+    get() as f32
+}
+#[cfg(not(target_arch = "wasm32"))]
+fn load_offset_ms() -> f32 {
+    0.0
+}
+
+#[cfg(target_arch = "wasm32")]
+fn save_offset_ms(v: f32) {
+    #[wasm_bindgen::prelude::wasm_bindgen]
+    extern "C" {
+        #[wasm_bindgen(js_namespace = window, js_name = __festivalOffsetSet)]
+        fn set(v: f64);
+    }
+    set(v as f64);
+}
+#[cfg(not(target_arch = "wasm32"))]
+fn save_offset_ms(_v: f32) {}
