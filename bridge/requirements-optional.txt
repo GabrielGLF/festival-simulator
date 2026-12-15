@@ -1,0 +1,5 @@
+# Opcionais: só para a captura de áudio do sistema (WASAPI loopback).
+# O Bridge funciona sem eles (VirtualDJ e/ou modo demo).
+# Instalar:  pip install -r requirements-optional.txt
+pyaudiowpatch
+numpy
