@@ -5,7 +5,19 @@ entardecer/noite) que, nas próximas fases, reagirá à música do Gabriel
 no VirtualDJ: público chegando, luzes sincronizadas, hype subindo e
 descendo com o set.
 
-**Estado atual: Fase 6 — Festival Music Engine** (sistema próprio de leitura musical em tempo real: Bridge v2 lê fundo o VirtualDJ — deck audível por volume/crossfader, espectro/VU, EQ/filter, hot cues com contagem de beats, eventos de análise da música — mais áudio real WASAPI com auto-instalação; máquina de estados com histerese quantizada no grid, drop antecipado por cue nomeado e por impacto de graves no downbeat, push SSE p/ o jogo, HUD com qualidade do sinal e contagem pro drop; ver [docs/MUSIC_ENGINE.md](docs/MUSIC_ENGINE.md)). Fase anterior: Fase 5 — Realismo cinematográfico (render/pós de cinema com bloom contido, vinheta, grão de filme e atmosfera; palco construído como produção real — truss modelado, line arrays, cabine detalhada, materiais PBR com desgaste procedural; multidão com corpos humanos, roupas dessaturadas e animação com peso; feixes volumétricos com haze, hotspots com gobo e reflexo no chão; parque galáctico sem cartoon — planeta com terminador real, anéis em bandas, montanha-russa de aço, chão texturizado com poças). Fase anterior: Fase 4 — Palco monumental + sincronia + parque galáctico — multidão
+**Estado atual: Fase 7 — Modo Pirâmide** (linguagem visual alternativa
+inspirada na referência do show de pirâmide que o Gabriel mandou, com
+identidade própria — sem marca/capacete/cue copiado: pirâmide truncada
+negra em silhueta com a cabine no topo, triângulo suspenso, treliça em
+A com blocos de luz, parede de LED pontilhada com malha de losangos,
+campos de cor monocromáticos por frase/estado, constelações no
+breakdown, blackout curto antes do drop armado e explosão de cor no
+impacto, feixes em leque na névoa, multidão em silhueta, grafismo
+tipográfico ocasional — FESTIVAL/DROP/GABRIEL — e câmeras nomeadas por
+posição de plateia: pista, grade, balcão, cabine, arena. **Tecla 5 ou
+P alterna** com o festival, que continua intacto — presets 1-4, parque
+galáctico e calibração [ ] idem; entrada direta por
+`?mode=piramide` no endereço). Fase anterior: Fase 6 — Festival Music Engine (sistema próprio de leitura musical em tempo real: Bridge v2 lê fundo o VirtualDJ — deck audível por volume/crossfader, espectro/VU, EQ/filter, hot cues com contagem de beats, eventos de análise da música — mais áudio real WASAPI com auto-instalação; máquina de estados com histerese quantizada no grid, drop antecipado por cue nomeado e por impacto de graves no downbeat, push SSE p/ o jogo, HUD com qualidade do sinal e contagem pro drop; ver [docs/MUSIC_ENGINE.md](docs/MUSIC_ENGINE.md)). Fase anterior: Fase 5 — Realismo cinematográfico (render/pós de cinema com bloom contido, vinheta, grão de filme e atmosfera; palco construído como produção real — truss modelado, line arrays, cabine detalhada, materiais PBR com desgaste procedural; multidão com corpos humanos, roupas dessaturadas e animação com peso; feixes volumétricos com haze, hotspots com gobo e reflexo no chão; parque galáctico sem cartoon — planeta com terminador real, anéis em bandas, montanha-russa de aço, chão texturizado com poças). Fase anterior: Fase 4 — Palco monumental + sincronia + parque galáctico — multidão
 de 700 pessoas reagindo à música (chegada com a energia acumulada do
 set, pulo no beat, mãos no buildup, reação coletiva no drop,
 lanterninhas no breakdown) e direção de arte refeita a partir da foto
