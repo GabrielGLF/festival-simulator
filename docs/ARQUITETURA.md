@@ -77,19 +77,32 @@ nada é dado como pronto sem teste.
                                 // BREAKDOWN HIGH_ENERGY (+ INTRO/PRE_DROP/OUTRO futuros)
   "drop_detected": false,       // pulso no instante do drop
   "energy_estimated": true,     // true sem análise de áudio real
-  "deck": 1                     // deck ativo ou null
+  "deck": 1,                    // deck ativo ou null
+  "source_timestamp": 1797290252.40, // quando a fase foi lida na fonte
+  "beat_age_ms": 31.2           // idade da leitura ao publicar
 }
 ```
 
 Regras: campos novos podem ser adicionados sem quebrar clientes
-antigos; mudança incompatível sobe `protocol_version`. O cliente
-interpola `beat_phase` entre respostas usando o BPM, então o pulso
-visual não depende da taxa de polling.
+antigos; mudança incompatível sobe `protocol_version`.
+
+**Sincronia (Fase 4)**: a fase lida na fonte vale para
+`source_timestamp`; a fusão do Bridge projeta `beat_phase` até o
+instante de publicação (`timestamp`) e o cliente projeta de novo pela
+idade do dado (mesmo relógio do PC, `Date.now`) até o frame atual,
+com ressincronização firme. Antes, 4 consultas HTTP sequenciais por
+ciclo + polling lento entregavam a fase 100–250 ms velha e a luz
+pousava depois do kick. Calibração fina manual no jogo: teclas
+**[ ]** ajustam o atraso das luzes em passos de 10 ms (faixa
+±300 ms, **0** zera), persistido em `localStorage` — compensa a
+latência da saída de áudio de cada PC. Luz chegando antes do kick:
+aperte **]**; chegando depois: **[**.
 
 ## Fontes de dados do Bridge (fallback automático)
 
-1. **VirtualDJ** via NetworkControlPlugin: `deck N get_bpm absolute`,
-   `deck N get_beatpos`, `deck N play` a ~10 Hz (BPM a 2 Hz).
+1. **VirtualDJ** via NetworkControlPlugin: `deck N get_beatpos` a
+   ~25–30 Hz com timestamp de leitura, `deck N play` a 2,5 Hz,
+   `deck N get_bpm absolute` a 2 Hz. Fusão a 50 Hz projetando a fase.
    Deck ativo = deck tocando (se os dois, o de maior BPM — heurística
    simples de transição, a refinar com crossfader no futuro).
 2. **Áudio do sistema** (WASAPI loopback, opcional): FFT 1024 amostras,
