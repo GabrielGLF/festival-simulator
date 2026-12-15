@@ -1,18 +1,23 @@
-# Festival Music Engine (Bridge v2)
+# Festival Music Engine (Bridge v3)
 
-O `bridge/festival_bridge.py` v2 lê a música direto do VirtualDJ (grid,
+O `bridge/festival_bridge.py` v3 lê a música direto do VirtualDJ (grid,
 volumes, espectro, EQ/filter, cues) e, quando disponível, do áudio do
 sistema (WASAPI loopback), e publica o estado musical para o jogo com
 detecção de **BUILDUP / DROP / BREAKDOWN / GROOVE** sincronizada ao beat —
-incluindo **antecipação do drop** pelos hot cues nomeados.
+incluindo **antecipação do drop** pelos hot cues nomeados. A v3 (aditiva
+sobre a v2) soma **silêncio** com histerese, **envelopes de instrumentos**
+(kick/snare/hat/bass/vocal), o objeto **`hand`** (mãos do DJ no deck
+audível), **autocalibração** do offset de luz pelo kick ouvido no áudio
+real e **análise da faixa inteira** (drops/silêncios prováveis) quando o
+arquivo local é decodificável.
 
 Endpoints (porta padrão 5001):
 
 | Endpoint | O quê |
 |---|---|
-| `GET /music` | JSON do protocolo v2 (aditivo sobre a v1: todos os campos v1 continuam) |
+| `GET /music` | JSON do protocolo v3 (aditivo sobre a v1/v2: todos os campos anteriores continuam) |
 | `GET /events` | SSE (`text/event-stream`): mesmo JSON a ~30 Hz + push imediato quando surge evento novo; heartbeat comentário a cada 10 s; CORS + `Access-Control-Allow-Private-Network` |
-| `GET /health` | `{ok, source, signal_quality, musical_state, drop_armed, vdj_connected, audio_available, audio_signal, protocol_version, disabled_verbs, queries_total, event_seq}` |
+| `GET /health` | `{ok, source, signal_quality, musical_state, drop_armed, silence, analysis_ready, auto_offset_ms, vdj_connected, audio_available, audio_signal, protocol_version, disabled_verbs, queries_total, event_seq}` |
 | `GET /` | página de status |
 
 ## Fontes e qualidade do sinal
@@ -41,7 +46,7 @@ caso (sem áudio); com áudio WASAPI o espectro cai de ritmo (~90 req/s).
 | rápida | 30 Hz | `deck N get_beatpos` (decks 1/2), timestamp no ponto médio da query |
 | média (rotativa) | cada item 2–4 Hz | `deck N get_volume`, `crossfader`, `get_vu_meter` (master), `deck master get_spectrum_band` em 8 bandas (1,4,7,10,14,18,23,28 de 32), `eq_low/eq_mid/eq_high/filter` do deck audível |
 | lenta | 0,25–1 Hz por item | `deck N get_bpm` (com pitch — é ele que manda no grid), `deck N play`, `get_time elapsed/remain/total`, `song_pos`, `cue_countdown` + `cue_countdown name`, `get_song_event current/next volume`, `get_activedeck` |
-| metadados | sob demanda (troca de deck ou ~10 s) | `get_title`, `get_artist`, `cue_pos N beats` + `cue_name N` (N=1..8) do deck audível |
+| metadados | sob demanda (troca de deck ou ~10 s) | `get_title`, `get_artist`, `cue_pos N beats` + `cue_name N` (N=1..8), `get_filepath` (fallback `get_loaded_song 'fullpath'`, só p/ análise interna) do deck audível |
 
 Fusão a 50 Hz: projeta a fase do beatpos até o instante de publicação,
 escolhe o deck audível (tocando ponderado por `get_volume`, que já inclui
@@ -53,8 +58,10 @@ o crossfader, com histerese — desafiante precisa estar >0,12 acima por
 ### Áudio do sistema (WASAPI)
 
 FFT com janela de 2048 e overlap, bandas low/mid/high com normalização
-adaptativa por pico, fluxo espectral e onset de kick (grave salta + fluxo
-alto, timestamp recuado de meia janela). Se `pyaudiowpatch`/`numpy`
+adaptativa por pico, fluxo espectral, onset de kick (grave salta + fluxo
+alto, timestamp recuado de meia janela) e bandas finas por instrumento
+(kick 20–120 Hz, bass 40–250, vocal 300–3400, snare 1200–6000,
+hat 6000–14000) com nível + fluxo de onset normalizados por pico. Se `pyaudiowpatch`/`numpy`
 faltarem no Windows, o Bridge tenta instalar **uma vez por dia**
 (`pip install --quiet pyaudiowpatch numpy`, marcador `.festival_pip_attempt`
 ao lado do script, thread separada com timeout de 240 s, sem travar nada);
@@ -98,26 +105,125 @@ Classe pura `MusicStateMachine` (sem I/O, testável com beat sintético em
 
 Eventos recentes em `events` (`{seq, type, beat, timestamp}`, `event_seq`
 monotônico): `beat`, `bar`, `phrase`, `buildup_start`, `drop_impact`,
-`breakdown_start`, `deck_change`, `track_change`. A lista retém os
-importantes mesmo com beat/bar frequentes.
+`breakdown_start`, `deck_change`, `track_change`, `silence_start`,
+`silence_end`. A lista retém os importantes mesmo com beat/bar frequentes.
+
+## Protocolo v3: silêncio, instrumentos, hand, autocalibração, análise
+
+### Silêncio (`silence` + eventos)
+
+Detector com histerese sobre o **mínimo** das fontes reais presentes
+(RMS do áudio normalizado por 0,05, overall do espectro do VDJ,
+`master_level`; no demo, o overall sintético). Estimativa (VDJ sem
+áudio/espectro/VU) não conta como evidência — sem fonte real, `silence`
+fica `false`. Limiares adaptativos ao pico recente do nível (decai em
+~25 s), com pisos absolutos:
+
+- **entra** após nível ≤ max(0,03; 7% do pico) sustentado por ≥0,45 beat
+  com `playing=true` — pausa de groove entre kicks não pisca;
+- **sai** no primeiro nível ≥ max(0,08; 16% do pico) ou onset de kick
+  ≥0,55, respeitando silêncio mínimo de 0,5 beat — salvo retorno forte
+  (nível ≥ max(0,22; 40% do pico) ou onset ≥0,85), que sai na hora;
+- `silence_start` carrega beat/timestamp **retroativos** ao início do
+  trecho quieto; `silence_end`, ao primeiro instante audível. Parar de
+  tocar encerra o silêncio (emite `silence_end`). Durante o silêncio o
+  estado musical congela (BUILDUP segura até o drop); quem apaga a luz é
+  o campo `silence`.
+
+### Instrumentos (`instruments.{kick,snare,hat,bass,vocal}`, 0..1)
+
+Envelopes com limiar de onset adaptativo por faixa (média móvel + desvio
+dos últimos ~3,6 s de fluxo, z-score), ataque instantâneo e release
+curto (kick ~0,14 s, snare ~0,16 s, hat ~0,09 s):
+
+- **kick**: onset grave (fluxo 20–120 Hz no áudio real);
+- **snare**: transitório médio-agudo (1200–6000 Hz) com gate pelo kick
+  (×(1−0,6·kick)) — snare junto do kick aparece atenuado, não some;
+- **hat**: agudo (6000–14000 Hz): onset fino + componente contínua
+  (0,55×nível);
+- **bass**: grave sustentado (lowpass do nível 40–250 Hz; não pulsa com
+  o kick);
+- **vocal**: médios sustentados (300–3400 Hz), atenuados ×(1−0,45·kick).
+
+Fontes por prioridade: FFT do áudio real (fluxo explícito) > espectro de
+8 bandas do VDJ (onset estimado da subida do nível, snare/hat ×0,85) >
+low/mid/high (estimativa honesta, snare/hat ×0,5; no demo ×0,8). Sem
+FFT, não se inventa onset fino: snare/hat seguem o nível médio/agudo.
+
+### Hand (`hand.{filter,eq_low,eq_mid,eq_high,crossfader,deck_volume}`)
+
+Mãos do DJ, espelhando os campos planos v2 de mesmo nome. `filter`,
+`eq_*` e `deck_volume` vêm do **deck audível** (EQ/filter lidos a ~2 Hz
+cada na thread média; `deck_volume` idem; `crossfader` é global).
+Escala 0..1 (porcentagem/dB tolerados pelo parser): **filter 0,5 =
+neutro**, abaixo = lowpass (quanto menor, mais fechado), acima =
+highpass; **eq 0,5 ≈ flat** (0 = corte total, 1 = boost máximo);
+**crossfader 0 = deck 1, 0,5 = centro, 1 = deck 2** (escala assumida do
+VDJ, a confirmar no PC real); `deck_volume` já inclui o crossfader.
+Campo sem fonte confiável vem `null` (ex.: demo só tem `filter`).
+
+### Autocalibração (`auto_offset_ms`, `auto_offset_confidence`)
+
+Só com áudio real + grid do VDJ. Para cada onset de kick ouvido, erro =
+fase do grid naquele instante enrolada para ±meio beat, em ms.
+**Sinal: positivo = o kick soou depois do beat do grid (áudio atrasado)
+e a luz deve atrasar; o cliente SOMA `auto_offset_ms` ao offset manual.**
+Publica a mediana robusta dos últimos ~16 kicks só com ≥8 amostras e
+confiança ≥0,6 (confiança pela dispersão/IQR: IQR ~5 ms → ~0,91; fases
+aleatórias → ~0). Sem áudio real, sem kicks há >20 s ou com dispersão
+alta: `auto_offset_ms=null` (confiança continua publicada, 0..1).
+Pressupõe kick no beat do grid; kick fora do beat vira dispersão e
+derruba a confiança em vez de gerar offset errado. Troca de faixa/fonte
+zera as amostras.
+
+### Análise da faixa (`analysis.{ready,beats_to_drop,beats_to_silence,next_drop_beat}`)
+
+A thread de metadados lê `get_filepath` do deck audível (fallback
+`get_loaded_song 'fullpath'`, capability cache como os demais verbos).
+**O caminho nunca vai no payload** — só os resultados em beats. Se o
+arquivo local existir e houver decoder **sem dependência nova pesada**
+(WAV via `wave` da stdlib, sempre; MP3/FLAC/OGG via `soundfile` ou
+`miniaudio` **se já instalados** — o Bridge não instala nada por isto),
+a faixa é analisada em thread de fundo com cache por
+(path, mtime, tamanho, BPM, grid), sem travar a fusão: energia/grave por
+compasso no grid conhecido (âncora beatpos↔posição; grave 20–180 Hz via
+FFT com numpy, senão RMS total), drops prováveis = salto de grave/
+energia num downbeat (snapado no múltiplo de 4), silêncios prováveis =
+RMS muito baixo sustentado ≥1 beat. Sem decoder/arquivo/âncora
+confiável: `ready=false` e nulls (o motivo vai no log do Bridge).
+
+No payload: `next_drop_beat` (mantido visível até 0,5 beat após cruzar),
+`beats_to_drop`/`beats_to_silence` até o próximo evento previsto (0 se já
+dentro do silêncio previsto). Na máquina de estados a análise é só
+**evidência**: arma `drop_armed`/`beats_to_drop` e dispara `drop_impact`
+no beat previsto **apenas sem cue nomeado de drop** (cue nomeado sempre
+manda) e com energia ≥55 confirmando o impacto.
 
 ### Demo
 
 Ciclo coerente de 96 beats a 126 BPM, começando no buildup curto (primeiro
 drop em ~4 s): DROP→HIGH (0–16), GROOVE (16–32), BREAKDOWN (32–48),
-BUILDUP (48–64, filter abrindo), DROP→HIGH (64–80), LOW_ENERGY (80–88),
+BUILDUP (48–62, filter abrindo), **SILÊNCIO rotulado de 2 beats (62–64,
+cue "Silence")**, DROP→HIGH (64–80), LOW_ENERGY (80–88),
 BUILDUP (88–96) → drop no downbeat do ciclo. Rótulo explícito em
 `source`/`signal_quality`/`track_title`.
 
-## Contrato JSON v2 (campos novos)
+## Contrato JSON (campos novos por versão)
 
-`protocol_version=2`, `signal_quality`, `track_title`, `track_artist`,
+v2: `signal_quality`, `track_title`, `track_artist`,
 `position_s`, `remain_s`, `total_s`, `song_pos`, `crossfader`,
 `deck_volume`, `master_level`, `eq_low`, `eq_mid`, `eq_high`, `filter`
 (float ou null; filter 0,5 = neutro), `next_cue_name`,
 `beats_to_next_cue`, `beats_to_drop`, `drop_armed`, `energy_trend`
-(−1..1), `phrase_beat` (0–15), `events`, `event_seq`. Campo sem fonte
-confiável vem `null`, nunca quebra o JSON.
+(−1..1), `phrase_beat` (0–15), `events`, `event_seq`.
+
+v3: `protocol_version=3`, `silence` (bool), `instruments`
+(`{kick,snare,hat,bass,vocal}` 0..1), `hand`
+(`{filter,eq_low,eq_mid,eq_high,crossfader,deck_volume}` float ou null),
+`auto_offset_ms` (float ou null; positivo = atrasar a luz, somar ao
+offset manual), `auto_offset_confidence` (0..1), `analysis`
+(`{ready,beats_to_drop,beats_to_silence,next_drop_beat}`; nulls sem
+análise). Campo sem fonte confiável vem `null`, nunca quebra o JSON.
 
 ## Verbos do VirtualDJ: confirmados × incertos
 
@@ -134,7 +240,9 @@ master), `get_spectrum_band N` (`deck master ...`, 32 bandas padrão),
 `eq_low/eq_mid/eq_high`, `filter`, `get_time elapsed/remain/total`,
 `song_pos`, `cue_countdown` (+ `name`), `cue_pos N beats`, `cue_name N`,
 `get_title`, `get_artist`, `get_activedeck`,
-`get_song_event current|next volume`.
+`get_song_event current|next volume`, `get_filepath` /
+`get_loaded_song 'fullpath'` (caminho interno p/ análise; formato a
+confirmar no PC real, capability cache protege).
 
 **Confirmados mas não consultados** (redundantes com o beatpos ou fora do
 orçamento): `get_bpm absolute` (só referência; o grid usa o BPM com
@@ -174,10 +282,22 @@ conexão não conta — sem VirtualDJ, nada é desligado.
   da frase.
 - A auto-instalação via pip precisa de internet e permissão de escrita do
   Python; sem isso, o Bridge segue com espectro do VDJ.
+- **Análise da faixa depende de decoder**: WAV funciona sempre; MP3/FLAC
+  (formato típico da biblioteca) só com `soundfile` ou `miniaudio` já
+  instalados no PC — sem eles, `analysis.ready=false`. Instalar um dos
+  dois (`pip install soundfile`) liga a análise sem mudar o `.bat`.
+- A âncora da análise (beatpos↔posição) tem erro da ordem da latência
+  das queries; o snap no downbeat absorve erro pequeno, mas BPM errado
+  no VDJ desloca as previsões ao longo da faixa.
+- Autocalibração pressupõe kick no beat e onset de kick confiável no
+  áudio; em breakdown sem kick ela congela e expira (null) em 20 s.
+- Instrumentos sem FFT (espectro/bandas) são estimativas de nível, não
+  separação de fontes: snare/hat vêm atenuados de propósito.
 - Nada disso foi validado no PC real ainda: os testes rodam com mock do
   NetworkControlPlugin (ver abaixo). No primeiro uso real, conferir o log
-  do Bridge (verbos desligados?) e o `/health` (`signal_quality`,
-  `disabled_verbs`).
+  do Bridge (verbos desligados? análise pronta?) e o `/health`
+  (`signal_quality`, `disabled_verbs`, `analysis_ready`,
+  `auto_offset_ms`).
 
 ## Testes
 
@@ -186,7 +306,13 @@ python3 tools/test_music_engine.py
 ```
 
 Cenários sintéticos da máquina de estados (erro de timing do
-`drop_impact` medido em ms/beats), deck audível, parsers/capability e
-integração real: Bridge em demo e contra mock do VirtualDJ conferindo
-`/music`, `/health`, SSE em `/events`, campos v2 e orçamento de queries.
+`drop_impact` medido em ms/beats), deck audível, parsers/capability,
+silêncio com histerese (sem piscar no groove, mínimo, retorno forte),
+instrumentos sintéticos, autocalibração com offset conhecido (±40/−35 ms
+recuperados), análise com WAV sintético gerado no teste (drop/silêncio
+detectados; MP3 sem decoder = `ready=false`), evidência da análise na
+máquina (cue nomeado manda) e integração real: Bridge em demo e contra
+mock do VirtualDJ (fallback `get_loaded_song` → WAV sintético, drop
+previsto no beat exato, caminho ausente do payload) conferindo `/music`,
+`/health`, SSE em `/events`, campos v3 e orçamento de queries.
 Exit code 0 só se tudo passar.
