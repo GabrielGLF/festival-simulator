@@ -192,7 +192,7 @@ def vdj_thread():
     bpm_cache = {1: 0.0, 2: 0.0}
     play_cache = {1: False, 2: False}
     last_beatpos = {1: None, 2: None}
-    last_poll = {1: 0.0, 2: 0.0}
+    last_change = {1: 0.0, 2: 0.0}
     was_connected = False
     next_bpm_poll = 0.0
     next_play_poll = 0.0
@@ -214,25 +214,29 @@ def vdj_thread():
                         play_cache[deck] = playing
             decks = {}
             for deck in (1, 2):
+                t0 = time.time()
                 beatpos = _parse_float(vdj_query("deck %d get_beatpos" % deck))
-                # timestamp do instante em que a leitura CHEGOU (a fase
-                # vale para este momento; a fusao projeta ate o agora)
-                read_ts = time.time()
+                # timestamp no PONTO MEDIO da query: a fase foi amostrada
+                # em algum instante entre o pedido e a resposta; o meio
+                # corta o pior caso de atraso pela metade (auditoria
+                # mediu residuo constante de 1x a latencia da query).
+                read_ts = (t0 + time.time()) / 2.0
                 playing = play_cache[deck]
-                if beatpos is not None and last_beatpos[deck] is not None:
+                if beatpos is not None:
+                    if last_beatpos[deck] is None or \
+                            abs(beatpos - last_beatpos[deck]) > 0.001:
+                        last_change[deck] = read_ts
                     # beatpos avancando confirma tocando mesmo se o
                     # script "play" nao responder como esperado; parado
-                    # por mais de 1 s confirma pausa pelo mesmo caminho
-                    if (beatpos - last_beatpos[deck]) > 0.01:
+                    # por >300 ms confirma pausa pelo mesmo caminho
+                    if last_beatpos[deck] is not None and \
+                            (beatpos - last_beatpos[deck]) > 0.01:
                         playing = True
                         play_cache[deck] = True
-                    elif read_ts - last_poll[deck] > 1.0 and \
-                            abs(beatpos - last_beatpos[deck]) < 0.001:
+                    elif read_ts - last_change[deck] > 0.3:
                         playing = False
                         play_cache[deck] = False
-                if beatpos is not None:
                     last_beatpos[deck] = beatpos
-                    last_poll[deck] = read_ts
                 decks[deck] = {"beatpos": beatpos, "playing": bool(playing),
                                "read_ts": read_ts}
             if now >= next_bpm_poll:
@@ -498,8 +502,8 @@ def fusion_thread():
             # audivel, nao no kick de 100+ ms atras.
             beat_age_ms = max(0.0, (now - source_ts) * 1000.0)
             if playing and bpm and bpm > 20.0 and source_ts > 0:
-                advance = (now - source_ts) * bpm / 60.0
-                if 0.0 <= advance < 2.0:
+                advance = min((now - source_ts) * bpm / 60.0, 2.0)
+                if advance >= 0.0:
                     total = beat_number + phase + advance
                     beat_number = int(math.floor(total))
                     phase = total - beat_number
@@ -587,6 +591,17 @@ def fusion_thread():
 # ---------------------------------------------------------------------------
 class Handler(BaseHTTPRequestHandler):
     protocol_version = "HTTP/1.1"
+
+    def setup(self):
+        super().setup()
+        # sem Nagle: resposta pequena nao espera o delayed-ACK
+        # (auditoria mediu +40 ms no /music com conexao reutilizada)
+        try:
+            import socket as _socket
+            self.connection.setsockopt(
+                _socket.IPPROTO_TCP, _socket.TCP_NODELAY, 1)
+        except Exception:
+            pass
 
     def log_message(self, fmt, *args):  # silencia o log padrão
         pass
