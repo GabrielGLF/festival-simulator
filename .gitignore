@@ -1,0 +1,11 @@
+# Build Rust (o wasm é compilado pelo GitHub Actions)
+target/
+# Ferramentas locais da VM de desenvolvimento
+tools/
+# Pacote web gerado localmente (o site oficial sai do Actions)
+dist/
+# Pacotes de teste antigos
+*.zip
+# Registros de sincronização locais
+*.muse-github-snapshot-sync.json
+*.muse-github-snapshot-sync.json.tmp-*
