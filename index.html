@@ -125,6 +125,7 @@
       document.getElementById('hud-bpm').textContent = m.playing ? m.bpm : '--';
       document.getElementById('hud-state').textContent =
         m.silence ? 'SILÊNCIO'
+        : m.silence_stage === 1 ? 'RESPIRO'
         : m.playing ? m.state.replaceAll('_', ' ') : 'PAUSADO';
       document.getElementById('hud').classList.toggle('silence', !!m.silence);
       document.getElementById('hud-energy').style.width =
