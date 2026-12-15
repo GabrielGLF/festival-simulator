@@ -391,13 +391,17 @@ fn spawn_pyramid(
     let edge_mat = materials.add(StandardMaterial {
         base_color: Color::BLACK,
         emissive: emissive(FIELD[0], 5.5),
-        unlit: true,
+        reflectance: 0.0,
+        perceptual_roughness: 1.0,
+        fog_enabled: false,
         ..default()
     });
     let tri_mat = materials.add(StandardMaterial {
         base_color: Color::BLACK,
         emissive: emissive(FIELD[0], 7.5),
-        unlit: true,
+        reflectance: 0.0,
+        perceptual_roughness: 1.0,
+        fog_enabled: false,
         ..default()
     });
 
@@ -406,7 +410,9 @@ fn spawn_pyramid(
         base_color: Color::BLACK,
         emissive: LinearRgba::new(3.4, 3.4, 3.4, 1.0),
         emissive_texture: Some(wall_img.clone()),
-        unlit: true,
+        reflectance: 0.0,
+        perceptual_roughness: 1.0,
+        fog_enabled: false,
         ..default()
     });
     let side_img = images.add(side_texture());
@@ -484,7 +490,9 @@ fn spawn_pyramid(
                     base_color: Color::BLACK,
                     emissive: emissive(FIELD[0], 3.4),
                     emissive_texture: Some(side_img.clone()),
-                    unlit: true,
+                    reflectance: 0.0,
+                    perceptual_roughness: 1.0,
+                    fog_enabled: false,
                     ..default()
                 });
                 p.spawn((
@@ -540,7 +548,9 @@ fn spawn_pyramid(
                 let m = materials.add(StandardMaterial {
                     base_color: Color::BLACK,
                     emissive: emissive(FIELD[0], 3.6),
-                    unlit: true,
+                    reflectance: 0.0,
+                    perceptual_roughness: 1.0,
+                    fog_enabled: false,
                     ..default()
                 });
                 p.spawn((
@@ -637,7 +647,9 @@ fn spawn_pyramid(
                     let m = materials.add(StandardMaterial {
                         base_color: Color::BLACK,
                         emissive: emissive(FIELD[0], 3.6),
-                        unlit: true,
+                        reflectance: 0.0,
+                        perceptual_roughness: 1.0,
+                        fog_enabled: false,
                         ..default()
                     });
                     p.spawn((
@@ -653,8 +665,8 @@ fn spawn_pyramid(
             }
 
             // ---- feixes em leque a partir do topo da pirâmide ----
-            let cone = meshes.add(beam_cone(4.0, 58.0));
-            let cone_core = meshes.add(beam_cone(1.5, 58.0));
+            let cone = meshes.add(beam_cone(2.1, 44.0));
+            let cone_core = meshes.add(beam_cone(0.75, 44.0));
             for i in 0..9 {
                 let x = -16.0 + i as f32 * 4.0;
                 let m = materials.add(StandardMaterial {
@@ -852,8 +864,8 @@ fn pyramid_director(
         0.05
     } else {
         match st {
-            PState::Idle => 0.45,
-            PState::Low | PState::Breakdown => 0.62,
+            PState::Idle => 0.62,
+            PState::Low | PState::Breakdown => 0.78,
             PState::Groove => 0.95,
             PState::Buildup => 0.85 + energy * 0.55,
             PState::High => 1.18,
@@ -879,14 +891,14 @@ fn pyramid_director(
                 // HDR de verdade: groove ~3.2, high ~4.0, drop ~4.6+
                 // (antes 1.9 x textura 0.46 sRGB = 0.32 linear, abaixo
                 // do threshold de bloom 0.85: parede azul-marinho morta)
-                let k = 3.4 * master.max(0.75) + 0.7 * kick * master + flash_k * 1.6;
+                let k = 1.15 * master.max(0.75) + 0.25 * kick * master + flash_k * 0.55;
                 m.emissive = LinearRgba::new(k, k, k, 1.0);
             }
         }
     }
     for s in &sides {
         if let Some(mut m) = materials.get_mut(&s.mat) {
-            m.emissive = emissive(mix(col, [1.0, 1.0, 1.0], 0.10), (3.4 + 1.0 * kick) * master);
+            m.emissive = emissive(mix(col, [1.0, 1.0, 1.0], 0.10), (1.05 + 0.35 * kick) * master);
         }
     }
     // contornos / triângulo / blocos (dedupe por material)
@@ -897,19 +909,19 @@ fn pyramid_director(
         }
         seen.push(e.mat.id());
         let k = match e.kind {
-            0 => (5.5 + 2.5 * kick) * master.max(0.15),
-            1 => (7.5 + 3.0 * kick + flash_k * 3.5) * master.max(0.18),
+            0 => (2.1 + 0.9 * kick) * master.max(0.15),
+            1 => (2.9 + 1.1 * kick + flash_k * 1.3) * master.max(0.18),
             _ => {
                 // chase geométrico nos blocos, no grid; piso alto p/
                 // a treliça nunca apagar entre um pulso e outro
                 let subdiv = if st == PState::Drop || st == PState::High { 2.0 } else { 1.0 };
                 let pos = (music.beat_total * subdiv - e.phase * 0.35).fract();
                 let wave = (1.0 - pos).powi(3);
-                (2.6 + 4.6 * wave) * master
+                (1.05 + 1.9 * wave) * master
             }
         };
         if let Some(mut m) = materials.get_mut(&e.mat) {
-            let white = match e.kind { 1 => 0.78, 0 => 0.55, _ => 0.20 };
+            let white = match e.kind { 1 => 0.42, 0 => 0.24, _ => 0.10 };
             m.emissive = emissive(mix(col, [1.0, 1.0, 1.0], white), k);
         }
     }
@@ -929,8 +941,8 @@ fn pyramid_director(
         tr.rotation = Quat::from_euler(EulerRot::XYZ, tilt, 0.0, f * spread + sweep);
         if let Some(mut m) = materials.get_mut(&beam.mat) {
             let k = beam_k * master * (0.78 + 0.55 * kick);
-            m.emissive = emissive(mix(col, [1.0, 1.0, 1.0], 0.38), 3.4 * k);
-            m.base_color = Color::srgba(col[0], col[1], col[2], (0.42 * k).min(0.80));
+            m.emissive = emissive(mix(col, [1.0, 1.0, 1.0], 0.18), 2.1 * k);
+            m.base_color = Color::srgba(col[0], col[1], col[2], (0.16 * k).min(0.34));
         }
     }
     // luz real: campo de cor + rim branco sobre a multidão (silhueta)
@@ -938,23 +950,23 @@ fn pyramid_director(
         if l.idx == 0 {
             if let Some(mut light) = pl {
                 light.color = Color::srgb(col[0], col[1], col[2]);
-                light.intensity = 380_000.0 * master * (0.55 + 0.65 * energy + 0.45 * kick);
+                light.intensity = 170_000.0 * master * (0.55 + 0.65 * energy + 0.45 * kick);
             }
         } else if let Some(mut light) = sl {
             light.color = Color::srgb(col[0] * 0.4 + 0.6, col[1] * 0.4 + 0.6, col[2] * 0.4 + 0.6);
-            light.intensity = 520_000.0 * master * (0.45 + 0.55 * energy);
+            light.intensity = 240_000.0 * master * (0.45 + 0.55 * energy);
         }
     }
     for h in &haze {
         if let Some(mut m) = materials.get_mut(&h.mat) {
             m.emissive = emissive(col, 0.14 * master);
-            let a = 0.015 + 0.035 * energy * master;
+            let a = 0.006 + 0.010 * energy * master;
             m.base_color = Color::srgba(col[0], col[1], col[2], a);
         }
     }
     for g in &glow {
         if let Some(mut m) = materials.get_mut(&g.mat) {
-            m.emissive = emissive(col, 0.90 * master * (0.6 + 0.6 * kick));
+            m.emissive = emissive(col, 0.42 * master * (0.6 + 0.6 * kick));
             m.base_color = Color::srgba(col[0], col[1], col[2], 0.05 * master);
         }
     }
