@@ -25,7 +25,7 @@
     position: fixed; top: 14px; left: 14px; z-index: 5;
     font-family: system-ui, sans-serif; color: #e9e4ff;
     background: rgba(10, 4, 32, .55); border: 1px solid rgba(122,43,255,.45);
-    border-radius: 12px; padding: 10px 14px; min-width: 190px;
+    border-radius: 12px; padding: 10px 14px; min-width: 190px; max-width: 300px;
     backdrop-filter: blur(6px); user-select: none; pointer-events: none;
   }
   #hud .bpm { font-size: 30px; font-weight: 800; line-height: 1; }
@@ -33,6 +33,9 @@
   #hud .state { font-size: 13px; font-weight: 700; letter-spacing: .14em; margin-top: 4px; color: #19d3ff; }
   #hud .bar { width: 100%; height: 7px; margin-top: 8px; }
   #hud .src { font-size: 12px; opacity: .8; margin-top: 6px; }
+  #hud .track { font-size: 12px; font-weight: 600; opacity: .9; margin-top: 6px;
+    white-space: nowrap; overflow: hidden; text-overflow: ellipsis; }
+  #hud .next { font-size: 12px; font-weight: 700; color: #ffd166; opacity: .9; margin-top: 2px; }
   #hud.drop { border-color: #ff2e9a; box-shadow: 0 0 24px rgba(255,46,154,.55); }
 </style>
 </head>
@@ -48,6 +51,8 @@
   <div class="state" id="hud-state">CONECTANDO…</div>
   <div class="bar"><div id="hud-energy" style="width:0%"></div></div>
   <div class="src" id="hud-src">procurando o Festival Bridge…</div>
+  <div class="track" id="hud-track" style="display:none"></div>
+  <div class="next" id="hud-next" style="display:none"></div>
   <div class="src" id="hud-extra"></div>
   <div class="src" id="hud-offset"></div>
   <div class="src" style="opacity:.55">teclas 1-4 preset · C câmera · V ângulo<br>
@@ -62,6 +67,44 @@
   window.__festivalOffsetSet = function (v) {
     try { localStorage.setItem('festivalSyncOffsetMs', String(v)); } catch (e) {}
   };
+  // Push SSE do Festival Bridge v2 (GET /events, ~30 Hz): guarda o
+  // ultimo JSON + contador; o jogo (Rust) le a cada frame e so
+  // processa quando o contador muda. Sem SSE, o jogo cai p/ polling
+  // em /music e, sem Bridge, p/ demo interno.
+  window.__festivalMusicJson = null;
+  window.__festivalMusicSeq = 0;
+  (function () {
+    if (typeof EventSource === 'undefined') return;
+    var delay = 500, timer = null, es = null;
+    function onData(e) {
+      if (!e || !e.data) return;
+      window.__festivalMusicJson = String(e.data);
+      window.__festivalMusicSeq++;
+      delay = 500;
+    }
+    function connect() {
+      timer = null;
+      try { es = new EventSource('http://127.0.0.1:5001/events'); }
+      catch (err) { schedule(); return; }
+      es.onmessage = onData;
+      // defensivo: se o Bridge nomear o evento, onmessage nao dispara
+      es.addEventListener('music', onData);
+      es.addEventListener('music_update', onData);
+      es.onopen = function () { delay = 500; };
+      es.onerror = function () {
+        // reconexao manual com backoff simples (0,5s -> 5s)
+        try { es.close(); } catch (err) {}
+        es = null;
+        schedule();
+      };
+    }
+    function schedule() {
+      if (timer !== null) return;
+      timer = setTimeout(connect, delay);
+      delay = Math.min(delay * 2, 5000);
+    }
+    connect();
+  })();
   // Chamado pelo jogo (Rust) ~4x/s com o estado musical atual.
   window.__festivalHud = function (json) {
     try {
@@ -72,14 +115,39 @@
       document.getElementById('hud-energy').style.width =
         Math.max(0, Math.min(100, m.energy)) + '%';
       var labels = {
+        'vdj+audio': 'fonte: VirtualDJ + áudio',
+        'vdj+spectrum': 'fonte: VirtualDJ + espectro',
+        'vdj': 'fonte: VirtualDJ',
+        'virtualdj+audio': 'fonte: VirtualDJ + áudio',
+        'virtualdj+spectrum': 'fonte: VirtualDJ + espectro',
         'virtualdj': 'fonte: VirtualDJ',
-        'virtualdj+audio': 'fonte: VirtualDJ + áudio do PC',
-        'audio': 'fonte: áudio do PC',
-        'demo': 'fonte: demo do Bridge (sem VirtualDJ)',
+        'audio': 'fonte: áudio',
+        'demo': 'fonte: demo',
         'demo interno': 'fonte: demo interno — Bridge não encontrado'
       };
       document.getElementById('hud-src').textContent =
-        labels[m.source] || ('fonte: ' + m.source);
+        (m.source === 'demo interno' ? labels[m.source]
+          : labels[m.quality] || labels[m.source]) || ('fonte: ' + m.source);
+      // faixa atual (curta, so quando o Bridge sabe)
+      var track = [m.artist, m.title].filter(Boolean).join(' — ');
+      if (track.length > 48) track = track.slice(0, 47) + '…';
+      var trackEl = document.getElementById('hud-track');
+      trackEl.textContent = track;
+      trackEl.style.display = track ? '' : 'none';
+      // contagem discreta: drop a <=32 beats, senao proximo cue
+      var beats = (m.countdown != null) ? m.countdown : m.beats_to_drop;
+      var next = '';
+      if (beats != null && beats > 0 && beats <= 32) {
+        var n = Math.ceil(beats);
+        next = 'drop em ' + n + (n === 1 ? ' beat' : ' beats');
+      } else if (m.next_cue) {
+        next = 'próximo cue: ' + m.next_cue;
+        if (m.cue_beats != null && m.cue_beats > 0)
+          next += ' em ' + Math.ceil(m.cue_beats) + ' beats';
+      }
+      var nextEl = document.getElementById('hud-next');
+      nextEl.textContent = next;
+      nextEl.style.display = next ? '' : 'none';
       document.getElementById('hud').classList.toggle('drop', !!m.drop);
       document.getElementById('hud-extra').textContent = m.extra || '';
       document.getElementById('hud-offset').textContent =
