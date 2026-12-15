@@ -44,6 +44,7 @@ use bevy::render::render_resource::{Extent3d, TextureDimension, TextureFormat};
 use std::f32::consts::PI;
 
 use crate::music::Music;
+use crate::pyramid::{ModeState, VisualMode};
 use crate::{BeamPivot, BlinderMat, LedPulseMat, ScreenMat, WashLight};
 
 // ================= presets de gênero =================
@@ -977,6 +978,7 @@ fn light_director(
     keys: Res<ButtonInput<KeyCode>>,
     mut music: ResMut<Music>,
     mut show: ResMut<LightShow>,
+    mode: Res<ModeState>,
 ) {
     let dt = time.delta_secs().min(0.05);
     let now = time.elapsed_secs();
@@ -1053,12 +1055,14 @@ fn light_director(
     }
     show.last_bar = bar;
 
-    // HUD: preset + câmera
+    // HUD: modo visual + preset + câmera (Fase 7: tecla 5/P alterna)
+    let pyr = mode.mode == VisualMode::Pyramid;
     let extra = format!(
-        "{} · câmera {}: {}",
+        "{} · {} · câmera {}: {}",
+        if pyr { "modo Pirâmide (5/P volta)" } else { "modo Festival (5/P pirâmide)" },
         PRESETS[show.preset].name,
         if show.cam_auto { "auto" } else { "manual" },
-        SHOT_NAMES[show.cam_shot]
+        if pyr { PYR_SHOT_NAMES[show.cam_shot] } else { SHOT_NAMES[show.cam_shot] }
     );
     if music.hud_extra != extra {
         music.hud_extra = extra;
@@ -1070,6 +1074,7 @@ fn beams_and_lasers(
     time: Res<Time>,
     music: Res<Music>,
     show: Res<LightShow>,
+    mode: Res<ModeState>,
     mut beams: Query<
         (&BeamPivot, &mut Transform),
         (Without<LaserPivot>, Without<BeamSpot>, Without<LaserSpot>),
@@ -1090,6 +1095,7 @@ fn beams_and_lasers(
     let energy = show.smooth_energy;
     let preset = &PRESETS[show.preset];
     let kick = kick_env(&music);
+    let rig_k = if mode.mode == VisualMode::Pyramid { 0.0 } else { 1.0 };
 
     // parâmetros por estado: (taxa do balanço em ciclos/beat, amplitude,
     // inclinação, intensidade)
@@ -1157,7 +1163,7 @@ fn beams_and_lasers(
             _ => ((music.bar() / 4).rem_euclid(4) as usize + beam.idx) % 4,
         };
         let c = show.palette[ci];
-        let k = beam_k * (0.75 + 0.55 * kick);
+        let k = beam_k * rig_k * (0.75 + 0.55 * kick);
         if beam.idx < 26 {
             beam_state[beam.idx] = (
                 c,
@@ -1287,7 +1293,7 @@ fn beams_and_lasers(
         let tilt = 0.88 + (mt * PI * 0.25 + i * 0.8).sin() * 0.16;
         tr.rotation = Quat::from_euler(EulerRot::XYZ, tilt, 0.0, yaw);
         let c = show.palette[(laser.idx + music.bar().rem_euclid(4) as usize) % 4];
-        let k = laser_k * (0.80 + 0.45 * kick);
+        let k = laser_k * rig_k * (0.80 + 0.45 * kick);
         let kn = k.clamp(0.0, 1.2);
         // núcleo fino bem quente + glow de dispersão em volta
         set_additive(&mut materials, &laser.mat, c, 3.4 * k, 0.55 * kn, color_k);
@@ -1344,6 +1350,7 @@ fn led_chase_and_blinders(
     time: Res<Time>,
     music: Res<Music>,
     show: Res<LightShow>,
+    mode: Res<ModeState>,
     leds: Query<&LedPulseMat>,
     blinders: Query<&BlinderMat>,
     halos: Query<&BlinderHalo>,
@@ -1478,7 +1485,9 @@ fn led_chase_and_blinders(
         let strobe_boost = if strobe_on { strobe_wave * 0.9 } else { 0.0 };
         // joelho suave: energia entra com curva, sem estourar o chão
         // (o PointLight já tem falloff físico com a distância)
+        let wash_k = if mode.mode == VisualMode::Pyramid { 0.16 } else { 1.0 };
         light.intensity = w.base_intensity
+            * wash_k
             * (0.62 + 0.75 * energy.powf(1.3) + blinder_boost + strobe_boost);
     }
 
@@ -1524,10 +1533,14 @@ fn screen_procedural(
     time: Res<Time>,
     music: Res<Music>,
     mut show: ResMut<LightShow>,
+    mode: Res<ModeState>,
     q: Query<&ScreenMat>,
     mut materials: ResMut<Assets<StandardMaterial>>,
     mut images: ResMut<Assets<Image>>,
 ) {
+    if mode.mode == VisualMode::Pyramid {
+        return; // telão do festival escondido atrás da parede LED
+    }
     let st = show_state(&music, &show);
     // brilho do conteúdo pulsa com o grave/kick (geometria parada)
     let k = if music.playing {
@@ -1652,12 +1665,25 @@ fn fx_particles(
     time: Res<Time>,
     music: Res<Music>,
     mut show: ResMut<LightShow>,
+    mode: Res<ModeState>,
     mut particles: Query<(&mut Particle, &mut Transform, &mut Visibility)>,
     mut jets: Query<(&Co2Jet, &mut Transform, &mut Visibility), Without<Particle>>,
     mut materials: ResMut<Assets<StandardMaterial>>,
 ) {
     let dt = time.delta_secs().min(0.05);
     let t = time.elapsed_secs();
+    if mode.mode == VisualMode::Pyramid {
+        show.pending_confetti = false;
+        show.pending_fireworks = false;
+        for (mut p, _, mut vis) in &mut particles {
+            p.life = 0.0;
+            *vis = Visibility::Hidden;
+        }
+        for (_, _, mut vis) in &mut jets {
+            *vis = Visibility::Hidden;
+        }
+        return;
+    }
 
     // --- spawn confete (canhões na frente do palco) ---
     if show.pending_confetti {
@@ -1794,6 +1820,30 @@ const SHOTS: [(Vec3, Vec3); 6] = [
     // aerea ampla
     (Vec3::new(0.0, 27.0, 50.0), Vec3::new(0.0, 11.0, -30.0)),
 ];
+/// Fase 7: ângulos nomeados por posição de plateia (modo Pirâmide),
+/// mesmos índices do Camera Director (0 frontal ... 5 ampla).
+const PYR_SHOTS: [(Vec3, Vec3); 6] = [
+    // pista (frontal ampla, multidão em silhueta na base)
+    (Vec3::new(0.0, 6.0, 40.0), Vec3::new(0.0, 15.0, -30.0)),
+    // grade lateral esquerda
+    (Vec3::new(-26.0, 4.5, 2.0), Vec3::new(0.0, 14.0, -30.0)),
+    // balcão (alto, sobre a multidão)
+    (Vec3::new(0.0, 24.0, 30.0), Vec3::new(0.0, 11.0, -30.0)),
+    // cabine (close no topo da pirâmide)
+    (Vec3::new(11.0, 19.5, -8.0), Vec3::new(0.0, 18.2, -28.0)),
+    // grade lateral direita
+    (Vec3::new(26.0, 4.5, 2.0), Vec3::new(0.0, 14.0, -30.0)),
+    // arena (ampla, parede inteira)
+    (Vec3::new(0.0, 20.0, 58.0), Vec3::new(0.0, 14.0, -32.0)),
+];
+const PYR_SHOT_NAMES: [&str; 6] = [
+    "pista",
+    "grade esq",
+    "balcão",
+    "cabine",
+    "grade dir",
+    "arena",
+];
 const SHOT_NAMES: [&str; 6] = [
     "frontal",
     "lateral esq",
@@ -1812,6 +1862,7 @@ fn camera_director(
     time: Res<Time>,
     music: Res<Music>,
     mut show: ResMut<LightShow>,
+    mode: Res<ModeState>,
     mut q: Query<&mut Transform, With<Camera3d>>,
 ) {
     let dt = time.delta_secs().min(0.05);
@@ -1842,7 +1893,11 @@ fn camera_director(
         }
     }
 
-    let (mut to_pos, to_look) = SHOTS[show.cam_shot];
+    let (mut to_pos, to_look) = if mode.mode == VisualMode::Pyramid {
+        PYR_SHOTS[show.cam_shot]
+    } else {
+        SHOTS[show.cam_shot]
+    };
     // deriva lenta dentro do plano (sem respirar no beat)
     to_pos.x += (t * 0.055).sin() * 1.6;
     to_pos.y += (t * 0.037).sin() * 0.5;
