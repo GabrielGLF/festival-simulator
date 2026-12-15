@@ -31,6 +31,13 @@
 //! lateralmente, eq_low manda em asas/blinders, deck_volume no
 //! master. Ganhos calibrados p/ neutro = visual da Fase 8.2.
 //!
+//! Fase 10 (frente B) — lasers musicais: figuras geométricas por
+//! segmento de compasso/frase no grid (leque/varredura/túnel/X/
+//! paralelos/onda/scan), morph que pousa a figura no downbeat,
+//! envelope com respiro entre beats e chimbal só ± brilho. Ver
+//! laser_figure_at. O leque da Pirâmide segue a mesma coreografia
+//! em pyramid.rs.
+//!
 //! Fase 5 — luz volumétrica SEM shader customizado (decisão de risco:
 //! WESL/WebGL2 do Bevy 0.20 sem poder compilar aqui; o caminho abaixo
 //! entrega o mesmo visual com primitivas do StandardMaterial):
@@ -297,8 +304,6 @@ struct LightShow {
     cam_from_look: Vec3,
     cam_trans: f32,
     cam_since_beat: f32,
-    screen_timer: f32,
-    screen_beat: i64,
 }
 
 impl Default for LightShow {
@@ -336,8 +341,6 @@ impl Default for LightShow {
             cam_from_look: SHOTS[0].1,
             cam_trans: 1.0,
             cam_since_beat: 0.0,
-            screen_timer: 0.0,
-            screen_beat: i64::MIN,
         }
     }
 }
@@ -1487,10 +1490,13 @@ fn light_director(
         }
         _ => 0.0,
     };
-    // silêncio: corte dramático p/ piloto de 3% em ~40 ms
+    // silêncio em dois estágios (Fase 10): respiro dimma p/ 35%
+    // suave (~200 ms), blackout estrutural corta p/ piloto de 3%
     {
-        let target = if music.silence { 0.03 } else { 1.0 };
-        let rate = if target < show.silence_k { 25.0 } else { 14.0 };
+        let target = match music.silence_stage { 2 => 0.03, 1 => 0.35, _ => 1.0 };
+        let rate = if target < show.silence_k {
+            if music.silence_stage >= 2 { 25.0 } else { 5.0 }
+        } else { 14.0 };
         show.silence_k += (target - show.silence_k) * (1.0 - (-dt * rate).exp());
     }
     // master: blackout pré-drop x silêncio x mão do DJ
@@ -1529,6 +1535,309 @@ fn light_director(
     );
     if music.hud_extra != extra {
         music.hud_extra = extra;
+    }
+}
+
+// ================= Fase 10: coreografia de lasers =================
+// O laser antigo era um seno contínuo com fase por par (no drop,
+// 1 ciclo/beat) + gate rotativo desligando linhas no meio da
+// figura + chimbal cintilando tudo: lia como cintilação aleatória,
+// não como sincronia (feedback do Gabriel). Agora o laser é
+// COREOGRAFIA no grid: figuras geométricas (leque, varredura,
+// túnel, X, paralelos, onda, scan) que vivem por segmento de
+// compasso/frase travado no beat_total calibrado, trocam em
+// fronteira de compasso/frase com morph nos últimos ~0,35-1 beat
+// (a figura nova CHEGA formada no downbeat, como o campo de cor),
+// e variam por frase (sequência curada + direção/largura por
+// segmento: nada igual por 32 beats). Densidade é a figura
+// (pares espelhados fixos por padrão/estado), não gate rotativo.
+// Intensidade tem envelope musical (ataque no beat, respiro entre
+// beats); chimbal só modula brilho ±, nunca move nem cintila.
+
+#[derive(Clone, Copy, PartialEq)]
+enum LaserPattern {
+    Fan,
+    Sweep,
+    Tunnel,
+    CrossX,
+    Parallel,
+    Wave,
+    Scan,
+}
+
+struct LaserFigure {
+    target: Vec3,
+    /// 0 = fora da figura (apagado de verdade), 1 = na figura.
+    gate: f32,
+    /// Multiplicador de intensidade próprio do padrão (pulso dos
+    /// paralelos, brilho viajante da onda); 1 nos demais.
+    pulse: f32,
+}
+
+/// (duração do segmento em beats, morph antes da fronteira,
+/// sequência de padrões). Groove/breakdown trocam por frase
+/// (16 beats), high a cada 2 compassos, buildup/drop a cada
+/// compasso — a troca acelera com a energia, sempre no grid.
+fn laser_segment(st: Show) -> (f32, f32, &'static [LaserPattern]) {
+    use LaserPattern::*;
+    match st {
+        Show::Idle => (32.0, 2.0, &[Scan, Fan]),
+        Show::Low => (16.0, 1.0, &[Scan, Fan, Sweep, Fan]),
+        Show::Breakdown => (16.0, 1.0, &[Scan, Fan, Scan, Tunnel]),
+        Show::Groove => (16.0, 0.5, &[Fan, CrossX, Sweep, Parallel]),
+        Show::Buildup => (
+            4.0,
+            0.35,
+            &[Fan, CrossX, Sweep, Tunnel, Fan, Wave, CrossX, Parallel],
+        ),
+        Show::High => (8.0, 0.5, &[CrossX, Fan, Wave, Sweep, Tunnel, Parallel]),
+        Show::Drop => (
+            4.0,
+            0.35,
+            &[Parallel, CrossX, Fan, Sweep, Tunnel, Wave, CrossX, Fan],
+        ),
+    }
+}
+
+/// Pares espelhados ativos na figura (pair 0 = externo, 5 =
+/// interno). Groove contido (2 pares = 4 linhas elegantes),
+/// breakdown com scan mais presente mas dim, drop explosivo mas
+/// legível (4 pares = 8 linhas numa figura só, sem sopa). O túnel
+/// usa os 6 pares (anel) com gate reduzido por linha. Buildup
+/// ganha o 4º par na segunda metade da frase, no grid.
+fn laser_pairs(st: Show, seg: i64, pat: LaserPattern) -> usize {
+    if pat == LaserPattern::Tunnel {
+        return 6;
+    }
+    match st {
+        Show::Idle | Show::Low => 2,
+        Show::Breakdown => 3,
+        Show::Groove => {
+            if pat == LaserPattern::Wave {
+                3
+            } else {
+                2
+            }
+        }
+        Show::Buildup => {
+            if seg.rem_euclid(4) >= 2 {
+                4
+            } else {
+                3
+            }
+        }
+        Show::High => 3,
+        Show::Drop => 4,
+    }
+}
+
+fn laser_pair_active(pairs: usize, pair: usize) -> bool {
+    match pairs {
+        2 => pair == 0 || pair == 3,
+        3 => pair % 2 == 0, // 0, 2, 4: espaçamento uniforme
+        4 => matches!(pair, 0 | 2 | 3 | 5),
+        _ => true,
+    }
+}
+
+/// Período do movimento interno do padrão, em beats: lento e
+/// preciso no groove/breakdown, 1-2 compassos no drop/buildup.
+fn laser_period(pat: LaserPattern, st: Show) -> f32 {
+    use LaserPattern::*;
+    match (pat, st) {
+        (Fan, Show::Drop | Show::Buildup) => 4.0,
+        (Fan, Show::High) => 8.0,
+        (Fan, Show::Groove) => 8.0, // abre em 1 compasso, fecha em 1
+        (Fan, _) => 32.0,           // frase inteira abrindo/fechando
+        (Sweep, Show::Drop | Show::Buildup) => 4.0,
+        (Sweep, Show::High) => 8.0,
+        (Sweep, Show::Groove) => 16.0,
+        (Sweep, _) => 32.0,
+        (CrossX, Show::Drop | Show::Buildup) => 4.0,
+        (CrossX, Show::High) => 8.0,
+        (CrossX, _) => 16.0,
+        (Wave, Show::Drop | Show::Buildup) => 2.0,
+        (Wave, _) => 4.0,
+        (Tunnel, Show::Drop | Show::Buildup) => 16.0, // 1/4 de volta/compasso
+        (Tunnel, Show::High) => 32.0,
+        (Tunnel, _) => 64.0,
+        (Scan, _) => 32.0,
+        (Parallel, _) => 32.0,
+    }
+}
+
+/// Uma figura num instante do segmento. `local` é beats desde o
+/// início do segmento (pode ser levemente negativo no morph de
+/// entrada, p/ a figura já vir se formando). Toda variação é
+/// função determinística do segmento: direção espelha a cada 2
+/// segmentos e largura/profundidade variam por hash do segmento,
+/// então a mesma figura nunca volta igual dentro de 32 beats.
+#[allow(clippy::too_many_arguments)]
+fn laser_pattern_figure(
+    pat: LaserPattern,
+    st: Show,
+    energy: f32,
+    depth: f32,
+    seg: i64,
+    local: f32,
+    idx: usize,
+    u: f32,
+    pair: usize,
+) -> LaserFigure {
+    use LaserPattern::*;
+    let amp = match st {
+        Show::Idle => 0.50,
+        Show::Low => 0.60,
+        Show::Breakdown => 0.70,
+        Show::Groove => 0.85,
+        Show::Buildup => 0.80 + energy * 0.45,
+        Show::High => 1.00,
+        Show::Drop => 1.10,
+    };
+    let dir = if seg.rem_euclid(4) >= 2 { -1.0 } else { 1.0 };
+    let width_var = 0.92 + 0.16 * hash01(seg as f32 * 3.71 + 1.3);
+    let zbase = depth + 10.0 + (hash01(seg as f32 * 7.13 + 4.1) - 0.5) * 4.0;
+    let period = laser_period(pat, st);
+    let phase = local.rem_euclid(1.0);
+    let beat_env = (-phase * 5.5).exp(); // ataque no beat calibrado
+    let pairs = laser_pairs(st, seg, pat);
+    let mut gate = if laser_pair_active(pairs, pair) { 1.0 } else { 0.0 };
+    let mut pulse = 1.0;
+    let target = match pat {
+        Fan => {
+            // leque: aberto no downbeat do ciclo, fecha no meio,
+            // reabre no próximo — largura é o gesto, simétrico
+            let open = 0.5 + 0.5 * (local / period * PI * 2.0).cos();
+            let w = (3.0 + (30.0 * amp * width_var - 3.0) * open) * u;
+            Vec3::new(
+                w,
+                9.0 + (1.7 - 9.0) * open, // fechado: estrela alta; aberto: na pista
+                2.0 + (zbase + u.abs() * 4.0 - 2.0) * open,
+            )
+        }
+        Sweep => {
+            // varredura lateral: o leque inteiro translada junto,
+            // extremo num lado no downbeat, no outro meio ciclo
+            let off = dir * 13.0 * amp * (local / period * PI * 2.0).cos();
+            Vec3::new(
+                u * 19.0 * amp * width_var + off,
+                2.2 + (1.0 - u.abs()) * 2.0,
+                zbase + u.abs() * 3.0,
+            )
+        }
+        Tunnel => {
+            // anel sobre a pista girando devagar no grid; o raio
+            // respira no kick (expande no beat, recolhe entre)
+            gate *= 0.80; // 12 linhas: cada uma um pouco mais dim
+            let punch = match st {
+                Show::Drop | Show::Buildup => 0.16,
+                Show::High => 0.12,
+                _ => 0.05,
+            };
+            let r = 10.5 * amp * width_var * (1.0 - punch + punch * beat_env);
+            let th = idx as f32 / 12.0 * PI * 2.0
+                + dir * (local / period) * PI * 2.0
+                + seg as f32 * 0.7;
+            Vec3::new(
+                th.cos() * r * 1.35,
+                8.5 + th.sin() * r * 0.62,
+                zbase + 8.0,
+            )
+        }
+        CrossX => {
+            // tesoura: X simétrico abrindo/fechando devagar; o
+            // cruzamento fica alto e fundo (inner mais alto/fundo)
+            let w = 25.0 * amp * width_var
+                * (0.72 + 0.28 * (local / period * PI * 2.0).cos());
+            Vec3::new(
+                -u * w,
+                1.7 + (1.0 - u.abs()) * 3.5,
+                zbase + (1.0 - u.abs()) * 6.0 - u.abs() * 2.0,
+            )
+        }
+        Parallel => {
+            // paralelos quase parados (deriva lentíssima); quem
+            // fala é o pulso: ataque no kick, respiro fundo entre
+            // beats, pares alternando ênfase a cada beat no
+            // high/drop — tudo travado no grid, nada cintila
+            let floor_p = match st {
+                Show::Drop => 0.38,
+                Show::High | Show::Buildup => 0.50,
+                _ => 0.65,
+            };
+            pulse = floor_p + (1.0 - floor_p) * beat_env.powf(1.4);
+            if matches!(st, Show::Drop | Show::High) {
+                let beat = local.floor() as i64;
+                if (pair as i64 + beat).rem_euclid(2) == 1 {
+                    pulse *= 0.55;
+                }
+            }
+            Vec3::new(
+                u * 22.0 * amp * width_var
+                    + dir * 2.0 * (local / period * PI * 2.0).sin(),
+                2.0,
+                zbase + 4.0,
+            )
+        }
+        Wave => {
+            // onda viajante pelos pares, velocidade travada em
+            // subdivisão do beat (período 2-4 beats): fase por par
+            // é coreografia porque o relógio é o grid
+            let w = (local / period * PI * 2.0) - pair as f32 * 1.05;
+            pulse = 0.80 + 0.30 * w.sin().max(0.0);
+            Vec3::new(
+                u * 21.0 * amp * width_var + dir * 7.0 * amp * w.sin(),
+                2.5 + 1.8 * (w + PI / 2.0).sin(),
+                zbase + 2.0,
+            )
+        }
+        Scan => {
+            // scan lento do breakdown: feixe estreito e baixo
+            // varrendo a pista de um lado ao outro por frase
+            let off = dir * 16.0 * (local / period * PI * 2.0).cos();
+            Vec3::new(u * 9.0 * width_var + off, 2.4, zbase + 6.0)
+        }
+    };
+    LaserFigure { target, gate, pulse }
+}
+
+/// Figura no tempo musical `mt`, com morph p/ a figura do próximo
+/// segmento nos últimos beats antes da fronteira: alvo, gate e
+/// pulso interpolam e a figura nova pousa formada no downbeat.
+fn laser_figure_at(
+    st: Show,
+    energy: f32,
+    depth: f32,
+    mt: f32,
+    idx: usize,
+    u: f32,
+    pair: usize,
+) -> LaserFigure {
+    let (len, morph, seq) = laser_segment(st);
+    let seg = (mt / len).floor() as i64;
+    let local = mt - seg as f32 * len;
+    let pat = seq[seg.rem_euclid(seq.len() as i64) as usize];
+    let cur = laser_pattern_figure(pat, st, energy, depth, seg, local, idx, u, pair);
+    if local <= len - morph {
+        return cur;
+    }
+    let next_pat = seq[(seg + 1).rem_euclid(seq.len() as i64) as usize];
+    let next = laser_pattern_figure(
+        next_pat,
+        st,
+        energy,
+        depth,
+        seg + 1,
+        local - len,
+        idx,
+        u,
+        pair,
+    );
+    let k = smooth01(len - morph, len, local);
+    LaserFigure {
+        target: cur.target.lerp(next.target, k),
+        gate: cur.gate + (next.gate - cur.gate) * k,
+        pulse: cur.pulse + (next.pulse - cur.pulse) * k,
     }
 }
 
@@ -1820,57 +2129,87 @@ fn beams_and_lasers(
         };
     }
 
-    // lasers: mesmo leque cruzado dos moving heads (rodada 3 — o
-    // Euler antigo também apontava pra dentro do palco), um pouco
-    // mais largo/fundo e varrendo mais rápido; intensidade por estado
-    // RODADA 5: laser_k -35..-43% por estado E subconjunto
-    // rotativo (density dos 12, pares espelhados): groove ~3
-    // linhas, high ~5, drop ~6 — nunca as 12 convergindo juntas.
-    let (laser_rate, laser_sweep, laser_k, laser_density, laser_period) = match st {
-        Show::Idle => (0.06, 2.0, 0.08, 0.17, 16.0),
-        Show::Low | Show::Breakdown => (0.125, 3.0, 0.16, 0.17, 16.0),
-        Show::Groove => (0.25, 6.0, 0.48, 0.17, 8.0),
-        Show::Buildup => (
-            0.25 + energy * 0.5,
-            6.0 + energy * 4.0,
-            0.38 + energy * 0.38,
-            0.25,
-            4.0,
-        ),
-        Show::High => (0.50, 8.0, 0.72, 0.33, 8.0),
-        Show::Drop => (1.0, 9.0, 0.92, 0.42, 4.0),
+    // ---- lasers: coreografia no grid (Fase 10) ----
+    // Figuras por segmento de compasso/frase (laser_figure_at),
+    // envelope musical com respiro entre beats e chimbal só como
+    // modulação ± de brilho. Densidade/intensidade por estado:
+    // groove contido (4 linhas), breakdown scan dim e presente,
+    // buildup trocando de figura a cada compasso e abrindo com a
+    // energia, drop 8 linhas numa figura legível por compasso.
+    // (laser_k base, piso do envelope entre beats)
+    let (laser_k, env_floor) = match st {
+        Show::Idle => (0.10, 0.85),
+        Show::Low => (0.16, 0.80),
+        Show::Breakdown => (0.26, 0.78),
+        Show::Groove => (0.48, 0.55),
+        Show::Buildup => (0.36 + energy * 0.40, 0.62 - energy * 0.25),
+        Show::High => (0.72, 0.45),
+        Show::Drop => (0.90, 0.34),
     };
-    // hat cintila os lasers; eq_high fechado apaga o brilho
+    // sem música o beat_total congela: deriva ambiente lenta só
+    // p/ o idle não virar foto; tocando, o relógio é o grid
+    let laser_mt = if music.playing { mt } else { t * 0.30 };
+    let (seg_len, _, _) = laser_segment(st);
+    let laser_seg = (laser_mt / seg_len).floor() as i64;
+    // dramaturgia de frase: buildup cresce dentro da frase, drop
+    // pousa mais forte no 1º compasso e no último (do acento)
+    let phrase_k = match st {
+        Show::Buildup => 0.90 + 0.10 * laser_seg.rem_euclid(4) as f32,
+        Show::Drop => match laser_seg.rem_euclid(4) {
+            0 => 1.05,
+            3 => 1.12,
+            _ => 1.0,
+        },
+        _ => 1.0,
+    };
+    // envelope: ataque instantâneo no beat calibrado, respiro até
+    // o piso do estado; kick do instrumento reforça, chimbal só
+    // tinge o brilho ±10% (nunca cintila nem move a figura)
+    let env = env_floor + (1.0 - env_floor) * kick.powf(1.3);
+    let hat_k = 1.0 + 0.14 * (hat_i - 0.30);
     let laser_k = laser_k * preset.laser_k * master * (1.0 + 0.7 * impact)
-        * (0.85 + 0.45 * hat_i) * music.hand.eq_high_k();
+        * phrase_k * env * (0.90 + 0.25 * kick_i) * hat_k
+        * music.hand.eq_high_k();
     // (cor, intensidade, posição, direção) por laser p/ o impacto
     let mut laser_state: [([f32; 3], f32, Vec3, Vec3); 12] =
         [([0.0; 3], 0.0, Vec3::ZERO, Vec3::NEG_Y); 12];
     for (laser, mut tr) in &mut lasers {
-        // mira cruzada simétrica, variação por par espelhado
         let pos = tr.translation;
         let u = (pos.x / 22.0).clamp(-1.0, 1.0);
-        let pair = (pos.x.abs() * 0.25).round();
-        let stagger = hash01(pair * 11.3 + 3.1) - 0.5;
-        let sweep = (mt * PI * laser_rate * 2.0 + pair * 0.5).sin() * laser_sweep;
-        let target = Vec3::new(
-            flip * (-u * (spread + 8.0) + sweep),
-            1.7,
-            depth + 8.0 + stagger * 12.0 - u.abs() * 6.0,
-        );
+        let pair = laser.idx.min(11 - laser.idx);
+        let fig = laser_figure_at(st, energy, depth, laser_mt, laser.idx, u, pair);
+        let mut target = fig.target;
+        // pré-drop: a figura converge p/ uma estrela estreita
+        // sobre a pista antes do blackout (master apaga no fim)
+        if show.pre_drop > 0.0 {
+            target = target.lerp(
+                Vec3::new(u * 3.0, 7.0, 4.0),
+                show.pre_drop * 0.85,
+            );
+        }
         let dir = (target - pos).normalize();
         tr.rotation = Quat::from_rotation_arc(Vec3::NEG_Y, dir);
-        // monocromático estrito (rodada 5): laser só na cor do
-        // campo; Fase 9: só o gradiente do crossfader tinge o lado
-        let c = mix(field, accent, music.hand.gradient(u) * 0.8);
-        let pair_idx = laser.idx.min(11 - laser.idx) as f32;
-        let gate = rotating_gate(
-            (pair_idx * 0.381_966).fract(),
-            mt,
-            laser_period,
-            laser_density,
+        // cor do campo do momento; gradiente do crossfader tinge
+        // o lado audível e o par externo ganha o acento só no
+        // compasso de acento (último da frase no drop/buildup,
+        // segunda metade da frase no high) — pousa no downbeat
+        let accent_k = match st {
+            Show::Drop if laser_seg.rem_euclid(4) == 3 => match pair {
+                0 => 1.0,
+                1 => 0.35,
+                _ => 0.0,
+            },
+            Show::Buildup if laser_seg.rem_euclid(4) == 3 && pair == 0 => 0.55,
+            Show::High if laser_seg.rem_euclid(2) == 1 && pair == 0 => 0.60,
+            _ => 0.0,
+        };
+        let c = mix(
+            field,
+            accent,
+            (music.hand.gradient(u) * 0.8 + accent_k).clamp(0.0, 1.0),
         );
-        let k = laser_k * rig_k * gate * (0.82 + 0.28 * kick + 0.30 * kick_i);
+        // silêncio: rig_k = 0 apaga de verdade (sem piloto)
+        let k = laser_k * rig_k * fig.gate * fig.pulse;
         let ks = soft_k(k);
         let kn = ks.clamp(0.0, 1.4);
         // núcleo fino saturado + glow de dispersão. RODADA 6:
@@ -2215,26 +2554,24 @@ fn led_chase_and_blinders(
     }
 }
 
-// ================= telão procedural =================
+// ================= telão: só o emissivo =================
+// Fase 10 (frente C): o conteúdo do telão tem um escritor único —
+// o repertório de programas em main.rs (screen_grid/
+// draw_screen_graphic, PostUpdate). O antigo draw_screen daqui
+// (sol synthwave) foi removido; aqui fica só o emissivo HDR que
+// pulsa com grave/kick (o stage_glow do main.rs reaplica o piso
+// dele depois, então este valor é só o de partida do frame).
 fn screen_procedural(
-    time: Res<Time>,
     music: Res<Music>,
-    mut show: ResMut<LightShow>,
+    show: Res<LightShow>,
     mode: Res<ModeState>,
     q: Query<&ScreenMat>,
     mut materials: ResMut<Assets<StandardMaterial>>,
-    mut images: ResMut<Assets<Image>>,
 ) {
     if mode.mode == VisualMode::Pyramid {
         return; // telão do festival escondido atrás da parede LED
     }
     let st = show_state(&music, &show);
-    // telão protagonista: emissivo HDR pulsa com o grave/kick,
-    // apaga no blackout pré-drop e explode no impacto
-    // rodada 4: telão ~-20/-35% — protagonista legível (conteúdo
-    // visível), não retângulo clipado somando com os feixes
-    // rodada 5: telão -30% (conteúdo legível, não retângulo
-    // clipado somando com os feixes na frente do palco)
     let k = if music.silence {
         0.30 // telão quase preto: só o contorno do grafismo
     } else if music.playing {
@@ -2246,123 +2583,11 @@ fn screen_procedural(
     } else {
         1.10
     };
-    show.screen_timer -= time.delta_secs();
-    // 8.2: redraw imediato na virada do beat (texto/estado pop no
-    // downbeat, nao ate 50 ms depois no timer de 20 Hz)
-    let beat_now = music.beat_total.floor() as i64;
-    let redraw = show.screen_timer <= 0.0 || beat_now != show.screen_beat;
-    if redraw {
-        show.screen_timer = 0.05;
-        show.screen_beat = beat_now;
-    }
     for s in &q {
         if let Some(mut m) = materials.get_mut(&s.mat) {
             m.emissive = LinearRgba::new(k, k, k, 1.0);
         }
-        if redraw {
-            if let Some(mut img) = images.get_mut(&s.image) {
-                img.data = Some(draw_screen(&music, &show, st));
-            }
-        }
     }
-}
-
-/// Desenha o conteúdo do telão (512x256, mesmo tamanho da textura
-/// original): sol synthwave que respira com o grave, grade rolando no
-/// grid do beat, raios no drop, brilhos com o agudo, equalizador com
-/// as bandas. Cena muda por estado; paleta segue o preset/frase.
-fn draw_screen(music: &Music, show: &LightShow, st: Show) -> Vec<u8> {
-    let (w, h) = (512u32, 256u32);
-    // rodada 5: telão no campo monocromático do momento (fundo/
-    // sol = campo, raios/grade/EQ = acento) — gira junto com os
-    // feixes por frase em vez de ficar na paleta fixa do preset
-    let (field, accent) = field_colors(show, music, st);
-    let pal = [field, accent, field, accent];
-    let mt = music.beat_total;
-    let kick = kick_env(music);
-    let mut data = Vec::with_capacity((w * h * 4) as usize);
-    let dark = [pal[2][0] * 0.16, pal[2][1] * 0.10, pal[2][2] * 0.30];
-    for y in 0..h {
-        for x in 0..w {
-            let u = x as f32 / w as f32;
-            let v = 1.0 - y as f32 / h as f32; // textura inverte: 0 = topo
-            // fundo em gradiente da paleta
-            let mut c = if v < 0.62 {
-                mix(dark, pal[0], (v / 0.62) * 0.85)
-            } else {
-                mix([0.03, 0.0, 0.12], [0.01, 0.0, 0.05], (v - 0.62) / 0.38)
-            };
-            // raios radiais no drop/high, girando no grid
-            if st == Show::Drop || st == Show::High {
-                let dx = (u - 0.5) * 2.0;
-                let dy = v - 0.60;
-                let ang = dy.atan2(dx) / PI; // -1..1
-                let ray = ((ang * 9.0 + mt * 0.5).fract()).abs();
-                if ray < 0.16 {
-                    let a = if st == Show::Drop { 0.78 } else { 0.45 } * (0.5 + 0.5 * kick);
-                    c = mix(c, pal[1], a);
-                }
-            }
-            // sol que respira com o grave
-            let sun_r = 0.27 + 0.05 * music.low + 0.035 * kick;
-            let (cx, cy) = (0.5f32, 0.60f32);
-            let d = ((u - cx) * 2.0).powi(2) + (v - cy).powi(2);
-            if d < sun_r * sun_r {
-                let slit = v > 0.62 && ((v * 44.0 + mt * 2.0) as i32 % 4 == 0);
-                if !slit {
-                    c = mix(pal[3], pal[0], (v / 0.92).clamp(0.0, 1.0));
-                }
-            }
-            // grade neon rolando sincronizada ao beat
-            if v >= 0.62 {
-                let gy = ((v - 0.62) / 0.38).powf(1.6);
-                let scroll = mt.fract();
-                let hline = (gy * 14.0 - scroll).fract() < 0.14;
-                let vline = ((u - 0.5) * (2.0 + gy * 10.0)).fract().abs() < 0.05;
-                if hline || vline {
-                    let g = 0.72 + 0.28 * music.mid;
-                    c = mix(c, pal[1], g);
-                }
-            }
-            // equalizador nas laterais inferiores (bandas low/mid/high)
-            if v > 0.80 {
-                let bars = 28.0;
-                let bi = (u * bars).floor();
-                let frac = (u * bars).fract();
-                if frac > 0.18 && frac < 0.82 {
-                    let band = if bi < bars * 0.36 {
-                        music.low
-                    } else if bi < bars * 0.72 {
-                        music.mid
-                    } else {
-                        music.high
-                    };
-                    let wobble = 0.75 + 0.25 * (bi * 2.7 + mt * 3.0).sin();
-                    let height = band * wobble * 0.17;
-                    if v < 0.80 + height {
-                        c = mix(c, pal[3], 0.85);
-                    }
-                }
-            }
-            // brilhos/estrelas com o agudo, piscando em subdivisão
-            if v < 0.45 && music.high > 0.25 {
-                let hash = (x.wrapping_mul(374_761_393) ^ y.wrapping_mul(668_265_263)) % 100_000;
-                let twinkle = ((mt * 2.0).floor() as u32).wrapping_mul(97);
-                if hash > 99_900 - (music.high * 500.0) as u32
-                    && (hash + twinkle) % 3 == 0
-                {
-                    c = [0.95, 0.97, 1.0];
-                }
-            }
-            data.extend_from_slice(&[
-                (c[0].clamp(0.0, 1.0) * 255.0) as u8,
-                (c[1].clamp(0.0, 1.0) * 255.0) as u8,
-                (c[2].clamp(0.0, 1.0) * 255.0) as u8,
-                255,
-            ]);
-        }
-    }
-    data
 }
 
 // ================= efeitos: confete, fogos, CO2 =================
