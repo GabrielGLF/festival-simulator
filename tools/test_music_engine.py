@@ -1,16 +1,21 @@
 #!/usr/bin/env python3
 # -*- coding: utf-8 -*-
 """
-Testes do Festival Music Engine (Bridge v2) — só stdlib.
+Testes do Festival Music Engine (Bridge v3) — só stdlib (numpy, se
+presente, é usado num cenário e pulado sem ele).
 
   python3 tools/test_music_engine.py
 
 Parte 1: máquina de estados pura com relógio/beat sintéticos
 (buildup->drop por cue, drop por impacto, breakdown->groove sem falso
-drop, deck audível sem ping-pong, groove estável, parsers/capability).
+drop, deck audível sem ping-pong, groove estável, parsers/capability)
++ v3: silêncio com histerese, envelopes de instrumentos,
+autocalibração com offset conhecido, análise de faixa com WAV
+sintético e evidência da análise na máquina de estados.
 Parte 2: integração — Bridge em modo demo e Bridge contra um mock do
-NetworkControlPlugin do VirtualDJ, conferindo /music, /health e
-/events (SSE) e os campos do contrato v2.
+NetworkControlPlugin do VirtualDJ (com get_filepath/get_loaded_song
+apontando p/ um WAV sintético), conferindo /music, /health e
+/events (SSE) e os campos do contrato v3.
 
 Imprime métricas (erro de timing em ms/beats) e PASS/FAIL por cenário;
 exit code 0 só se tudo passar.
@@ -22,10 +27,13 @@ import json
 import math
 import os
 import socket
+import struct
 import subprocess
 import sys
+import tempfile
 import threading
 import time
+import wave
 import urllib.parse
 import urllib.request
 from http.server import BaseHTTPRequestHandler, ThreadingHTTPServer
@@ -225,6 +233,255 @@ def test_parsers_capability():
            % (checks, disabled_at))
 
 
+def test_silence_detector():
+    det = bridge.SilenceDetector()
+    bpm = 120.0
+    events = []
+    flags = {}
+
+    def level_at(b):
+        if b < 8:      # groove: pausa de 0,4 beat entre kicks
+            return 0.75 if (b % 1.0) < 0.6 else 0.02
+        if b < 11:     # silêncio de verdade (3 beats)
+            return 0.01
+        if b < 12:
+            return 0.70
+        if b < 12.5:   # silêncio curto: retorno médio antes do mínimo
+            return 0.01
+        if b < 14:
+            return 0.18
+        if b < 14.48:  # silêncio curto: retorno FORTE sai na hora
+            return 0.01
+        return 0.80
+
+    b = 0.0
+    while b <= 16.0:
+        onset = 0.9 if 11.0 <= b < 11.05 else 0.0
+        silence, ev, ev_beat, _ = det.update(
+            b * 60.0 / bpm, b, True, level_at(b), onset=onset, bpm=bpm)
+        if ev:
+            events.append((ev, round(ev_beat, 2)))
+        flags[round(b, 2)] = silence
+        b += 0.01
+    starts = [beat for ev, beat in events if ev == "silence_start"]
+    ends = [beat for ev, beat in events if ev == "silence_end"]
+    # start retroativo: o trecho quieto começou na pausa do beat 7,6
+    ok = (not any(flags[round(x, 2)] for x in (2.0, 4.5, 7.9))
+          and flags[10.0] and not flags[11.1]
+          and flags[12.48] and not flags[12.6]      # mínimo de 0,5 beat
+          and not flags[14.6]                        # retorno forte
+          and len(starts) == 3 and abs(starts[0] - 7.6) < 0.05
+          and len(ends) == 3 and abs(ends[0] - 11.0) < 0.05)
+    report("7 silêncio com histerese (sem piscar no groove)", ok,
+           "starts=%s ends=%s (esperado ~[7.6,12,14] / ~[11,12.5,14.48])"
+           % (starts, ends))
+
+
+def test_instruments():
+    env = bridge.InstrumentEnvelopes()
+    dt = 0.02
+    rec = []  # (beatpos, env)
+    step = 0
+    while step * dt < 5.0:  # 10 beats a 120 BPM
+        t = step * dt
+        beat = t * 2.0
+        phase = beat % 1.0
+        if beat < 6:  # kick no beat, snare no contratempo, hat/bass fixos
+            levels = {"low": 0.85 if phase < 0.3 else 0.45,
+                      "bass": 0.70, "mid": 0.30,
+                      "snare": 0.70 if 0.5 <= phase < 0.8 else 0.25,
+                      "hat": 0.75}
+            fluxes = {"kick": 1.0 if phase < 0.04 else 0.01,
+                      "snare": 1.0 if 0.5 <= phase < 0.54 else 0.01,
+                      "hat": 0.35}
+        else:         # vocal sustentado, sem kick
+            levels = {"low": 0.15, "bass": 0.20, "mid": 0.75,
+                      "snare": 0.20, "hat": 0.20}
+            fluxes = {"kick": 0.01, "snare": 0.01, "hat": 0.05}
+        rec.append((beat, env.update(dt, levels, fluxes=fluxes)))
+        step += 1
+
+    def peak(name, lo, hi):
+        return max(e[name] for b, e in rec if lo <= b < hi)
+
+    def mean(name, lo, hi):
+        vals = [e[name] for b, e in rec if lo <= b < hi]
+        return sum(vals) / len(vals)
+
+    kick_peak = peak("kick", 2.0, 2.15)
+    kick_tail = peak("kick", 2.75, 2.95)
+    snare_peak = peak("snare", 2.5, 2.65)
+    snare_at_kick = peak("snare", 2.0, 2.15)
+    hat_mean = mean("hat", 2.0, 6.0)
+    bass_mean = mean("bass", 2.0, 6.0)
+    vocal_late = mean("vocal", 8.0, 10.0)
+    vocal_early = mean("vocal", 2.0, 6.0)
+    ok = (kick_peak > 0.65 and kick_tail < 0.4 * kick_peak
+          and snare_peak > 0.55 and snare_at_kick < 0.35
+          and hat_mean > 0.35 and bass_mean > 0.55
+          and vocal_late > 0.5 and vocal_late > vocal_early + 0.2)
+    report("8 instrumentos sintéticos (kick/snare/hat/bass/vocal)", ok,
+           "kick pico=%.2f cauda=%.2f snare pico=%.2f no-kick=%.2f "
+           "hat=%.2f bass=%.2f vocal=%.2f->%.2f"
+           % (kick_peak, kick_tail, snare_peak, snare_at_kick,
+              hat_mean, bass_mean, vocal_early, vocal_late))
+
+
+def test_autocalibration():
+    bpm = 128.0
+    beat_dur = 60.0 / bpm
+    results = {}
+    for label, offset_ms in (("+40ms", 40.0), ("-35ms", -35.0)):
+        cal = bridge.AutoCalibrator()
+        jitter = [-6, -2, 3, 5, -4, 1, 0, 4, -5, 2, -1, 6, -3, 0, 2, -2]
+        for i in range(16):
+            beat = 100 + i
+            err_s = (offset_ms + jitter[i]) / 1000.0
+            cal.observe_kick(beat * beat_dur + err_s,
+                             beat + err_s / beat_dur, bpm)
+        results[label] = cal.snapshot(116 * beat_dur + 0.1)
+    cal = bridge.AutoCalibrator()  # fases aleatórias: sem confiança
+    for i in range(16):
+        err_ms = ((i * 137) % 400) - 200
+        cal.observe_kick(i * beat_dur + err_ms / 1000.0,
+                         i + err_ms / 1000.0 / beat_dur, bpm)
+    random_result = cal.snapshot(16 * beat_dur + 0.1)
+    empty = bridge.AutoCalibrator().snapshot(1000.0)
+    ok = (results["+40ms"][0] is not None
+          and abs(results["+40ms"][0] - 40.0) <= 10.0
+          and results["+40ms"][1] >= 0.6
+          and results["-35ms"][0] is not None
+          and abs(results["-35ms"][0] + 35.0) <= 10.0
+          and random_result[0] is None and random_result[1] < 0.6
+          and empty == (None, 0.0))
+    report("9 autocalibração recupera offset conhecido", ok,
+           "+40ms->%s -35ms->%s aleatório->%s vazio->%s"
+           % (results["+40ms"], results["-35ms"], random_result, empty))
+
+
+def make_wav(path, segments, rate=22050):
+    """segments: [(dur_s, [(freq, amp), ...]), ...] -> WAV 16-bit mono"""
+    frames = []
+    t0 = 0.0
+    for dur, tones in segments:
+        n = int(dur * rate)
+        for i in range(n):
+            t = t0 + i / rate
+            v = sum(amp * math.sin(2 * math.pi * f * t)
+                    for f, amp in tones)
+            frames.append(struct.pack(
+                "<h", int(max(-1.0, min(1.0, v)) * 32767)))
+        t0 += dur
+    with wave.open(path, "wb") as wf:
+        wf.setnchannels(1)
+        wf.setsampwidth(2)
+        wf.setframerate(rate)
+        wf.writeframes(b"".join(frames))
+
+
+def test_track_analysis():
+    tmp = tempfile.mkdtemp(prefix="festival-analysis-")
+    wav_path = os.path.join(tmp, "track.wav")
+    # 120 BPM: quieto 0-14 beats, silêncio 14-16, drop grave no 16
+    make_wav(wav_path, [(7.0, [(440, 0.12)]), (1.0, []),
+                        (6.0, [(55, 0.75), (110, 0.25)])])
+    samples, rate, decoder = bridge.decode_audio_file(wav_path)
+    result = bridge.analyze_samples(samples, rate, 120.0, 0.0, 0.0) \
+        if samples is not None else {"ready": False}
+    payload, strength = bridge.analysis_payload(result, 10.0)
+    fake_mp3 = os.path.join(tmp, "track.mp3")
+    with open(fake_mp3, "wb") as fh:
+        fh.write(b"not an mp3 at all")
+    no_samples, _, reason = bridge.decode_audio_file(fake_mp3)
+    sil = result.get("silences") or [{}]
+    ok = (result.get("ready") and result["drops"]
+          and result["drops"][0]["beat"] == 16.0
+          and abs(sil[0].get("start_beat", -99) - 14.0) <= 0.75
+          and abs(sil[0].get("end_beat", -99) - 16.0) <= 0.75
+          and payload["ready"] and payload["next_drop_beat"] == 16.0
+          and abs(payload["beats_to_drop"] - 6.0) < 0.01
+          and abs(payload["beats_to_silence"] - 4.0) <= 0.75
+          and no_samples is None)
+    report("10 análise de faixa (WAV sintético: drop+silêncio)", ok,
+           "decoder=%s drops=%s silêncios=%s payload@10=%s força=%s "
+           "mp3-sem-decoder=%r"
+           % (decoder, result.get("drops"), result.get("silences"),
+              payload, strength, reason))
+
+
+def test_machine_silence_analysis():
+    def run(cues, energy_after_18):
+        machine = bridge.MusicStateMachine()
+        armed_at_10 = None
+        b = 0.0
+        while b <= 36.0:
+            if b < 16:
+                energy, low_base, mid, sil = 62, 0.55, 0.5, 0.70
+            elif b < 18:
+                energy, low_base, mid, sil = 20, 0.05, 0.05, 0.01
+            elif b < 32:
+                energy, low_base, mid, sil = energy_after_18, 0.55, 0.5, 0.85
+            else:
+                energy, low_base, mid, sil = 92, 0.90, 0.8, 0.85
+            phase = b % 1.0
+            low = min(1.0, low_base * (0.55 + 0.65 * (1 - phase) ** 3))
+            snap = machine.update({
+                "now": b * 0.5, "playing": True, "bpm": 120.0,
+                "beatpos": b, "energy": energy, "low": low, "mid": mid,
+                "high": 0.4, "trend": 0.0, "filter": 0.5,
+                "cues": cues, "deck": 1, "track_key": "sim|sim",
+                "silence_level": sil, "silence_onset": 0.0,
+                # analysis_payload mantém o drop até 0,5 beat após cruzar
+                "analysis_next_drop_beat": 18.0 if b < 18.5 else None,
+            })
+            if abs(b - 10.0) < 0.005:
+                armed_at_10 = (snap["drop_armed"], snap["beats_to_drop"],
+                               snap["silence"])
+            b += 0.01
+        return machine, armed_at_10
+
+    machine, armed = run([], 90)
+    ev = {(e["type"], round(e["beat"], 1)) for e in machine.events}
+    ok_analysis = (armed[0] and abs(armed[1] - 8.0) < 0.1
+                   and ("silence_start", 16.0) in ev
+                   and ("silence_end", 18.0) in ev
+                   and ("drop_impact", 18.0) in ev)
+    machine2, armed2 = run([{"pos": 32.0, "name": "Drop"}], 70)
+    drop_beats = [round(e["beat"], 1) for e in machine2.events
+                  if e["type"] == "drop_impact"]
+    # cue manda: countdown vem do cue e a análise NÃO dispara no 18
+    # (um drop por impacto no downbeat 20 é a máquina reagindo ao
+    # salto de grave pós-silêncio, não a previsão)
+    ok_cue = (abs(armed2[1] - 22.0) < 0.1 and 18.0 not in drop_beats
+              and 32.0 in drop_beats)
+    report("11 máquina: silêncio + análise (cue nomeado manda)",
+           ok_analysis and ok_cue,
+           "análise: armado@10=%s eventos=%s | com cue: beats_to_drop@10"
+           "=%s drops=%s" % (armed, sorted(ev), armed2[1], drop_beats))
+
+
+def test_audio_band_stats():
+    try:
+        import numpy as np
+    except ImportError:
+        report("12 bandas finas do áudio (FFT)", True,
+               "numpy ausente neste ambiente; cenário pulado")
+        return
+    freqs = np.fft.rfftfreq(2048, d=1.0 / 48000)
+    spectrum = np.zeros(len(freqs), dtype=np.float32)
+    spectrum[(freqs >= 40) & (freqs < 100)] = 10.0  # só grave
+    prev = np.zeros(len(freqs), dtype=np.float32)
+    low_level, low_flux = bridge._spectrum_band_stats(
+        spectrum, prev, (freqs >= 20) & (freqs < 120))
+    hat_level, hat_flux = bridge._spectrum_band_stats(
+        spectrum, prev, (freqs >= 6000) & (freqs < 14000))
+    ok = low_level > 1.0 and low_flux > 0.5 \
+        and hat_level == 0.0 and hat_flux == 0.0
+    report("12 bandas finas do áudio (FFT)", ok,
+           "grave nível=%.2f fluxo=%.2f | hat nível=%.2f fluxo=%.2f"
+           % (low_level, low_flux, hat_level, hat_flux))
+
+
 # ---------------------------------------------------------------------------
 # Integração: Bridge real (subprocess) demo + mock do VirtualDJ
 # ---------------------------------------------------------------------------
@@ -265,6 +522,20 @@ V2_FIELDS = ["protocol_version", "signal_quality", "track_title",
              "eq_low", "eq_mid", "eq_high", "filter", "next_cue_name",
              "beats_to_next_cue", "beats_to_drop", "drop_armed",
              "energy_trend", "phrase_beat", "events", "event_seq"]
+V3_FIELDS = ["silence", "instruments", "hand", "auto_offset_ms",
+             "auto_offset_confidence", "analysis"]
+
+
+def v3_shape_ok(music):
+    return bool(music) and isinstance(music.get("silence"), bool) \
+        and set(music.get("instruments") or {}) == \
+        {"kick", "snare", "hat", "bass", "vocal"} \
+        and all(0.0 <= v <= 1.0 for v in music["instruments"].values()) \
+        and set(music.get("hand") or {}) == \
+        {"filter", "eq_low", "eq_mid", "eq_high", "crossfader",
+         "deck_volume"} \
+        and set(music.get("analysis") or {}) == \
+        {"ready", "beats_to_drop", "beats_to_silence", "next_drop_beat"}
 V1_FIELDS = ["type", "timestamp", "source", "playing", "bpm",
              "beat_phase", "beat_number", "beat_detected", "low_energy",
              "mid_energy", "high_energy", "overall_energy",
@@ -305,19 +576,26 @@ def test_demo_integration():
                            and m["playing"])
         headers, frames = read_sse_frames(port)
         health = get_json(port, "/health")
-        ok = bool(music) and music["protocol_version"] == 2 \
+        ok = bool(music) and music["protocol_version"] == 3 \
             and music["signal_quality"] == "demo" \
             and "DEMO" in (music["track_title"] or "") \
             and music["musical_state"] in bridge.MusicStateMachine.STATES \
-            and all(f in music for f in V1_FIELDS + V2_FIELDS) \
+            and all(f in music for f in V1_FIELDS + V2_FIELDS + V3_FIELDS) \
+            and v3_shape_ok(music) \
+            and music["auto_offset_ms"] is None \
+            and music["analysis"]["ready"] is False \
+            and music["hand"]["filter"] is not None \
             and len(frames) >= 3 \
             and "text/event-stream" in headers.get("content-type", "") \
             and headers.get("access-control-allow-private-network") == "true" \
             and health["ok"] and health["source"] == "demo"
-        report("7 integração demo (/music /health /events SSE)", ok,
-               "state=%s bpm=%s frames_sse=%d event_seq=%s"
+        report("13 integração demo (/music /health /events SSE)", ok,
+               "state=%s bpm=%s frames_sse=%d event_seq=%s silence=%s "
+               "instruments=%s"
                % (music and music["musical_state"], music and music["bpm"],
-                  len(frames), music and music["event_seq"]))
+                  len(frames), music and music["event_seq"],
+                  music and music["silence"],
+                  music and music["instruments"]))
     finally:
         proc.terminate()
         proc.wait(timeout=5)
@@ -329,6 +607,7 @@ class MockVdj(BaseHTTPRequestHandler):
     start = time.time()
     queries = 0
     lock = threading.Lock()
+    filepath = ""  # WAV sintético; get_filepath vazio força o fallback
 
     def log_message(self, fmt, *args):
         pass
@@ -390,6 +669,10 @@ class MockVdj(BaseHTTPRequestHandler):
             return "0.6"
         if "get_activedeck" in s:
             return "1"
+        if "get_filepath" in s:
+            return ""  # força o fallback get_loaded_song 'fullpath'
+        if "get_loaded_song" in s:
+            return MockVdj.filepath
         if "get_title" in s:
             return "Outra Faixa" if deck2 else "Mock Track"
         if "get_artist" in s:
@@ -404,6 +687,13 @@ class MockVdj(BaseHTTPRequestHandler):
 
 
 def test_mock_vdj_integration():
+    # WAV da "faixa" do mock: beatpos 100 em t=0, 128 BPM ->
+    # silêncio em t=6..7,5 s (beats 112,8..116), drop grave no beat 116
+    tmp = tempfile.mkdtemp(prefix="festival-mock-")
+    wav_path = os.path.join(tmp, "mock-track.wav")
+    make_wav(wav_path, [(6.0, [(440, 0.12)]), (1.5, []),
+                        (4.5, [(55, 0.75), (110, 0.25)])])
+    MockVdj.filepath = wav_path
     MockVdj.start = time.time()
     MockVdj.queries = 0
     mock = ThreadingHTTPServer(("127.0.0.1", 0), MockVdj)
@@ -418,8 +708,9 @@ def test_mock_vdj_integration():
             and m["signal_quality"] == "vdj+spectrum"
             and m["track_title"] == "Mock Track"
             and m["crossfader"] is not None
-            and m["beats_to_drop"] is not None,
-            timeout=12.0)
+            and m["beats_to_drop"] is not None
+            and m.get("analysis", {}).get("next_drop_beat") == 116.0,
+            timeout=15.0)
         headers, frames = read_sse_frames(port)
         health = get_json(port, "/health")
         q0 = MockVdj.queries
@@ -431,6 +722,7 @@ def test_mock_vdj_integration():
                               "eq_high", "filter", "next_cue_name",
                               "beats_to_next_cue")
                   if music and music.get(f) is not None]
+        analysis = (music or {}).get("analysis") or {}
         ok = bool(music) and music["source"] == "virtualdj" \
             and music["signal_quality"] == "vdj+spectrum" \
             and music["playing"] and music["deck"] == 1 \
@@ -438,18 +730,26 @@ def test_mock_vdj_integration():
             and music["drop_armed"] is True \
             and 0 < music["beats_to_drop"] <= 32.0 \
             and len(filled) >= 12 and len(frames) >= 3 \
-            and health["vdj_connected"] is True and qps < 130.0
-        report("8 integração mock VirtualDJ (source/qualidade/v2/SSE)",
+            and health["vdj_connected"] is True and qps < 130.0 \
+            and v3_shape_ok(music) and music["silence"] is False \
+            and music["auto_offset_ms"] is None \
+            and all(music["hand"][k] is not None for k in music["hand"]) \
+            and analysis.get("ready") is True \
+            and analysis.get("next_drop_beat") == 116.0 \
+            and analysis.get("beats_to_silence") is not None \
+            and wav_path not in json.dumps(music)  # privacidade
+        report("14 integração mock VirtualDJ (source/qualidade/v3/SSE)",
                ok,
                "source=%s quality=%s state=%s drop_armed=%s "
                "beats_to_drop=%s campos_v2_preenchidos=%d/13 "
-               "frames_sse=%d queries/s=%.0f"
+               "frames_sse=%d queries/s=%.0f analysis=%s hand=%s"
                % (music and music["source"],
                   music and music["signal_quality"],
                   music and music["musical_state"],
                   music and music["drop_armed"],
                   music and music["beats_to_drop"], len(filled),
-                  len(frames), qps))
+                  len(frames), qps, analysis,
+                  music and music["hand"]))
     finally:
         proc.terminate()
         proc.wait(timeout=5)
@@ -463,6 +763,12 @@ def main():
     test_deck_selector()
     test_groove_stable()
     test_parsers_capability()
+    test_silence_detector()
+    test_instruments()
+    test_autocalibration()
+    test_track_analysis()
+    test_machine_silence_analysis()
+    test_audio_band_stats()
     test_demo_integration()
     test_mock_vdj_integration()
     failed = [n for n, ok in RESULTS if not ok]
