@@ -278,9 +278,13 @@ struct LightShow {
 
 impl Default for LightShow {
     fn default() -> Self {
+        // QA determinístico: câmera/preset fixos por URL (screenshots)
+        let qa_cam = crate::qa_value("cam").and_then(|v| v.parse::<usize>().ok());
+        let qa_preset = crate::qa_value("preset")
+            .and_then(|v| v.parse::<usize>().ok()).unwrap_or(0).min(3);
         Self {
-            preset: 0,
-            palette: PRESETS[0].palette,
+            preset: qa_preset,
+            palette: PRESETS[qa_preset].palette,
             smooth_energy: 0.0,
             drop_until_beat: -100.0,
             strobe_until_beat: -100.0,
@@ -298,8 +302,8 @@ impl Default for LightShow {
             pending_confetti: false,
             pending_fireworks: false,
             rng: 0x1EAF_2026_1214,
-            cam_auto: true,
-            cam_shot: 0,
+            cam_auto: qa_cam.is_none(),
+            cam_shot: qa_cam.unwrap_or(0).min(5),
             cam_from_pos: SHOTS[0].0,
             cam_from_look: SHOTS[0].1,
             cam_trans: 1.0,
@@ -481,16 +485,16 @@ fn kick_env(music: &Music) -> f32 {
 /// Comprimento intacto: o feixe ainda chega fundo na pista, só
 /// mais fino/gráfico — diagonal definida, palco visível entre
 /// os feixes (e através deles: ver produto HDR x alfa abaixo).
-const BEAM_GEOM: [(f32, f32); 3] = [(2.05, 62.0), (1.80, 56.0), (1.60, 50.0)];
+const BEAM_GEOM: [(f32, f32); 3] = [(1.55, 40.0), (1.40, 44.0), (1.25, 34.0)];
 /// Alfa base das 3 camadas do cone (halo, meio, núcleo).
 /// Rodada 6: -25% vs rodada 5 [0.07, 0.13, 0.21] (x0.75).
-const BEAM_LAYER_ALPHA: [f32; 3] = [0.053, 0.098, 0.158];
+const BEAM_LAYER_ALPHA: [f32; 3] = [0.030, 0.062, 0.105];
 /// Raio relativo das camadas (fração do raio do feixe). Rodada 6:
 /// largura -30% vs rodada 5 [0.72, 0.46, 0.26] (x0.70); largura
 /// efetiva do halo na fileira 0: 1.48m -> 1.03m de raio, meio
 /// 0.94 -> 0.66m, núcleo 0.53 -> 0.37m: fio definido no meio,
 /// borda dissolvendo sem placa sobreposta no centro.
-const BEAM_LAYER_RADIUS: [f32; 3] = [0.50, 0.32, 0.18];
+const BEAM_LAYER_RADIUS: [f32; 3] = [0.36, 0.23, 0.13];
 /// Cor HDR (base_color unlit) por camada e unidade de soft_k.
 /// Rodada 5: -21/-19/-20% vs rodada 4 [0.34, 0.62, 1.20]; com o
 /// alfa acima o produto HDR x alfa (a contribuição real) cai
@@ -501,14 +505,14 @@ const BEAM_LAYER_RADIUS: [f32; 3] = [0.50, 0.32, 0.18];
 /// (textura ~0.43) ~0.21/~0.31. Translúcido de
 /// verdade (palco legível através), cor pura saturada contra o
 /// preto, e bloom só onde 2+ feixes do subconjunto cruzam.
-const BEAM_LAYER_HDR: [f32; 3] = [0.27, 0.50, 0.96];
+const BEAM_LAYER_HDR: [f32; 3] = [0.38, 0.72, 1.25];
 /// Poeirinhas de haze por feixe.
 const HAZE_MOTES_PER_BEAM: usize = 8; // rodada 5: metade (quantidade)
 /// Alfa do hotspot projetado / do streak de reflexo no chão.
 /// Rodada 5: -47/-50% vs rodada 4 (0.30/0.16), e só os feixes
 /// do subconjunto aceso projetam hotspot.
-const SPOT_ALPHA: f32 = 0.16;
-const STREAK_ALPHA: f32 = 0.08;
+const SPOT_ALPHA: f32 = 0.09;
+const STREAK_ALPHA: f32 = 0.045;
 /// Laser: raio do núcleo / do glow de dispersão. Rodada 6:
 /// núcleo 0.055 -> 0.040 (-27%), glow 0.22 -> 0.15 (-32%) vs
 /// rodada 5 — linha fina e discreta, não fita.
@@ -596,11 +600,26 @@ struct Particle {
     kind: u8,
 }
 
+/// Cor de campo do momento, publicada p/ o telao (main.rs) usar a
+/// MESMA cor dos feixes/wash: um campo monocromatico por frase em
+/// todo o sistema, nao telao ambar com feixe azul.
+#[derive(Resource, Clone, Copy)]
+pub struct FieldColors {
+    pub field: [f32; 3],
+    pub accent: [f32; 3],
+}
+impl Default for FieldColors {
+    fn default() -> Self {
+        Self { field: [0.08, 0.32, 1.0], accent: [1.0, 0.08, 0.10] }
+    }
+}
+
 pub struct LightPlugin;
 
 impl Plugin for LightPlugin {
     fn build(&self, app: &mut App) {
         app.init_resource::<LightShow>()
+            .init_resource::<FieldColors>()
             .add_systems(Startup, spawn_light_rig)
             .add_systems(
                 Update,
@@ -684,7 +703,7 @@ fn beam_texture(variant: usize) -> Image {
         // rodada 5: queda -1.15 -> -1.55: a ponta larga sobre a
         // multidão/câmera não enche mais o quadro; o feixe lê
         // perto do palco e dissolve sobre a pista
-        let axial = (-1.55 * t).exp() + 0.45 * (-8.0 * t).exp();
+        let axial = (-2.35 * t).exp() + 0.35 * (-9.0 * t).exp();
         let end = 1.0 - smooth01(0.86, 1.0, t);
         let streak = 1.0
             + smooth01(0.03, 0.20, t)
@@ -1160,8 +1179,12 @@ fn attach_volumetric(
 
     for (entity, beam, children) in &beams {
         if let Some(children) = children {
+            // DESPAWN, nao esconder: apply_mode (pyramid.rs) devolve
+            // Inherited a tudo que e FestivalOnly e ressuscitava os
+            // cones originais coloridos (26 cones gigantes sempre
+            // acesos = as placas multicoloridas das fotos qa).
             for child in children.iter() {
-                commands.entity(child).insert(Visibility::Hidden);
+                commands.entity(child).despawn();
             }
         }
         let (radius, len) = BEAM_GEOM[(beam.row as usize).min(2)];
@@ -1278,6 +1301,7 @@ fn light_director(
     keys: Res<ButtonInput<KeyCode>>,
     mut music: ResMut<Music>,
     mut show: ResMut<LightShow>,
+    mut field_colors_res: ResMut<FieldColors>,
     mode: Res<ModeState>,
 ) {
     let dt = time.delta_secs().min(0.05);
@@ -1352,6 +1376,9 @@ fn light_director(
     // impacto volta com envelope de explosão de ~2 beats. Sem
     // contagem (Bridge sem cue), nada disso dispara.
     let st_now = show_state(&music, &show);
+    let (fc, ac) = field_colors(&show, &music, st_now);
+    field_colors_res.field = fc;
+    field_colors_res.accent = ac;
     show.blackout = match music.beats_to_drop {
         Some(b) if music.playing && st_now != Show::Drop && b > 0.0 && b <= 2.0 => {
             let x = 1.0 - b / 2.0;
@@ -1434,21 +1461,21 @@ fn beams_and_lasers(
     // grandes = diagonais longas cruzando a cena (Alive 2007);
     // idle/low recolhem o leque sem voltar a vertical paralelo.
     let (rate, spread, depth, sweep_amp, beam_k) = match st {
-        Show::Idle => (0.06, 10.0, -2.0, 2.0, 0.50),
-        Show::Low | Show::Breakdown => (0.125, 16.0, 2.0, 3.0, 0.72),
-        Show::Groove => (0.25, 24.0, 10.0, 6.0, 1.25),
+        Show::Idle => (0.06, 9.0, -4.0, 2.0, 0.42),
+        Show::Low | Show::Breakdown => (0.125, 14.0, -1.0, 3.0, 0.60),
+        Show::Groove => (0.25, 18.0, 2.0, 5.0, 1.00),
         Show::Buildup => (
             0.25 + energy * 0.55,
-            22.0 + energy * 10.0,
-            8.0 + energy * 8.0,
-            5.0 + energy * 4.0,
+            17.0 + energy * 7.0,
+            1.0 + energy * 5.0,
+            4.0 + energy * 3.0,
             // rodada 4: teto do buildup -12% (era 1.10 + 1.00e);
             // ângulos/spread intactos — quem corta a placa é a
             // largura/alfa dos cones, não recolher o leque
-            1.05 + energy * 0.80,
+            0.88 + energy * 0.62,
         ),
-        Show::High => (0.50, 30.0, 16.0, 8.0, 1.70),
-        Show::Drop => (0.50, 33.0, 19.0, 9.0, 2.05),
+        Show::High => (0.50, 22.0, 6.0, 7.0, 1.32),
+        Show::Drop => (0.50, 24.0, 8.0, 8.0, 1.58),
     };
     // blackout apaga, impacto explode (pré-drop fecha o leque na mira)
     let master = show.master;
@@ -1474,12 +1501,12 @@ fn beams_and_lasers(
     // high, devagar no idle/low. É isto, mais que intensidade,
     // que desfaz a sopa: menos cones somando no bloom.
     let (beam_density, beam_period) = match st {
-        Show::Idle => (0.20, 16.0),
-        Show::Low | Show::Breakdown => (0.27, 16.0),
-        Show::Groove => (0.38, 8.0),
-        Show::Buildup => (0.46, 4.0),
-        Show::High => (0.54, 8.0),
-        Show::Drop => (0.62, 4.0),
+        Show::Idle => (0.16, 16.0),
+        Show::Low | Show::Breakdown => (0.22, 16.0),
+        Show::Groove => (0.30, 8.0),
+        Show::Buildup => (0.38, 4.0),
+        Show::High => (0.42, 8.0),
+        Show::Drop => (0.50, 4.0),
     };
     // estado por feixe p/ aplicar na volumetria/hotspots:
     // (cor, intensidade, posição da fonte, direção, fileira)
@@ -1558,7 +1585,12 @@ fn beams_and_lasers(
         // os slots): os dois lados do leque acendem juntos
         let slot = (pair * 0.381_966 + beam.row as f32 * 0.618_034).fract();
         let gate = rotating_gate(slot, mt, beam_period, beam_density);
-        let k = beam_k * rig_k * gate * (0.82 + 0.45 * kick);
+        let row_k = if beam.row == 2 && !matches!(st, Show::High | Show::Drop) {
+            0.35
+        } else {
+            1.0
+        };
+        let k = beam_k * rig_k * gate * row_k * (0.82 + 0.45 * kick);
         if beam.idx < 26 {
             beam_state[beam.idx] = (c, k, pos, dir, beam.row);
         }
@@ -1588,8 +1620,8 @@ fn beams_and_lasers(
             &mut materials,
             &vol.lens_mat,
             mix(c, [1.0, 0.97, 0.92], 0.10),
-            1.15 * ks, // rodada 5: metade (era 2.3)
-            0.50,      // era 0.75
+            0.85 * ks,
+            0.38,
             color_k,
         );
         // motes: é AQUI que a névoa pega cor (dentro do cone);
@@ -1598,8 +1630,8 @@ fn beams_and_lasers(
             &mut materials,
             &vol.haze_mat,
             c,
-            0.45 * ks, // rodada 5: era 0.95
-            0.10 * (0.50 + 0.50 * kn), // era 0.20
+            0.30 * ks,
+            0.07 * (0.50 + 0.50 * kn),
             color_k,
         );
     }
@@ -1649,7 +1681,7 @@ fn beams_and_lasers(
                 &mut materials,
                 &spot.mat,
                 c,
-                0.80 * ks * dist_f, // rodada 5: metade (era 1.6)
+                0.55 * ks * dist_f,
                 SPOT_ALPHA * (0.50 + 0.50 * kn) * edge,
                 color_k,
             );
@@ -1664,7 +1696,7 @@ fn beams_and_lasers(
                 &mut materials,
                 &spot.mat,
                 c,
-                0.50 * ks * dist_f, // rodada 5: metade (era 1.05)
+                0.35 * ks * dist_f,
                 STREAK_ALPHA * (0.50 + 0.50 * kn) * edge,
                 color_k,
             );
@@ -1685,16 +1717,16 @@ fn beams_and_lasers(
     let (laser_rate, laser_sweep, laser_k, laser_density, laser_period) = match st {
         Show::Idle => (0.06, 2.0, 0.08, 0.17, 16.0),
         Show::Low | Show::Breakdown => (0.125, 3.0, 0.16, 0.17, 16.0),
-        Show::Groove => (0.25, 7.0, 0.65, 0.25, 8.0),
+        Show::Groove => (0.25, 6.0, 0.48, 0.17, 8.0),
         Show::Buildup => (
             0.25 + energy * 0.5,
             6.0 + energy * 4.0,
-            0.50 + energy * 0.45,
-            0.33,
+            0.38 + energy * 0.38,
+            0.25,
             4.0,
         ),
-        Show::High => (0.50, 9.0, 0.95, 0.42, 8.0),
-        Show::Drop => (1.0, 11.0, 1.20, 0.50, 4.0),
+        Show::High => (0.50, 8.0, 0.72, 0.33, 8.0),
+        Show::Drop => (1.0, 9.0, 0.92, 0.42, 4.0),
     };
     let laser_k = laser_k * preset.laser_k * master * (1.0 + 0.7 * impact);
     // (cor, intensidade, posição, direção) por laser p/ o impacto
@@ -1849,7 +1881,7 @@ fn led_chase_and_blinders(
                         (mt * subdiv * 0.25 + led.order * 0.13).fract();
                     let c = mix([1.0, 1.0, 1.0], field, 0.82); // rodada 3: asa na cor do campo, não pastel
                     let k = (0.50 + 0.55 * wave) * chase_k;
-                    m.emissive = emissive(c, 1.05 * k); // rodada 5: pico buildup ~4.3 -> ~1.2
+                    m.emissive = emissive(c, 0.28 * k); // asa contida: fundo, nao protagonista
                 }
                 _ => {
                     // faixa da plataforma: cue de kick no campo,
@@ -1980,7 +2012,7 @@ fn led_chase_and_blinders(
         // multidão vira silhueta com rim, não banho azul (foto
         // iter5). Palco intacto p/ não lavar LED/estrutura.
         let crowd_gain = match w.idx {
-            3 | 4 => 0.70, // key da frente: -30% (rodada 6)
+            3 | 4 => 0.42, // key contido: silhueta tingida
             5 | 6 => 0.30, // rim preservado: só a borda das cabeças
             _ => 0.28,     // palco: não lavar LED/estrutura
         };
@@ -2342,18 +2374,18 @@ fn fx_particles(
 
 // ================= Camera Director =================
 const SHOTS: [(Vec3, Vec3); 6] = [
-    // frontal ampla (publico)
-    (Vec3::new(0.0, 7.0, 36.0), Vec3::new(0.0, 12.5, -30.0)),
+    // frontal ampla (publico): recuada, palco ~70% da largura
+    (Vec3::new(0.0, 7.5, 43.0), Vec3::new(0.0, 12.0, -30.0)),
     // lateral esquerda
     (Vec3::new(-30.0, 10.0, 10.0), Vec3::new(2.0, 12.0, -30.0)),
     // sobre a multidao
     (Vec3::new(0.0, 22.0, 26.0), Vec3::new(0.0, 8.0, -30.0)),
     // close da cabine
-    (Vec3::new(10.0, 6.5, -10.0), Vec3::new(0.0, 4.5, -26.0)),
+    (Vec3::new(7.0, 5.2, -14.0), Vec3::new(0.0, 4.0, -26.0)),
     // lateral direita
     (Vec3::new(30.0, 10.0, 10.0), Vec3::new(-2.0, 12.0, -30.0)),
     // aerea ampla
-    (Vec3::new(0.0, 27.0, 50.0), Vec3::new(0.0, 11.0, -30.0)),
+    (Vec3::new(0.0, 26.0, 55.0), Vec3::new(0.0, 11.0, -30.0)),
 ];
 /// Fase 7: ângulos nomeados por posição de plateia (modo Pirâmide),
 /// mesmos índices do Camera Director (0 frontal ... 5 ampla).
@@ -2433,8 +2465,10 @@ fn camera_director(
     } else {
         SHOTS[show.cam_shot]
     };
-    // deriva lenta dentro do plano (sem respirar no beat)
-    to_pos.x += (t * 0.055).sin() * 1.6;
+    // deriva lenta dentro do plano (sem respirar no beat); nos
+    // planos frontais simetricos ela quase some: simetria rigorosa
+    let drift = if show.cam_shot == 0 || show.cam_shot == 5 { 0.25 } else { 1.6 };
+    to_pos.x += (t * 0.055).sin() * drift;
     to_pos.y += (t * 0.037).sin() * 0.5;
 
     for mut tr in &mut q {
