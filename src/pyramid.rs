@@ -16,6 +16,11 @@
 //! pirâmide), o ambiente escurece e o foco vira o monólito. A direção
 //! de luz lê o Festival Music Engine (estados/energia/drop armado);
 //! sincronia/calibração [ ] intactas. Estrutura rígida; sem grão,
+//! Fase 9: silêncio = parede quase preta (só nós fantasma),
+//! contornos em piloto mínimo, feixes apagados, chase dos blocos
+//! congelado e explosão na saída; instrumentos (kick/snare/hat/
+//! bass/vocal) e mão do DJ (filter/crossfader/eq_low/deck) com os
+//! mesmos mapeamentos do modo Festival.
 //! vinheta ou aberração (rejeitados pelo Gabriel na Fase 5).
 
 use bevy::asset::RenderAssetUsages;
@@ -37,9 +42,15 @@ pub(crate) struct ModeState {
     pub mode: VisualMode,
     applied: Option<VisualMode>,
     flash_until_beat: f32,
+    flash_len: f32,
     wall_timer: f32,
     wall_beat: i64,
     color: [f32; 3],
+    /// Master do silêncio (1 normal, ~0,03 no blackout).
+    silence_k: f32,
+    /// Avanço do chase dos blocos por snare (beats).
+    chase_offset: f32,
+    snare_env: f32,
 }
 
 impl Default for ModeState {
@@ -48,9 +59,13 @@ impl Default for ModeState {
             mode: VisualMode::Festival,
             applied: None,
             flash_until_beat: -100.0,
+            flash_len: 8.0,
             wall_timer: 0.0,
             wall_beat: i64::MIN,
             color: FIELD[0],
+            silence_k: 1.0,
+            chase_offset: 0.0,
+            snare_env: 0.0,
         }
     }
 }
@@ -830,6 +845,25 @@ fn pyramid_director(
     let pyr = mode.mode == VisualMode::Pyramid;
     if music.drop_edge {
         mode.flash_until_beat = music.beat_total + 8.0;
+        mode.flash_len = 8.0;
+        mode.silence_k = 1.0;
+    } else if music.impact_edge {
+        // saída do silêncio: explosão de cor mais curta que o drop
+        mode.flash_until_beat = music.beat_total + 4.0;
+        mode.flash_len = 4.0;
+        mode.silence_k = 1.0;
+    }
+    if music.snare_edge {
+        mode.chase_offset = (mode.chase_offset + 0.125).min(0.5);
+    }
+    if music.fired(crate::music::CueKind::BarBoundary) {
+        mode.chase_offset *= 0.5;
+    }
+    mode.snare_env = (mode.snare_env * (-dt * 7.0).exp()).max(music.instruments.snare);
+    {
+        let target = if music.silence { 0.03 } else { 1.0 };
+        let rate = if target < mode.silence_k { 25.0 } else { 14.0 };
+        mode.silence_k += (target - mode.silence_k) * (1.0 - (-dt * rate).exp());
     }
     // luzes próprias desligadas fora do modo
     if !pyr {
@@ -866,11 +900,15 @@ fn pyramid_director(
     } else {
         target_for(phrase)
     };
-    let col = mode.color;
-    // blackout curto: último beat antes do drop armado apaga quase tudo
-    let blackout = music.drop_armed
-        && music.beats_to_drop.map(|b| b > 0.0 && b <= 1.0).unwrap_or(false);
-    let master = if blackout {
+    // filter tinge o campo (lowpass avermelha/escurece, highpass
+    // clareia); acento = próximo campo, p/ o gradiente do xf
+    let col = music.hand.tint(mode.color, 1.0);
+    let accent = music.hand.tint(FIELD[(phrase + 1) % 5], 0.6);
+    // blackout curto: último beat antes do drop (cue ou analysis,
+    // pelo alvo do scheduler) apaga quase tudo; silêncio idem
+    let blackout = music.silence
+        || music.drop_beats_remaining().map(|b| b > 0.0 && b <= 1.0).unwrap_or(false);
+    let master = (if blackout && !music.silence {
         0.05
     } else {
         match st {
@@ -881,9 +919,10 @@ fn pyramid_director(
             PState::High => 1.18,
             PState::Drop => 1.35,
         }
-    };
+    }) * mode.silence_k * music.hand.deck_k() * music.hand.filter_k();
     let flash_k = if flash {
-        (1.0 - (music.beat_total - (mode.flash_until_beat - 8.0)) / 8.0).clamp(0.0, 1.0)
+        (1.0 - (music.beat_total - (mode.flash_until_beat - mode.flash_len)) / mode.flash_len)
+            .clamp(0.0, 1.0)
     } else {
         0.0
     };
@@ -894,7 +933,7 @@ fn pyramid_director(
     if mode.wall_timer <= 0.0 || beat_now != mode.wall_beat {
         mode.wall_timer = 0.05;
         mode.wall_beat = beat_now;
-        let data = draw_wall(&music, st, col, master, flash_k, blackout);
+        let data = draw_wall(&music, st, col, accent, master, flash_k, blackout);
         for w in &wall {
             if let Some(mut img) = images.get_mut(&w.image) {
                 img.data = Some(data.clone());
@@ -903,14 +942,24 @@ fn pyramid_director(
                 // HDR de verdade: groove ~3.2, high ~4.0, drop ~4.6+
                 // (antes 1.9 x textura 0.46 sRGB = 0.32 linear, abaixo
                 // do threshold de bloom 0.85: parede azul-marinho morta)
-                let k = 1.15 * master.max(0.75) + 0.25 * kick * master + flash_k * 0.55;
+                // silêncio: sem o piso de 0,75 — parede quase preta
+                let k = if music.silence {
+                    0.35
+                } else {
+                    1.15 * master.max(0.75) + 0.25 * kick * master
+                        + 0.20 * music.instruments.kick * master + flash_k * 0.55
+                };
                 m.emissive = LinearRgba::new(k, k, k, 1.0);
             }
         }
     }
     for s in &sides {
         if let Some(mut m) = materials.get_mut(&s.mat) {
-            m.emissive = emissive(mix(col, [1.0, 1.0, 1.0], 0.10), (1.05 + 0.35 * kick) * master);
+            // laterais respiram com o bass sustentado
+            m.emissive = emissive(
+                mix(col, [1.0, 1.0, 1.0], 0.10),
+                (1.05 + 0.35 * kick) * master * (0.70 + 0.60 * music.instruments.bass),
+            );
         }
     }
     // contornos / triângulo / blocos (dedupe por material)
@@ -920,16 +969,20 @@ fn pyramid_director(
             continue;
         }
         seen.push(e.mat.id());
+        // silêncio: pisos de contorno caem p/ piloto mínimo
+        let floor0 = if music.silence { 0.03 } else { 0.15 };
+        let floor1 = if music.silence { 0.04 } else { 0.18 };
         let k = match e.kind {
-            0 => (2.1 + 0.9 * kick) * master.max(0.15),
-            1 => (2.9 + 1.1 * kick + flash_k * 1.3) * master.max(0.18),
+            0 => (2.1 + 0.9 * kick) * master.max(floor0),
+            1 => (2.9 + 1.1 * kick + flash_k * 1.3) * master.max(floor1),
             _ => {
-                // chase geométrico nos blocos, no grid; piso alto p/
-                // a treliça nunca apagar entre um pulso e outro
+                // chase geométrico nos blocos: congela no silêncio
+                // (chase_beat), avança no snare; eq_low baixo recolhe
                 let subdiv = if st == PState::Drop || st == PState::High { 2.0 } else { 1.0 };
-                let pos = (music.beat_total * subdiv - e.phase * 0.35).fract();
+                let pos = ((music.chase_beat + mode.chase_offset) * subdiv - e.phase * 0.35).fract();
                 let wave = (1.0 - pos).powi(3);
-                (1.05 + 1.9 * wave) * master
+                (1.05 + 1.9 * wave + 0.7 * mode.snare_env) * master
+                    * music.hand.eq_low_k().clamp(0.20, 1.15)
             }
         };
         if let Some(mut m) = materials.get_mut(&e.mat) {
@@ -952,9 +1005,15 @@ fn pyramid_director(
         let tilt = -0.52 - energy * 0.16 + (music.beat_total * PI * sweep_rate + beam.idx as f32 * 0.5).sin() * 0.05;
         tr.rotation = Quat::from_euler(EulerRot::XYZ, tilt, 0.0, f * spread + sweep);
         if let Some(mut m) = materials.get_mut(&beam.mat) {
-            let k = beam_k * master * (0.78 + 0.55 * kick);
-            m.emissive = emissive(mix(col, [1.0, 1.0, 1.0], 0.18), 2.1 * k);
-            m.base_color = Color::srgba(col[0], col[1], col[2], (0.16 * k).min(0.34));
+            // silêncio apaga o leque; hat cintila, kick reforça,
+            // crossfader tinge o lado audível de acento
+            let gate = if music.silence { 0.0 } else { 1.0 };
+            let k = beam_k * master * gate
+                * (0.72 + 0.35 * kick + 0.35 * music.instruments.kick)
+                * (0.88 + 0.35 * music.instruments.hat);
+            let bc = mix(col, accent, music.hand.gradient(f) * 0.8);
+            m.emissive = emissive(mix(bc, [1.0, 1.0, 1.0], 0.18), 2.1 * k);
+            m.base_color = Color::srgba(bc[0], bc[1], bc[2], (0.16 * k).min(0.34));
         }
     }
     // luz real: campo de cor + rim branco sobre a multidão (silhueta)
@@ -962,7 +1021,8 @@ fn pyramid_director(
         if l.idx == 0 {
             if let Some(mut light) = pl {
                 light.color = Color::srgb(col[0], col[1], col[2]);
-                light.intensity = 170_000.0 * master * (0.55 + 0.65 * energy + 0.45 * kick);
+                light.intensity = 170_000.0 * master
+                    * (0.55 + 0.65 * energy + 0.30 * kick + 0.30 * music.instruments.kick);
             }
         } else if let Some(mut light) = sl {
             light.color = Color::srgb(col[0] * 0.4 + 0.6, col[1] * 0.4 + 0.6, col[2] * 0.4 + 0.6);
@@ -978,7 +1038,7 @@ fn pyramid_director(
     }
     for g in &glow {
         if let Some(mut m) = materials.get_mut(&g.mat) {
-            m.emissive = emissive(col, 0.42 * master * (0.6 + 0.6 * kick));
+            m.emissive = emissive(col, 0.42 * master * (0.6 + 0.4 * kick + 0.5 * music.instruments.bass));
             m.base_color = Color::srgba(col[0], col[1], col[2], 0.05 * master);
         }
     }
@@ -1048,6 +1108,7 @@ fn draw_wall(
     music: &Music,
     st: PState,
     col: [f32; 3],
+    accent: [f32; 3],
     master: f32,
     flash_k: f32,
     blackout: bool,
@@ -1059,10 +1120,13 @@ fn draw_wall(
     let energy = (music.festival_energy / 100.0).clamp(0.0, 1.0);
     let phrase = music.bar() / 4;
     // palavra ocasional: primeiros 4 beats de frases alternadas no
-    // groove/high/drop (nunca no breakdown — lá é constelação)
-    let word = if matches!(st, PState::Groove | PState::High | PState::Drop)
+    // groove/high/drop; vocal forte traz a palavra em qualquer
+    // frase (presença) — nunca no silêncio/blackout
+    let vocal = (music.instruments.vocal * music.hand.eq_mid_k()).clamp(0.0, 1.0);
+    let word = if !blackout
+        && matches!(st, PState::Groove | PState::High | PState::Drop | PState::Breakdown)
         && music.beat_in_bar() < 4
-        && phrase.rem_euclid(2) == 1
+        && (phrase.rem_euclid(2) == 1 || vocal > 0.50)
     {
         Some(["FESTIVAL", "DROP", "GABRIEL"][(phrase.rem_euclid(6) / 2) as usize % 3])
     } else {
@@ -1083,6 +1147,9 @@ fn draw_wall(
             let lb = (cx - cy).rem_euclid(6) == 0;
             let lattice = la || lb;
             let node = la && lb; // cruzamento das diagonais
+            // crossfader: gradiente lateral campo->acento na parede
+            let u = cx as f32 / cols as f32 * 2.0 - 1.0;
+            let col = mix(col, accent, music.hand.gradient(u));
             let (mut c, mut k) = (col, 0.0f32);
             if blackout {
                 // só os nós fantasma, quase nada
@@ -1101,9 +1168,10 @@ fn draw_wall(
                         }
                         let h = hash2(cx, cy, 77);
                         if dot && h > 0.93 {
+                            // hat cintila a constelação
                             let tw = 0.55 + 0.45 * (mt * PI + h * 40.0).sin();
                             c = [0.90, 0.94, 1.0];
-                            k = (0.9 + 1.1 * tw) * master;
+                            k = (0.9 + 1.1 * tw + 0.8 * music.instruments.hat) * master;
                         }
                     }
                     PState::Idle => {
@@ -1163,9 +1231,15 @@ fn draw_wall(
                     k = 0.0;
                 }
                 if let Some(w) = word {
-                    if dot && word_on(w, cx, cy, cols, rows) {
+                    // vocal engrossa a palavra (dilatação 1 célula)
+                    let thick = vocal > 0.55
+                        && (word_on(w, cx + 1, cy, cols, rows)
+                            || word_on(w, cx - 1, cy, cols, rows)
+                            || word_on(w, cx, cy + 1, cols, rows)
+                            || word_on(w, cx, cy - 1, cols, rows));
+                    if dot && (word_on(w, cx, cy, cols, rows) || thick) {
                         c = [1.0, 1.0, 1.0];
-                        k = 1.8 * master;
+                        k = (1.8 + 0.9 * vocal) * master;
                     } else if word_on(w, cx + 1, cy, cols, rows)
                         || word_on(w, cx - 1, cy, cols, rows)
                         || word_on(w, cx, cy + 1, cols, rows)
