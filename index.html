@@ -49,9 +49,19 @@
   <div class="bar"><div id="hud-energy" style="width:0%"></div></div>
   <div class="src" id="hud-src">procurando o Festival Bridge…</div>
   <div class="src" id="hud-extra"></div>
-  <div class="src" style="opacity:.55">teclas 1-4 preset · C câmera · V ângulo</div>
+  <div class="src" id="hud-offset"></div>
+  <div class="src" style="opacity:.55">teclas 1-4 preset · C câmera · V ângulo<br>
+  luz antes do kick? <b>]</b> atrasa · depois? <b>[</b> adianta · <b>0</b> zera</div>
 </div>
 <script>
+  // Calibracao fina de sincronia (teclas [ ] 0 no jogo), persistida.
+  window.__festivalOffsetGet = function () {
+    try { return parseFloat(localStorage.getItem('festivalSyncOffsetMs')) || 0; }
+    catch (e) { return 0; }
+  };
+  window.__festivalOffsetSet = function (v) {
+    try { localStorage.setItem('festivalSyncOffsetMs', String(v)); } catch (e) {}
+  };
   // Chamado pelo jogo (Rust) ~4x/s com o estado musical atual.
   window.__festivalHud = function (json) {
     try {
@@ -72,6 +82,8 @@
         labels[m.source] || ('fonte: ' + m.source);
       document.getElementById('hud').classList.toggle('drop', !!m.drop);
       document.getElementById('hud-extra').textContent = m.extra || '';
+      document.getElementById('hud-offset').textContent =
+        'sincronia da luz: ' + (m.offset > 0 ? '+' : '') + (m.offset || 0) + ' ms';
     } catch (e) { /* HUD nunca quebra o jogo */ }
   };
 </script>
