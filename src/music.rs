@@ -542,19 +542,21 @@ fn apply_update(music: &mut Music, upd: MusicUpdate, now: f32) {
             music.beat_phase = (music.beat_phase + diff * 0.85).rem_euclid(1.0);
         }
     }
-    // energias com suavização leve (só as que vieram)
-    let a = 0.55;
+    // energias: ataque rapido, release suave (8.2: pico no beat)
+    let a = 0.85;
+    let ar = 0.40;
+    let sm = |cur: f32, v: f32| cur + (v - cur) * if v > cur { a } else { ar };
     if let Some(v) = upd.low_energy {
-        music.low += (v - music.low) * a;
+        music.low = sm(music.low, v);
     }
     if let Some(v) = upd.mid_energy {
-        music.mid += (v - music.mid) * a;
+        music.mid = sm(music.mid, v);
     }
     if let Some(v) = upd.high_energy {
-        music.high += (v - music.high) * a;
+        music.high = sm(music.high, v);
     }
     if let Some(v) = upd.overall_energy {
-        music.overall += (v - music.overall) * a;
+        music.overall = sm(music.overall, v);
     }
     if let Some(v) = upd.festival_energy {
         music.festival_energy = v;
@@ -676,12 +678,17 @@ fn source_from_quality(quality: &str) -> &str {
 
 /// HUD em HTML (overlay da página), alimentado pelo estado do jogo —
 /// fonte única da verdade, sem custo de UI dentro da engine nesta fase.
-fn push_hud(time: Res<Time>, mut music: ResMut<Music>) {
+fn push_hud(time: Res<Time>, mut music: ResMut<Music>, mut last_state: Local<String>) {
     music.hud_timer -= time.delta_secs();
-    if music.hud_timer > 0.0 {
+    // SINCRONIA (8.2): rotulo de estado (GROOVE/DROP/...) vai no
+    // MESMO frame em que o motor declara; o timer de 0,25 s
+    // atrasava o texto ate 250 ms vs. telão/LEDs. Base 20 Hz.
+    let state_changed = *last_state != music.musical_state;
+    if music.hud_timer > 0.0 && !state_changed {
         return;
     }
-    music.hud_timer = 0.25;
+    *last_state = music.musical_state.clone();
+    music.hud_timer = 0.05;
     let json = serde_json::json!({
         "bpm": music.bpm.round(),
         "state": music.musical_state,
