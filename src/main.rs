@@ -10,6 +10,7 @@ mod light;
 mod meshkit;
 mod music;
 mod post;
+mod pyramid;
 mod scenery;
 use crowd::CrowdPlugin;
 use light::LightPlugin;
@@ -34,7 +35,7 @@ fn main() {
                 }),
         )
         .insert_resource(ClearColor(post::clear_color()))
-        .add_plugins((MusicPlugin, CrowdPlugin, LightPlugin, scenery::SceneryPlugin, post::PostPlugin))
+        .add_plugins((MusicPlugin, CrowdPlugin, LightPlugin, scenery::SceneryPlugin, post::PostPlugin, pyramid::PyramidPlugin))
         .add_systems(Startup, setup)
         .add_systems(Update, (rotate_ferris, sway_flags, twinkle_bulbs, bob_dj, rotate_gears))
         .add_systems(PostUpdate, sync_beam_heads.before(TransformSystems::Propagate))
