@@ -3010,6 +3010,7 @@ fn stage_glow(
     mut materials: ResMut<Assets<StandardMaterial>>,
     mut images: ResMut<Assets<Image>>,
     mut screen_timer: Local<f32>,
+    mut screen_beat: Local<i64>,
 ) {
     let festival = mode.mode == pyramid::VisualMode::Festival;
     let kick = if music.playing {
@@ -3052,8 +3053,10 @@ fn stage_glow(
             }
         }
         *screen_timer -= time.delta_secs();
-        if *screen_timer <= 0.0 {
+        let beat_now = music.beat_total.floor() as i64;
+        if *screen_timer <= 0.0 || beat_now != *screen_beat {
             *screen_timer = 0.05;
+            *screen_beat = beat_now;
             let frame = draw_screen_graphic(&music, time.elapsed_secs(), field_colors.accent, field_colors.field);
             for scr in &screens {
                 if let Some(mut img) = images.get_mut(&scr.image) {
