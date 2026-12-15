@@ -360,6 +360,28 @@ fn draw_screen_graphic(music: &Music, t: f32, field: [f32; 3], accent_c: [f32; 3
  };
  let (primary, accent) = (to_u8(field), to_u8(accent_c));
  let _ = (MAGENTA, BLUE, RED, AMBER);
+ if music.silence {
+  let mut data = Vec::with_capacity((w * h * 4) as usize);
+  for y in 0..h {
+   for x in 0..w {
+    let u = x as f32 / w as f32;
+    let v = 1.0 - y as f32 / h as f32;
+    let d = (u - 0.5).abs() * 2.11 + (v - 0.54).abs();
+    let mut c = [0u8, 0, 0, 255];
+    if (d - 0.42).abs() < 0.012 {
+     c = dim(primary, 0.30);
+    } else if (x % 16 == 8 || x % 16 == 9) && (y % 16 == 8 || y % 16 == 9) {
+     c = dim(accent, 0.05);
+    }
+    let (cx, cy) = ((x % 6) as f32 - 2.5, (y % 6) as f32 - 2.5);
+    if cx * cx + cy * cy > 7.5 {
+     c = [0, 0, 0, 255];
+    }
+    data.extend_from_slice(&c);
+   }
+  }
+  return data;
+ }
  let kick = music.pulse();
  let (low, mid, high) = (
   music.low.clamp(0.0, 1.0),
@@ -377,17 +399,21 @@ fn draw_screen_graphic(music: &Music, t: f32, field: [f32; 3], accent_c: [f32; 3
         "BUILDUP" => 0.03 * energy,
   _ => 0.0,
  };
- let radius = (0.40 + 0.045 * kick + 0.04 * low + state_k
+ let radius = (0.40 + 0.045 * kick + 0.04 * low
+  + 0.03 * music.instruments.bass + state_k
   + (if drop { 0.05 } else { 0.0 })
   + 0.02 * breath)
   .min(0.48);
+ let vocal = (music.instruments.vocal * music.hand.eq_mid_k()).clamp(0.0, 1.0);
  let word: Option<&str> = if drop {
   Some("DROP")
- } else if state == "HIGH_ENERGY" && phrase % 2 == 1 {
+ } else if state == "HIGH_ENERGY" && (phrase % 2 == 1 || vocal > 0.50) {
   Some("ENERGY")
- } else if state == "GROOVE" && phrase == 3 {
+ } else if state == "GROOVE" && (phrase == 3 || vocal > 0.50) {
   Some("GABRIEL")
- } else if state == "BREAKDOWN" && phrase % 2 == 0 {
+ } else if state == "BREAKDOWN" && (phrase % 2 == 0 || vocal > 0.50) {
+  Some("NOITE")
+ } else if vocal > 0.65 {
   Some("NOITE")
  } else {
   None
@@ -414,11 +440,22 @@ fn draw_screen_graphic(music: &Music, t: f32, field: [f32; 3], accent_c: [f32; 3
   let level = if music.playing { band * wobble } else { idle };
   *bar = 0.025 + 0.155 * level.clamp(0.0, 1.0);
  }
+ let grad_cols: Vec<[u8; 3]> = (0..w)
+  .map(|x| {
+   let g = music.hand.gradient(x as f32 / w as f32 * 2.0 - 1.0);
+   [
+    (primary[0] as f32 + (accent[0] as f32 - primary[0] as f32) * g) as u8,
+    (primary[1] as f32 + (accent[1] as f32 - primary[1] as f32) * g) as u8,
+    (primary[2] as f32 + (accent[2] as f32 - primary[2] as f32) * g) as u8,
+   ]
+  })
+  .collect();
  let mut data = Vec::with_capacity((w * h * 4) as usize);
  for y in 0..h {
   for x in 0..w {
    let u = x as f32 / w as f32;
    let v = 1.0 - y as f32 / h as f32; // 0 = topo, 1 = base
+   let primary = grad_cols[x as usize];
    let mut c = dim(primary, 0.10);
    c[2] = c[2].saturating_add(6);
    let a = ((u * 2.11 + v) * 5.0).fract();
@@ -427,7 +464,8 @@ fn draw_screen_graphic(music: &Music, t: f32, field: [f32; 3], accent_c: [f32; 3
     c = dim(primary, 0.16);
    }
    if (x % 16 == 8 || x % 16 == 9) && (y % 16 == 8 || y % 16 == 9) {
-    c = dim(accent, 0.18 + 0.30 * high.max(energy * 0.6));
+    c = dim(accent, 0.18 + 0.30 * high.max(energy * 0.6)
+     + 0.40 * music.instruments.hat);
    }
    let d = (u - 0.5).abs() * 2.11 + (v - 0.54).abs();
    if d > radius + 0.04 {
@@ -487,7 +525,10 @@ fn draw_screen_graphic(music: &Music, t: f32, field: [f32; 3], accent_c: [f32; 3
     if x >= 4 && mask[idx - 4] {
      c = dim(primary, 1.0);
     }
-    if mask[idx] {
+    let thick = vocal > 0.55
+     && ((x >= 2 && mask[idx - 2])
+      || (x + 2 < w && mask[idx + 2]));
+    if mask[idx] || thick {
      c = dim(accent, 1.0);
     }
    }
@@ -904,7 +945,13 @@ fn normalize_sign(raw: &str) -> String {
   }
  }).collect::<String>().split_whitespace().collect::<Vec<_>>().join(" ")
 }
-fn draw_booth_sign(text: &str, field: [f32; 3], accent: [f32; 3], t: f32) -> Vec<u8> {
+fn draw_booth_sign(
+ text: &str,
+ field: [f32; 3],
+ accent: [f32; 3],
+ t: f32,
+ hand: music::Hand,
+) -> Vec<u8> {
  let (w, h) = (1024u32, 128u32);
  let (cols, rows, cell) = (128i32, 16i32, 8u32);
  let scale = 2i32; // glifo 5x7 -> 10x14 pontos
@@ -933,12 +980,18 @@ fn draw_booth_sign(text: &str, field: [f32; 3], accent: [f32; 3], t: f32) -> Vec
    let (cx, cy) = ((x / cell) as i32, rows - 1 - (y / cell) as i32);
    let (dx, dy) = ((x % cell) as f32 - 3.5, (y % cell) as f32 - 3.5);
    let dot = dx * dx + dy * dy;
+   let g = hand.gradient(cx as f32 / cols as f32 * 2.0 - 1.0);
+   let col = [
+    field[0] + (accent[0] - field[0]) * g,
+    field[1] + (accent[1] - field[1]) * g,
+    field[2] + (accent[2] - field[2]) * g,
+   ];
    let c = if dot > 11.0 {
     [0, 0, 0, 255]
    } else if on(cx, cy) {
-    if dot < 3.0 { to_u8(accent, 1.0) } else { to_u8(field, 1.0) }
+    if dot < 3.0 { to_u8(accent, 1.0) } else { to_u8(col, 1.0) }
    } else {
-    to_u8(field, 0.05) // ponto apagado, fantasma da matriz
+    to_u8(col, 0.05) // ponto apagado, fantasma da matriz
    };
    data.extend_from_slice(&c);
   }
@@ -3013,6 +3066,9 @@ fn stage_glow(
   }
   seen.push(led.mat.id());
   let (power, floor, scale) = if led.kind == 1 { WING_GUARD } else { TRIM_GUARD };
+  let floor = floor
+   * if music.silence { 0.06 } else { 1.0 }
+   * (0.30 + 0.70 * music.hand.deck_k());
   if let Some(mut m) = materials.get_mut(&led.mat) {
    let e = m.emissive;
    let peak = e.red.max(e.green).max(e.blue);
@@ -3024,10 +3080,14 @@ fn stage_glow(
   }
  }
  if festival {
-  let k = if music.playing {
-   1.45 + 0.35 * kick * (0.4 + music.low.clamp(0.0, 1.0))
+  let k = if music.silence {
+   0.35 // quase preto: só o contorno mínimo do grafismo
+  } else if music.playing {
+   (1.45 + 0.35 * kick * (0.4 + music.low.clamp(0.0, 1.0))
+    + 0.25 * music.instruments.kick
     + 0.25 * energy
-    + if drop { 0.30 } else { 0.0 }
+    + if drop { 0.30 } else { 0.0 })
+    * (0.45 + 0.55 * music.hand.deck_k())
   } else {
    1.55 // idle: telão aceso como letreiro do festival
   };
@@ -3054,7 +3114,7 @@ fn stage_glow(
  if *sign_timer <= 0.0 || text != *sign_text_cache {
   *sign_timer = 0.08;
   *sign_text_cache = text.clone();
-  let frame = draw_booth_sign(&text, field_colors.field, field_colors.accent, time.elapsed_secs());
+  let frame = draw_booth_sign(&text, field_colors.field, field_colors.accent, time.elapsed_secs(), music.hand);
   for s in &signs {
    if let Some(mut img) = images.get_mut(&s.image) {
     img.data = Some(frame.clone());
@@ -3063,13 +3123,22 @@ fn stage_glow(
  }
  for s in &signs {
   if let Some(mut m) = materials.get_mut(&s.mat) {
-   let k = if festival { 1.55 + 0.35 * kick } else { 0.0 };
+   let k = if !festival {
+    0.0
+   } else if music.silence {
+    0.18
+   } else {
+    (1.55 + 0.35 * kick + 0.45 * music.instruments.vocal)
+     * (0.45 + 0.55 * music.hand.deck_k())
+   };
    m.emissive = LinearRgba::new(k, k, k, 1.0);
   }
  }
  for (glow, mut light) in &mut lights {
   light.intensity = if !festival {
    0.0
+  } else if music.silence {
+   glow.base_intensity * 0.03 // blackout: só celulares
   } else if glow.kind == 0 {
    glow.base_intensity
     * (0.75 + 0.55 * kick + 0.45 * energy + if drop { 0.5 } else { 0.0 })
