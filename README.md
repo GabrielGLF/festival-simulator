@@ -5,7 +5,7 @@ entardecer/noite) que, nas próximas fases, reagirá à música do Gabriel
 no VirtualDJ: público chegando, luzes sincronizadas, hype subindo e
 descendo com o set.
 
-**Estado atual: Fase 3 — Reactive Festival (Light Engine)** — multidão
+**Estado atual: Fase 4 — Palco monumental + sincronia + parque galáctico** — multidão
 de 700 pessoas reagindo à música (chegada com a energia acumulada do
 set, pulo no beat, mãos no buildup, reação coletiva no drop,
 lanterninhas no breakdown) e direção de arte refeita a partir da foto
@@ -223,6 +223,44 @@ Verificado nesta VM: build wasm release OK; jogo + Bridge demo em
 Chrome headless, HUD ciclando estados com linha de preset/câmera,
 zero erros. Sincronia fina e visual só o PC do Gabriel valida.
 
+## Fase 4 — Palco monumental, sincronia e parque galáctico (15/12/2026)
+
+Feedback do Gabriel na Fase 3: mais feixes, palco gigante estilo
+Tomorrowland, luzes sincronizadas com a música e, em volta da pista,
+uma vista de fantasia sci-fi, como um parque de diversões na galáxia.
+
+- **Sincronia corrigida na raiz**: a causa provável do atraso era a
+  fase chegar velha ao jogo — o Bridge fazia 4 consultas HTTP
+  sequenciais por ciclo a ~10 Hz, carimbava o tempo antes das
+  consultas e o cliente corrigia só 55% do erro por poll. Agora:
+  leitura do beat a ~25–30 Hz com timestamp do instante em que a
+  resposta chega, fusão a 50 Hz projetando a fase até a publicação,
+  cliente a 25 Hz projetando pela idade do dado até o frame, com
+  ressincronização firme e envelope de cue com ataque instantâneo.
+- **Calibração fina manual**: teclas **[** e **]** ajustam o atraso
+  das luzes em passos de 10 ms (faixa ±300 ms), **0** zera; o valor
+  aparece no HUD e fica salvo no navegador. Como calibrar: toque uma
+  música com kick marcado e olhe os blinders/faixa da plataforma —
+  luz pousando **antes** do kick, aperte **]** algumas vezes; luz
+  **depois** do kick, aperte **[**. Cada PC/saída de áudio tem sua
+  latência, por isso o ajuste é do Gabriel e persiste.
+- **Palco gigante**: fachada monumental em camadas — portal com
+  arco/halo luminoso e pétalas ao redor do telão (29×14), pilares
+  com faixa LED, torres de 28 m com coroas luminosas e engrenagens
+  decorativas girando, asas LED escalonadas em 3 camadas por lado,
+  cristais luminosos flanqueando, pavilhões secundários ao fundo,
+  letreiro maior. Estrutura continua **rígida**.
+- **Mais feixes**: 26 moving heads em 3 fileiras (12 no truss, 6 nas
+  torres/pilares, 8 no chão do palco apontando pra cima em leque) +
+  12 lasers, padrões coordenados por estado/preset.
+- **Parque galáctico** (`src/scenery.rs`): planeta gigante com anéis,
+  nebulosa e aurora, ilhas flutuantes, flora alienígena luminosa,
+  montanha-russa com trilho de luz e carrinho, torres sci-fi,
+  drones/lanternas sobre a pista e portais nas entradas — modelagem
+  procedural em código (`src/meshkit.rs`: lathe, extrusão, tubos e
+  fitas ao longo de curvas), sem assets externos.
+
+
 ## Próximos passos sugeridos
 
 1. ~~**Fase 2 — Multidão**~~ feita (700 pessoas, ver acima); validar
@@ -230,9 +268,12 @@ zero erros. Sincronia fina e visual só o PC do Gabriel valida.
 2. ~~**Fase 3 — Reactive Festival**~~ feita (Light Engine no grid,
    telão procedural, efeitos de drop, Camera Director, presets);
    validar sincronia no PC do Gabriel e calibrar intensidades.
-3. **Fase 4 — Polimento**: energia real via WASAPI, `wasm-opt`,
-   avaliar WebGPU e build nativo Windows, modelos/texturas melhores,
-   primeira pessoa atrás da cabine.
+3. ~~**Fase 4 — Palco monumental + sincronia + parque galáctico**~~
+   feita; validar sincronia fina (teclas [ ]) e visual no PC do
+   Gabriel, idealmente com vídeo.
+4. **Fase 5 — Polimento**: energia real via WASAPI, `wasm-opt`,
+   avaliar WebGPU e build nativo Windows, primeira pessoa atrás da
+   cabine.
 
 ## Estrutura
 
@@ -243,6 +284,8 @@ show3d/
 ├── src/main.rs         # cena (mainstage) + reações à música
 ├── src/crowd.rs        # Crowd Engine (multidão procedural, Fase 2)
 ├── src/light.rs        # Light Engine + telão + efeitos + câmeras (Fase 3)
+├── src/scenery.rs      # parque galáctico ao redor da pista (Fase 4)
+├── src/meshkit.rs      # modelagem procedural (lathe/extrusão/curvas)
 ├── src/music.rs        # Music Engine cliente (polling/interpolação/HUD)
 ├── bridge/             # Festival Bridge (Python) + README
 ├── docs/ARQUITETURA.md # spec traduzida, protocolo, pesquisa de API
