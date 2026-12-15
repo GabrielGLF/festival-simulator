@@ -5,7 +5,19 @@ entardecer/noite) que, nas próximas fases, reagirá à música do Gabriel
 no VirtualDJ: público chegando, luzes sincronizadas, hype subindo e
 descendo com o set.
 
-**Estado atual: Fase 7 — Modo Pirâmide** (linguagem visual alternativa
+**Estado atual: Fase 8 — Reconstrução visual (estilo da referência)**:
+preto de verdade como base e cor como luz saturada — exposição fechada,
+ambient/luar mínimos, bloom com halação, fog escuro, céu quase preto com
+estrelas; feixes diagonais em leque e lasers como protagonistas com
+campos monocromáticos rotativos por frase/estado, blackout antes do drop
+armado e explosão no impacto; telão sempre aceso com grafismo saturado
+(causa do telão preto corrigida: material unlit com base preta), asas LED
+geométricas profundas, letreiro luminoso; multidão densa de 1600 pessoas
+em silhueta tingida pelo wash, mãos e celulares como pontinhos; parque
+galáctico rebaixado a silhuetas com luz pontual (planeta/flora/árvores
+sem pastel). Iterado com screenshots reais da cena (qa/) comparados à
+referência. Modo QA leve p/ VM sem GPU: `?qa=1`. Fase anterior:
+**Fase 7 — Modo Pirâmide** (linguagem visual alternativa
 inspirada na referência do show de pirâmide que o Gabriel mandou, com
 identidade própria — sem marca/capacete/cue copiado: pirâmide truncada
 negra em silhueta com a cabine no topo, triângulo suspenso, treliça em
