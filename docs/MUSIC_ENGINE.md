@@ -105,30 +105,34 @@ Classe pura `MusicStateMachine` (sem I/O, testável com beat sintético em
 
 Eventos recentes em `events` (`{seq, type, beat, timestamp}`, `event_seq`
 monotônico): `beat`, `bar`, `phrase`, `buildup_start`, `drop_impact`,
-`breakdown_start`, `deck_change`, `track_change`, `silence_start`,
-`silence_end`. A lista retém os importantes mesmo com beat/bar frequentes.
+`breakdown_start`, `deck_change`, `track_change`, `silence_breath`,
+`silence_breath_end`, `silence_start`, `silence_end`. A lista retém os importantes mesmo com beat/bar frequentes.
 
 ## Protocolo v3: silêncio, instrumentos, hand, autocalibração, análise
 
-### Silêncio (`silence` + eventos)
+### Silêncio (`silence_stage` 0/1/2 + `silence` + eventos)
 
-Detector com histerese sobre o **mínimo** das fontes reais presentes
-(RMS do áudio normalizado por 0,05, overall do espectro do VDJ,
-`master_level`; no demo, o overall sintético). Estimativa (VDJ sem
-áudio/espectro/VU) não conta como evidência — sem fonte real, `silence`
-fica `false`. Limiares adaptativos ao pico recente do nível (decai em
-~25 s), com pisos absolutos:
+Detector conservador em dois estágios (Fase 10 — o Gabriel relatou
+blackout falso entre batidas). Nível = **máximo** das fontes reais
+presentes (consenso: silêncio só se todas concordam; uma fonte presa
+no alto gera falso negativo, nunca blackout falso). Presença audível =
+nível acima do limiar adaptativo **ou** onset (kick/snare/hat) ≥0,35 —
+zera o cronômetro. A grade de kicks esperados conta beats inteiros
+quietos sem onset (graça de 0,25 beat): 1 kick perdido = nada, entre
+batidas nunca é silêncio. Estimativa sem fonte real não é evidência.
 
-- **entra** após nível ≤ max(0,03; 7% do pico) sustentado por ≥0,45 beat
-  com `playing=true` — pausa de groove entre kicks não pisca;
-- **sai** no primeiro nível ≥ max(0,08; 16% do pico) ou onset de kick
-  ≥0,55, respeitando silêncio mínimo de 0,5 beat — salvo retorno forte
-  (nível ≥ max(0,22; 40% do pico) ou onset ≥0,85), que sai na hora;
-- `silence_start` carrega beat/timestamp **retroativos** ao início do
-  trecho quieto; `silence_end`, ao primeiro instante audível. Parar de
-  tocar encerra o silêncio (emite `silence_end`). Durante o silêncio o
-  estado musical congela (BUILDUP segura até o drop); quem apaga a luz é
-  o campo `silence`.
+- **Estágio 1 "respiro"** (`silence_stage=1`, `silence=false`, evento
+  `silence_breath`): ≥2 kicks perdidos + quieto contínuo ≥1,75 beat e
+  ≥0,85 s. Visual: dim parcial (~35%), chase continua.
+- **Estágio 2 "blackout"** (`silence_stage=2`, `silence=true`, evento
+  `silence_start`): quieto contínuo **≥2,5 beats E ≥1,35 s** (o maior
+  manda, calibrado por BPM) + ≥2 kicks perdidos. O clássico corte
+  pré-drop de 2 beats vira no máximo respiro — de propósito.
+- **Saída imediata** no retorno audível (sem tempo mínimo): respiro sai
+  com onset ≥0,35, blackout com nível/onset forte; eventos
+  `silence_breath_end`/`silence_end`. Parar de tocar encerra.
+- `silence_stage` vai em `/music`, SSE e `/health`; cliente antigo só
+  com `silence` continua funcionando (bool = estágio 2).
 
 ### Instrumentos (`instruments.{kick,snare,hat,bass,vocal}`, 0..1)
 
@@ -189,12 +193,15 @@ a faixa é analisada em thread de fundo com cache por
 compasso no grid conhecido (âncora beatpos↔posição; grave 20–180 Hz via
 FFT com numpy, senão RMS total), drops prováveis = salto de grave/
 energia num downbeat (snapado no múltiplo de 4), silêncios prováveis =
-RMS muito baixo sustentado ≥1 beat. Sem decoder/arquivo/âncora
+RMS muito baixo sustentado ≥2,5 beats e ≥1,35 s (segmento curto não
+vira previsão; blips suaves ≤0,5 beat não partem silêncio longo). Sem decoder/arquivo/âncora
 confiável: `ready=false` e nulls (o motivo vai no log do Bridge).
 
 No payload: `next_drop_beat` (mantido visível até 0,5 beat após cruzar),
 `beats_to_drop`/`beats_to_silence` até o próximo evento previsto (0 se já
-dentro do silêncio previsto). Na máquina de estados a análise é só
+dentro do silêncio previsto) e `next_silence_duration_beats` (duração/
+restante do segmento). No cliente, a previsão agenda só o respiro no
+início do segmento — blackout exige o detector confirmar estágio 2. Na máquina de estados a análise é só
 **evidência**: arma `drop_armed`/`beats_to_drop` e dispara `drop_impact`
 no beat previsto **apenas sem cue nomeado de drop** (cue nomeado sempre
 manda) e com energia ≥55 confirmando o impacto.
@@ -203,7 +210,7 @@ manda) e com energia ≥55 confirmando o impacto.
 
 Ciclo coerente de 96 beats a 126 BPM, começando no buildup curto (primeiro
 drop em ~4 s): DROP→HIGH (0–16), GROOVE (16–32), BREAKDOWN (32–48),
-BUILDUP (48–62, filter abrindo), **SILÊNCIO rotulado de 2 beats (62–64,
+BUILDUP (48–60, filter abrindo), **SILÊNCIO rotulado de 4 beats (60–64,
 cue "Silence")**, DROP→HIGH (64–80), LOW_ENERGY (80–88),
 BUILDUP (88–96) → drop no downbeat do ciclo. Rótulo explícito em
 `source`/`signal_quality`/`track_title`.
@@ -217,13 +224,14 @@ v2: `signal_quality`, `track_title`, `track_artist`,
 `beats_to_next_cue`, `beats_to_drop`, `drop_armed`, `energy_trend`
 (−1..1), `phrase_beat` (0–15), `events`, `event_seq`.
 
-v3: `protocol_version=3`, `silence` (bool), `instruments`
+v3: `protocol_version=3`, `silence` (bool, = estágio 2),
+`silence_stage` (0/1/2; Fase 10), `instruments`
 (`{kick,snare,hat,bass,vocal}` 0..1), `hand`
 (`{filter,eq_low,eq_mid,eq_high,crossfader,deck_volume}` float ou null),
 `auto_offset_ms` (float ou null; positivo = atrasar a luz, somar ao
 offset manual), `auto_offset_confidence` (0..1), `analysis`
-(`{ready,beats_to_drop,beats_to_silence,next_drop_beat}`; nulls sem
-análise). Campo sem fonte confiável vem `null`, nunca quebra o JSON.
+(`{ready,beats_to_drop,beats_to_silence,next_drop_beat,
+next_silence_duration_beats}`; nulls sem análise). Campo sem fonte confiável vem `null`, nunca quebra o JSON.
 
 ## Verbos do VirtualDJ: confirmados × incertos
 
