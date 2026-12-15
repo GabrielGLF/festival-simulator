@@ -1,0 +1,55 @@
+[package]
+name = "show3d"
+version = "0.2.0"
+edition = "2021"
+description = "Show interativo de festival open air (Tomorrowland-style) em Rust/Bevy para navegador"
+
+[dependencies]
+# Bevy fixado na estavel atual (0.20.1, out/2026). default-features=false +
+# conjunto minimo para 3D web: corta audio, UI, glTF, animacao de clips etc.,
+# o que reduz muito o tempo/memoria de compilacao e o tamanho do wasm.
+bevy = { version = "=0.20.1", default-features = false, features = [
+    "std",
+    "async_executor",
+    "bevy_asset",
+    "bevy_log",
+    "bevy_window",
+    "bevy_winit",
+    "keyboard",
+    "mouse",
+    "bevy_camera",
+    "bevy_color",
+    "bevy_image",
+    "bevy_light",
+    "bevy_mesh",
+    "bevy_render",
+    "bevy_core_pipeline",
+    "bevy_post_process",
+    "bevy_pbr",
+    "bevy_shader",
+    "tonemapping_luts",
+    "zstd_rust",
+    # WebGL2: alcance maximo de navegadores nesta fase.
+    # WebGPU (compute, mais rapido) fica para uma fase de polimento.
+    "webgl2",
+] }
+# FIRST BEAT: polling do Festival Bridge + parse do protocolo music_update
+ehttp = "0.5"
+serde = { version = "1", features = ["derive"] }
+serde_json = "1"
+
+[target.'cfg(target_arch = "wasm32")'.dependencies]
+# HUD em HTML: chamada Rust -> window.__festivalHud (ver dist/index.html)
+wasm-bindgen = "=0.2.130"
+
+[profile.release]
+opt-level = 2
+codegen-units = 16
+lto = false
+debug = false
+strip = true
+panic = "abort"
+
+[profile.dev]
+opt-level = 1
+debug = false
