@@ -29,6 +29,15 @@
 //!
 //! Fase 9 — protocolo v3 (tudo opcional/null-safe) + scheduler:
 //! - `silence` (bool) e eventos `silence_start`/`silence_end`;
+//! - Fase 10 — silêncio ESTRUTURAL em 2 estágios: `silence_stage`
+//!   0=tocando, 1=respiro (dim parcial), 2=blackout (`silence` bool
+//!   == estágio 2, compat). O Bridge só declara estágio 2 após
+//!   >=2,5 beats E >=1,35 s quietos sem onset e com kicks esperados
+//!   perdidos — entre batidas/breakdown curto nunca blackout. A
+//!   previsão da `analysis` agenda só RESPIRO no início do segmento
+//!   (e só se a duração prevista for estrutural); blackout visual
+//!   exige confirmação do detector (estágio 2/evento), nunca a
+//!   previsão sozinha. Saída imediata no kick de retorno;
 //! - `instruments` {kick,snare,hat,bass,vocal} 0..1 (sem eles,
 //!   deriva de low/mid/high + grid — fallback no fim do frame);
 //! - mão do DJ: filter/eq_low/eq_mid/eq_high/crossfader/
@@ -37,8 +46,10 @@
 //! - `auto_offset_ms`/`auto_offset_confidence`: sugestão no HUD,
 //!   tecla A soma ao offset manual (nunca aplica sozinho);
 //! - `analysis` {ready, beats_to_drop, beats_to_silence,
-//!   next_drop_beat}: alimenta contagem/blackout/silêncio quando
-//!   não há cue nomeado (cue manda).
+//!   next_drop_beat, next_silence_duration_beats}: alimenta
+//!   contagem/blackout/respiro quando não há cue nomeado (cue
+//!   manda). Segmento previsto curto não vem mais do Bridge; sem
+//!   duração no payload (Bridge antigo), nada é agendado.
 //!
 //! SCHEDULER LOOKAHEAD (`CueScheduler`): cues futuros conhecidos
 //! entram numa fila no relógio calibrado (`beat_total`) até ~8
@@ -174,6 +185,8 @@ pub enum CueKind {
     BlackoutStart,
     SilenceStart,
     SilenceEnd,
+    /// Respiro (silence_stage=1): dim parcial, sem blackout.
+    SilenceBreath,
     BarBoundary,
     PhraseBoundary,
 }
@@ -318,8 +331,14 @@ pub struct Music {
     /// Efetivo: cue nomeado manda; sem cue, vem da `analysis` v3.
     pub beats_to_drop: Option<f32>,
     // --- v3 ---
-    /// Silêncio visual ativo (blackout dramático nos dois modos).
+    /// Blackout visual ativo (== silence_stage 2; compat).
     pub silence: bool,
+    /// Estágio visual do silêncio estrutural (Fase 10):
+    /// 0 = tocando, 1 = respiro (dim parcial ~0,35, chase segue),
+    /// 2 = blackout dramático (piloto ~0,03, chase congela).
+    /// Consumidores visuais devem usar ESTE campo p/ o dim do
+    /// respiro; `silence` continua sendo só o blackout.
+    pub silence_stage: u8,
     pub instruments: Instruments,
     /// true quando `instruments` veio do Bridge (não do fallback).
     pub instruments_live: bool,
@@ -327,6 +346,9 @@ pub struct Music {
     /// Beat absoluto do próximo drop conhecido (scheduler/contagem).
     pub next_drop_target: Option<f32>,
     pub beats_to_silence: Option<f32>,
+    /// Duração prevista do próximo segmento de silêncio (beats);
+    /// None = Bridge antigo/sem previsão (nada é agendado).
+    pub silence_duration_beats: Option<f32>,
     pub analysis_ready: bool,
     pub auto_offset_ms: Option<f32>,
     pub auto_offset_confidence: f32,
@@ -365,14 +387,18 @@ pub struct Music {
     pending_drop_now: bool,
     last_drop_edge_beat: f32,
     scheduler: CueScheduler,
-    /// Último `silence` declarado (payload/demo); a máquina de
-    /// estados compara com o anterior p/ entrar/sair.
-    silence_source: bool,
-    silence_source_prev: bool,
-    /// Saída por kick/evento com o bool ainda true: não re-entra
-    /// até o bool cair uma vez (sem flicker de blackout).
-    silence_suppressed: bool,
+    /// Último estágio declarado (payload/demo): 0/1/2.
+    silence_source_stage: u8,
+    /// Saída por kick/evento com o estágio declarado ainda alto:
+    /// não re-entra naquele estágio (nem acima) até a declaração
+    /// cair abaixo dele (sem flicker de respiro/blackout).
+    silence_suppressed_stage: u8,
     silence_since_beat: f32,
+    /// Respiro agendado pela previsão da analysis: válido até este
+    /// beat (início + duração prevista); cancela se a música
+    /// estiver claramente tocando (previsão errada não dimma groove).
+    predicted_breath_until_beat: f32,
+    predicted_breath_duration: f32,
     hand_target: Hand,
     last_instruments_at: f32,
     prev_snare: f32,
@@ -412,11 +438,13 @@ impl Default for Music {
             sync_offset_ms: 0.0,
             beats_to_drop: None,
             silence: false,
+            silence_stage: 0,
             instruments: Instruments::default(),
             instruments_live: false,
             hand: Hand::default(),
             next_drop_target: None,
             beats_to_silence: None,
+            silence_duration_beats: None,
             analysis_ready: false,
             auto_offset_ms: None,
             auto_offset_confidence: 0.0,
@@ -445,10 +473,11 @@ impl Default for Music {
             pending_drop_now: false,
             last_drop_edge_beat: -1000.0,
             scheduler: CueScheduler::default(),
-            silence_source: false,
-            silence_source_prev: false,
-            silence_suppressed: false,
+            silence_source_stage: 0,
+            silence_suppressed_stage: 0,
             silence_since_beat: -1000.0,
+            predicted_breath_until_beat: -1000.0,
+            predicted_breath_duration: 0.0,
             hand_target: Hand::default(),
             last_instruments_at: -100.0,
             prev_snare: 0.0,
@@ -471,6 +500,12 @@ impl Music {
     /// Compasso atual (contagem contínua).
     pub fn bar(&self) -> i64 {
         (self.beat_total / 4.0).floor() as i64
+    }
+    /// Respiro ativo (dim parcial, sem blackout)? API p/ os
+    /// diretores visuais (light/pyramid/main) consumirem o estágio 1.
+    #[allow(dead_code)]
+    pub fn silence_breath(&self) -> bool {
+        self.silence_stage == 1
     }
     /// Cue executado neste frame pelo scheduler?
     pub fn fired(&self, kind: CueKind) -> bool {
@@ -571,6 +606,8 @@ struct AnalysisIn {
     beats_to_silence: Option<f32>,
     #[serde(default)]
     next_drop_beat: Option<f32>,
+    #[serde(default)]
+    next_silence_duration_beats: Option<f32>,
 }
 
 /// JSON do protocolo music_update v1/v2/v3. Tudo Option/default:
@@ -632,6 +669,9 @@ struct MusicUpdate {
     // --- v3 ---
     #[serde(default)]
     silence: Option<bool>,
+    /// Fase 10: 0/1/2 (ausente em Bridge antigo: deriva do bool).
+    #[serde(default)]
+    silence_stage: Option<i64>,
     #[serde(default)]
     instruments: Option<InstrumentsIn>,
     #[serde(default, deserialize_with = "de_double")]
@@ -801,8 +841,10 @@ pub(crate) fn update_music(
         // Ciclo de 64 beats: BUILDUP de 2 compassos -> DROP de
         // 4 compassos no downbeat (beats 16 e 48 do ciclo). Fase 9:
         // silêncio dramático de 3 beats (45..47) antes do segundo
-        // drop — a saída explode no impacto do beat 48. QA:
-        // ?qa=1,state=silence congela o blackout p/ screenshot;
+        // drop, em 2 estágios como o Bridge (Fase 10): respiro
+        // 45..46,5, blackout 46,5..48 — a saída explode no impacto
+        // do beat 48. QA: ?qa=1,state=silence congela o blackout e
+        // state=breath congela o respiro p/ screenshot;
         // filter/xf/eq_low/eq_mid/eq_high/deck/vocal/auto/conf
         // forçam mão/instrumentos/autocalibração no screenshot.
         demo_mode = true;
@@ -812,7 +854,10 @@ pub(crate) fn update_music(
             music.pending_drop_now = false;
             music.scheduler = CueScheduler::default();
             music.silence = false;
-            music.silence_source_prev = false;
+            music.silence_stage = 0;
+            music.silence_source_stage = 0;
+            music.silence_suppressed_stage = 0;
+            music.predicted_breath_until_beat = -1000.0;
         }
         music.connected = false;
         music.source = "demo interno".into();
@@ -829,6 +874,7 @@ pub(crate) fn update_music(
                     "breakdown" => 100.15,
                     "high" => 66.15,
                     "silence" => 109.15,
+                    "breath" => 108.15,
                     _ => 66.15, // groove
                 })
         } else {
@@ -849,6 +895,8 @@ pub(crate) fn update_music(
                 // silêncio: energia no chão (celulares da multidão),
                 // estado interno BREAKDOWN; o HUD mostra SILÊNCIO
                 "silence" => (0.05, "BREAKDOWN"),
+                // respiro: energia baixa mas presente (dim parcial)
+                "breath" => (0.12, "BREAKDOWN"),
                 _ => (0.62, "GROOVE"),
             }
         } else { match cycle {
@@ -876,10 +924,18 @@ pub(crate) fn update_music(
         };
         music.drop_armed = state == "BUILDUP";
         // --- v3 sintético coerente com o estado ---
-        let demo_silence = qa_state.as_deref() == Some("silence")
-            || (qa_state.is_none() && (45..=47).contains(&cycle));
-        music.silence_source = demo_silence;
-        music.instruments = demo_instruments(&music, base, state, demo_silence);
+        let cycle_f = beats.rem_euclid(64.0);
+        let demo_stage: u8 = match qa_state.as_deref() {
+            Some("silence") => 2,
+            Some("breath") => 1,
+            Some(_) => 0,
+            None if (45.0..46.5).contains(&cycle_f) => 1,
+            None if (46.5..48.0).contains(&cycle_f) => 2,
+            None => 0,
+        };
+        music.silence_source_stage = demo_stage;
+        music.instruments =
+            demo_instruments(&music, base, state, demo_stage > 0);
         music.instruments_live = false;
         if qa_state.as_deref() == Some("silence") {
             music.beats_to_drop = None; // screenshot: silêncio puro
@@ -890,6 +946,9 @@ pub(crate) fn update_music(
         } else {
             None
         };
+        // segmento demo de 3 beats: estrutural, agenda respiro no 45
+        music.silence_duration_beats =
+            music.beats_to_silence.map(|_| 3.0);
         music.analysis_beats_to_drop = music.beats_to_drop;
         music.analysis_next_drop_beat = music.beats_to_drop.map(|b| beats + b);
         // mão neutra, salvo overrides de QA p/ screenshot
@@ -1018,15 +1077,32 @@ pub(crate) fn update_music(
             }
         }
         music.next_drop_target = music.scheduler.peek(CueKind::DropImpact).or(drop_target);
-        // silêncio previsto pela analysis: agenda a entrada
+        // silêncio previsto pela analysis (Fase 10, conservador):
+        // agenda só o RESPIRO no início do segmento, e só se a
+        // duração prevista for estrutural (>=2,5 beats e >=1,35 s,
+        // mesmo critério do detector). Blackout visual exige o
+        // detector confirmar (silence_stage=2/evento) — previsão
+        // sozinha nunca apaga a pista. Sem duração no payload
+        // (Bridge antigo), nada é agendado.
+        let structural = music.silence_duration_beats
+            .filter(|d| d.is_finite())
+            .map(|d| {
+                d >= 2.5
+                    && (music.bpm <= 20.0 || d * 60.0 / music.bpm >= 1.35)
+            })
+            .unwrap_or(false);
         match music.beats_to_silence.filter(|b| b.is_finite()) {
-            Some(b) if b <= 8.5 && b >= -0.5 => {
+            Some(b) if structural && b <= 8.5 && b >= -0.5 => {
                 let st = bt + b.max(0.0);
                 if st > bt + 0.25 || (st - music.last_silence_for).abs() >= 1.0 {
-                    music.scheduler.schedule_provisional(CueKind::SilenceStart, st, bt);
+                    music.scheduler.schedule_provisional(
+                        CueKind::SilenceBreath, st, bt);
+                    music.predicted_breath_duration =
+                        music.silence_duration_beats.unwrap_or(0.0);
                 }
             }
-            _ => music.scheduler.cancel_provisional(CueKind::SilenceStart, bt + 0.25),
+            _ => music.scheduler
+                .cancel_provisional(CueKind::SilenceBreath, bt + 0.25),
         }
     }
     music.scheduler.prune(bt);
@@ -1037,49 +1113,85 @@ pub(crate) fn update_music(
     if music.fired(CueKind::BlackoutStart) {
         music.last_blackout_for = music.next_drop_target.unwrap_or(bt + 2.0);
     }
-    if music.fired(CueKind::SilenceStart) {
+    if music.fired(CueKind::SilenceBreath) {
         music.last_silence_for = bt;
+        music.predicted_breath_until_beat =
+            bt + music.predicted_breath_duration.max(0.0);
     }
 
-    // ---- silêncio visual: entra por bool/evento/previsão, sai
-    // por bool/evento/primeiro kick forte (explosão) ----
-    let mut silence_exited = false;
-    if !music.silence_source {
-        music.silence_suppressed = false;
+    // ---- silêncio visual em 2 estágios (Fase 10) ----
+    // Alvo = estágio declarado pelo detector; respiro previsto pela
+    // analysis pode elevar 0->1 (nunca a 2); evento silence_start
+    // (locked, do detector) eleva a 2 mesmo se o campo atrasar um
+    // payload; silence_end/kick de retorno derrubam na hora, sem
+    // tempo mínimo segurando dim/blackout com a música de volta.
+    let prev_stage = music.silence_stage;
+    if music.silence_source_stage < music.silence_suppressed_stage {
+        music.silence_suppressed_stage = 0;
     }
-    if !music.silence
-        && ((music.silence_source && !music.silence_suppressed)
-            || music.fired(CueKind::SilenceStart))
-        && music.playing
+    let mut target_stage = if music.silence_suppressed_stage > 0
+        && music.silence_source_stage >= music.silence_suppressed_stage
     {
-        music.silence = true;
+        0
+    } else {
+        music.silence_source_stage
+    };
+    // previsão errada não dimma groove: música claramente tocando
+    // cancela o respiro previsto (o declarado pelo detector, não)
+    if bt < music.predicted_breath_until_beat
+        && (music.instruments.kick >= 0.55 || music.overall >= 0.35)
+        && music.silence_source_stage == 0
+    {
+        music.predicted_breath_until_beat = -1000.0;
+    }
+    if music.playing && bt < music.predicted_breath_until_beat {
+        target_stage = target_stage.max(1);
+    }
+    if music.fired(CueKind::SilenceStart) {
+        target_stage = 2;
+    }
+    if music.fired(CueKind::SilenceEnd) {
+        target_stage = 0;
+        music.predicted_breath_until_beat = -1000.0;
+        if music.silence_source_stage > 0 {
+            music.silence_suppressed_stage = music.silence_source_stage;
+        }
+    }
+    // kick de retorno sai já (limiar maior se o detector ainda
+    // declara o estágio: pode ser bleed; sem espera mínima)
+    let kick_back = match target_stage {
+        2 => music.instruments.kick
+            >= if music.silence_source_stage >= 2 { 0.80 } else { 0.65 },
+        1 => music.instruments.kick >= 0.55,
+        _ => false,
+    };
+    if kick_back {
+        target_stage = 0;
+        music.predicted_breath_until_beat = -1000.0;
+        if music.silence_source_stage > 0 {
+            music.silence_suppressed_stage = music.silence_source_stage;
+        }
+    }
+    if !music.playing {
+        target_stage = 0;
+    }
+    music.silence_stage = target_stage;
+    music.silence = target_stage == 2;
+    let silence_exited = prev_stage == 2 && target_stage < 2;
+    if prev_stage < 2 && target_stage == 2 {
         music.silence_since_beat = bt;
         if !music.fired(CueKind::SilenceStart) {
             music.fired_cues.push(CueKind::SilenceStart);
         }
-    } else if music.silence {
-        // primeiro kick forte = música voltou (limiar maior se o
-        // bool ainda diz silêncio: pode ser bleed, não retorno)
-        let kick_back = if music.silence_source {
-            music.instruments.kick >= 0.80 && bt - music.silence_since_beat >= 1.5
-        } else {
-            music.instruments.kick >= 0.65 && bt - music.silence_since_beat >= 0.75
-        };
-        if music.fired(CueKind::SilenceEnd)
-            || (music.silence_source_prev && !music.silence_source)
-            || kick_back
-        {
-            music.silence = false;
-            silence_exited = true;
-            if music.silence_source {
-                music.silence_suppressed = true;
-            }
-            if !music.fired(CueKind::SilenceEnd) {
-                music.fired_cues.push(CueKind::SilenceEnd);
-            }
-        }
     }
-    music.silence_source_prev = music.silence_source;
+    if silence_exited && !music.fired(CueKind::SilenceEnd) {
+        music.fired_cues.push(CueKind::SilenceEnd);
+    }
+    if prev_stage == 0 && target_stage == 1
+        && !music.fired(CueKind::SilenceBreath)
+    {
+        music.fired_cues.push(CueKind::SilenceBreath);
+    }
 
     // ---- chase: anda com o grid, congela no silêncio, ressincroniza
     // na saída (a explosão mascara o salto) e em seek ----
@@ -1273,12 +1385,18 @@ fn apply_update(music: &mut Music, upd: MusicUpdate, now: f32) {
             music.analysis_beats_to_drop = if ok { a.beats_to_drop.filter(|v| v.is_finite()) } else { None };
             music.analysis_next_drop_beat = if ok { a.next_drop_beat.filter(|v| v.is_finite()) } else { None };
             music.beats_to_silence = if ok { a.beats_to_silence.filter(|v| v.is_finite()) } else { None };
+            music.silence_duration_beats = if ok {
+                a.next_silence_duration_beats.filter(|v| v.is_finite())
+            } else {
+                None
+            };
         }
         None => {
             music.analysis_ready = false;
             music.analysis_beats_to_drop = None;
             music.analysis_next_drop_beat = None;
             music.beats_to_silence = None;
+            music.silence_duration_beats = None;
         }
     }
     if let Some(b) = upd.beats_to_silence.filter(|v| v.is_finite()) {
@@ -1297,11 +1415,17 @@ fn apply_update(music: &mut Music, upd: MusicUpdate, now: f32) {
         || (drop_from_analysis
             && music.beats_to_drop.map(|b| b > 0.0 && b <= 8.0).unwrap_or(false));
 
-    // --- v3: silêncio declarado (Bridge v1/v2: nunca silencia) ---
-    match upd.silence {
-        Some(v) => music.silence_source = v,
-        None if music.protocol_version < 3 => music.silence_source = false,
-        None => {}
+    // --- v3/Fase 10: estágio declarado (Bridge v1/v2: nunca) ---
+    match upd.silence_stage {
+        Some(v) => music.silence_source_stage = v.clamp(0, 2) as u8,
+        None => match upd.silence {
+            // Bridge antigo: bool true = blackout, false = tocando
+            Some(v) => music.silence_source_stage = if v { 2 } else { 0 },
+            None if music.protocol_version < 3 => {
+                music.silence_source_stage = 0
+            }
+            None => {}
+        },
     }
 
     // --- v3: instrumentos (ataque instantâneo sobre o release) ---
@@ -1388,6 +1512,8 @@ fn apply_events(music: &mut Music, events: Option<Vec<MusicEvent>>, event_seq: O
             Some("drop_impact") | Some("drop") => CueKind::DropImpact,
             Some("silence_start") => CueKind::SilenceStart,
             Some("silence_end") => CueKind::SilenceEnd,
+            // silence_breath/_end: quem dirige é o campo
+            // silence_stage do payload; ignorar p/ não duplicar
             _ => continue,
         };
         // impacto velho reenviado (reconexão) não dispara; timestamp
@@ -1467,19 +1593,20 @@ fn push_hud(
     time: Res<Time>,
     mut music: ResMut<Music>,
     mut last_state: Local<String>,
-    mut last_silence: Local<bool>,
+    mut last_silence: Local<u8>,
 ) {
     music.hud_timer -= time.delta_secs();
     // SINCRONIA (8.2): rotulo de estado (GROOVE/DROP/...) vai no
     // MESMO frame em que o motor declara; o timer de 0,25 s
     // atrasava o texto ate 250 ms vs. telão/LEDs. Base 20 Hz.
     // Silêncio idem: o rótulo acompanha o blackout no frame.
-    let state_changed = *last_state != music.musical_state || *last_silence != music.silence;
+    let state_changed = *last_state != music.musical_state
+        || *last_silence != music.silence_stage;
     if music.hud_timer > 0.0 && !state_changed {
         return;
     }
     *last_state = music.musical_state.clone();
-    *last_silence = music.silence;
+    *last_silence = music.silence_stage;
     music.hud_timer = 0.05;
     let json = serde_json::json!({
         "bpm": music.bpm.round(),
@@ -1500,6 +1627,7 @@ fn push_hud(
         "artist": music.track_artist,
         // v3: silêncio discreto + sugestão de autocalibração
         "silence": music.silence,
+        "silence_stage": music.silence_stage,
         "auto_offset": music.auto_suggestion().map(|v| v.round()),
     })
     .to_string();
@@ -1644,26 +1772,30 @@ mod tests {
     #[test]
     fn parse_v3_null_safe() {
         let upd: MusicUpdate = serde_json::from_str(
-            r#"{"protocol_version":3,"silence":true,
+            r#"{"protocol_version":3,"silence":false,"silence_stage":1,
                 "instruments":{"kick":0.9,"vocal":null},
                 "filter":null,"eq_low":0.1,
                 "auto_offset_ms":42.0,"auto_offset_confidence":0.8,
                 "analysis":{"ready":true,"beats_to_silence":4.0,
-                            "next_drop_beat":128.0,"beats_to_drop":null},
-                "events":[{"seq":7,"type":"silence_start","beat":64.0}]}"#,
+                            "next_drop_beat":128.0,"beats_to_drop":null,
+                            "next_silence_duration_beats":4.0},
+                "events":[{"seq":7,"type":"silence_breath","beat":64.0}]}"#,
         )
         .unwrap();
-        assert_eq!(upd.silence, Some(true));
+        assert_eq!(upd.silence, Some(false));
+        assert_eq!(upd.silence_stage, Some(1));
         assert_eq!(upd.filter, Some(None)); // null = neutro
         assert_eq!(upd.eq_mid, None); // ausente = mantém
         assert_eq!(upd.instruments.unwrap().kick, Some(0.9));
         let a = upd.analysis.unwrap();
         assert_eq!(a.beats_to_silence, Some(4.0));
+        assert_eq!(a.next_silence_duration_beats, Some(4.0));
         assert_eq!(a.next_drop_beat, Some(128.0));
         // payload v1 continua parseando
         let old: MusicUpdate =
             serde_json::from_str(r#"{"bpm":126.0,"beat_phase":0.5}"#).unwrap();
         assert_eq!(old.silence, None);
+        assert_eq!(old.silence_stage, None);
     }
 
     #[test]
