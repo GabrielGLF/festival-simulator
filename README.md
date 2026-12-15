@@ -5,7 +5,7 @@ entardecer/noite) que, nas próximas fases, reagirá à música do Gabriel
 no VirtualDJ: público chegando, luzes sincronizadas, hype subindo e
 descendo com o set.
 
-**Estado atual: Fase 4 — Palco monumental + sincronia + parque galáctico** — multidão
+**Estado atual: Fase 5 — Realismo cinematográfico** (render/pós de cinema com bloom contido, vinheta, grão de filme e atmosfera; palco construído como produção real — truss modelado, line arrays, cabine detalhada, materiais PBR com desgaste procedural; multidão com corpos humanos, roupas dessaturadas e animação com peso; feixes volumétricos com haze, hotspots com gobo e reflexo no chão; parque galáctico sem cartoon — planeta com terminador real, anéis em bandas, montanha-russa de aço, chão texturizado com poças). Fase anterior: Fase 4 — Palco monumental + sincronia + parque galáctico — multidão
 de 700 pessoas reagindo à música (chegada com a energia acumulada do
 set, pulo no beat, mãos no buildup, reação coletiva no drop,
 lanterninhas no breakdown) e direção de arte refeita a partir da foto
