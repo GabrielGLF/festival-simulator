@@ -825,6 +825,198 @@ fn pstate(music: &Music, flash: bool) -> PState {
     }
 }
 
+// ================= Fase 10: coreografia do leque =================
+// Mesma coreografia dos lasers do festival (light.rs), em espaço
+// de ângulos: figuras por segmento de compasso/frase no grid
+// (leque abrindo/fechando, varredura, X cruzado, paralelos
+// pulsando no kick, onda, scan lento), morph que pousa a figura
+// formada no downbeat, envelope com respiro e chimbal só ±
+// brilho. Antes: seno contínuo + fase por feixe no tilt + hat
+// cintilando — lia como tremulação, não sincronia.
+
+#[derive(Clone, Copy, PartialEq)]
+enum FanPattern {
+    Fan,
+    Sweep,
+    Cross,
+    Parallel,
+    Wave,
+    Scan,
+}
+
+struct FanFigure {
+    /// Abertura angular do leque (negativa = feixes cruzados em X).
+    spread: f32,
+    /// Translação angular lateral do leque inteiro.
+    sweep: f32,
+    /// Offset de tilt (negativo = mais deitado sobre a pista).
+    tilt: f32,
+    gate: f32,
+    pulse: f32,
+}
+
+fn fan_segment(st: PState) -> (f32, f32, &'static [FanPattern]) {
+    use FanPattern::*;
+    match st {
+        PState::Idle => (32.0, 2.0, &[Scan, Fan]),
+        PState::Low => (16.0, 1.0, &[Scan, Fan, Sweep, Fan]),
+        PState::Breakdown => (16.0, 1.0, &[Scan, Fan, Scan, Sweep]),
+        PState::Groove => (16.0, 0.5, &[Fan, Cross, Sweep, Parallel]),
+        PState::Buildup => (
+            4.0,
+            0.35,
+            &[Fan, Cross, Sweep, Fan, Wave, Cross, Parallel, Sweep],
+        ),
+        PState::High => (8.0, 0.5, &[Cross, Fan, Wave, Sweep, Parallel, Fan]),
+        PState::Drop => (
+            4.0,
+            0.35,
+            &[Parallel, Fan, Cross, Sweep, Wave, Fan, Cross, Sweep],
+        ),
+    }
+}
+
+fn fan_period(pat: FanPattern, st: PState) -> f32 {
+    use FanPattern::*;
+    match (pat, st) {
+        (Fan, PState::Drop | PState::Buildup) => 4.0,
+        (Fan, PState::High | PState::Groove) => 8.0,
+        (Fan, _) => 32.0,
+        (Sweep, PState::Drop | PState::Buildup) => 4.0,
+        (Sweep, PState::High) => 8.0,
+        (Sweep, PState::Groove) => 16.0,
+        (Sweep, _) => 32.0,
+        (Cross, PState::Drop | PState::Buildup) => 4.0,
+        (Cross, PState::High) => 8.0,
+        (Cross, _) => 16.0,
+        (Wave, PState::Drop | PState::Buildup) => 2.0,
+        (Wave, _) => 4.0,
+        (Scan, _) => 32.0,
+        (Parallel, _) => 32.0,
+    }
+}
+
+#[allow(clippy::too_many_arguments)]
+fn fan_pattern_figure(
+    pat: FanPattern,
+    st: PState,
+    base_spread: f32,
+    seg: i64,
+    local: f32,
+    idx: usize,
+) -> FanFigure {
+    use FanPattern::*;
+    let f = idx as f32 / 8.0 * 2.0 - 1.0; // -1..1
+    let dist_center = (idx as i64 - 4).abs();
+    // densidade da figura: leque cheio no drop/high/buildup,
+    // 7 feixes no groove, 5 espaçados no breakdown/low/idle
+    let gate = match st {
+        PState::Drop | PState::High | PState::Buildup => 1.0,
+        PState::Groove => {
+            if dist_center <= 3 {
+                1.0
+            } else {
+                0.0
+            }
+        }
+        _ => {
+            if dist_center % 2 == 0 {
+                1.0
+            } else {
+                0.0
+            }
+        }
+    };
+    let dir = if seg.rem_euclid(4) >= 2 { -1.0 } else { 1.0 };
+    let width_var = 0.92 + 0.16 * hash2(seg as i32, 7, 0xFA10);
+    let period = fan_period(pat, st);
+    let beat_env = (-local.rem_euclid(1.0) * 5.5).exp();
+    let mut pulse = 1.0;
+    let (spread, sweep, tilt) = match pat {
+        Fan => {
+            // aberto no downbeat do ciclo, fecha no meio; fechado
+            // sobe (menos deitado), aberto deita sobre a pista
+            let open = 0.5 + 0.5 * (local / period * PI * 2.0).cos();
+            (
+                (0.16 + (base_spread * width_var - 0.16) * open),
+                0.0,
+                0.14 - 0.24 * open,
+            )
+        }
+        Sweep => (
+            base_spread * 0.80 * width_var,
+            dir * 0.28 * (local / period * PI * 2.0).cos(),
+            -0.04,
+        ),
+        Cross => {
+            // spread negativo: os feixes cruzam sobre o centro,
+            // tesoura abrindo/fechando devagar no grid
+            let w = base_spread * 0.85 * width_var
+                * (0.72 + 0.28 * (local / period * PI * 2.0).cos());
+            (-w, 0.0, -0.08)
+        }
+        Parallel => {
+            let floor_p = match st {
+                PState::Drop => 0.38,
+                PState::High | PState::Buildup => 0.50,
+                _ => 0.65,
+            };
+            pulse = floor_p + (1.0 - floor_p) * beat_env.powf(1.4);
+            if matches!(st, PState::Drop | PState::High) {
+                let beat = local.floor() as i64;
+                if (dist_center + beat).rem_euclid(2) == 1 {
+                    pulse *= 0.55;
+                }
+            }
+            (
+                0.12,
+                dir * 0.03 * (local / period * PI * 2.0).sin(),
+                -0.10,
+            )
+        }
+        Wave => {
+            let w = (local / period * PI * 2.0) - f.abs() * 2.2;
+            pulse = 0.80 + 0.30 * w.sin().max(0.0);
+            (
+                base_spread * 0.90 * width_var,
+                dir * 0.16 * w.sin(),
+                0.06 * (w + PI / 2.0).sin(),
+            )
+        }
+        Scan => (
+            base_spread * 0.70 * width_var,
+            dir * 0.22 * (local / period * PI * 2.0).cos(),
+            -0.20, // deitado, varrendo baixo sobre a multidão
+        ),
+    };
+    FanFigure { spread, sweep, tilt, gate, pulse }
+}
+
+/// Figura no tempo musical `mt`, com morph p/ a próxima figura
+/// antes da fronteira do segmento (pousa formada no downbeat).
+fn fan_figure_at(st: PState, base_spread: f32, mt: f32, idx: usize) -> FanFigure {
+    let (len, morph, seq) = fan_segment(st);
+    let seg = (mt / len).floor() as i64;
+    let local = mt - seg as f32 * len;
+    let pat = seq[seg.rem_euclid(seq.len() as i64) as usize];
+    let cur = fan_pattern_figure(pat, st, base_spread, seg, local, idx);
+    if local <= len - morph {
+        return cur;
+    }
+    let next_pat = seq[(seg + 1).rem_euclid(seq.len() as i64) as usize];
+    let next = fan_pattern_figure(next_pat, st, base_spread, seg + 1, local - len, idx);
+    let x = ((local - (len - morph)) / morph).clamp(0.0, 1.0);
+    let k = x * x * (3.0 - 2.0 * x);
+    let l = |a: f32, b: f32| a + (b - a) * k;
+    FanFigure {
+        spread: l(cur.spread, next.spread),
+        sweep: l(cur.sweep, next.sweep),
+        tilt: l(cur.tilt, next.tilt),
+        gate: l(cur.gate, next.gate),
+        pulse: l(cur.pulse, next.pulse),
+    }
+}
+
 fn pyramid_director(
     time: Res<Time>,
     music: Res<Music>,
@@ -861,8 +1053,10 @@ fn pyramid_director(
     }
     mode.snare_env = (mode.snare_env * (-dt * 7.0).exp()).max(music.instruments.snare);
     {
-        let target = if music.silence { 0.03 } else { 1.0 };
-        let rate = if target < mode.silence_k { 25.0 } else { 14.0 };
+        let target = match music.silence_stage { 2 => 0.03, 1 => 0.35, _ => 1.0 };
+        let rate = if target < mode.silence_k {
+            if music.silence_stage >= 2 { 25.0 } else { 5.0 }
+        } else { 14.0 };
         mode.silence_k += (target - mode.silence_k) * (1.0 - (-dt * rate).exp());
     }
     // luzes próprias desligadas fora do modo
@@ -933,7 +1127,7 @@ fn pyramid_director(
     if mode.wall_timer <= 0.0 || beat_now != mode.wall_beat {
         mode.wall_timer = 0.05;
         mode.wall_beat = beat_now;
-        let data = draw_wall(&music, st, col, accent, master, flash_k, blackout);
+        let data = draw_wall(&music, time.elapsed_secs(), col, accent, master, flash_k, blackout);
         for w in &wall {
             if let Some(mut img) = images.get_mut(&w.image) {
                 img.data = Some(data.clone());
@@ -945,6 +1139,8 @@ fn pyramid_director(
                 // silêncio: sem o piso de 0,75 — parede quase preta
                 let k = if music.silence {
                     0.35
+                } else if music.silence_stage == 1 {
+                    0.55
                 } else {
                     1.15 * master.max(0.75) + 0.25 * kick * master
                         + 0.20 * music.instruments.kick * master + flash_k * 0.55
@@ -970,8 +1166,8 @@ fn pyramid_director(
         }
         seen.push(e.mat.id());
         // silêncio: pisos de contorno caem p/ piloto mínimo
-        let floor0 = if music.silence { 0.03 } else { 0.15 };
-        let floor1 = if music.silence { 0.04 } else { 0.18 };
+        let floor0 = match music.silence_stage { 2 => 0.03, 1 => 0.08, _ => 0.15 };
+        let floor1 = match music.silence_stage { 2 => 0.04, 1 => 0.09, _ => 0.18 };
         let k = match e.kind {
             0 => (2.1 + 0.9 * kick) * master.max(floor0),
             1 => (2.9 + 1.1 * kick + flash_k * 1.3) * master.max(floor1),
@@ -990,28 +1186,59 @@ fn pyramid_director(
             m.emissive = emissive(mix(col, [1.0, 1.0, 1.0], white), k);
         }
     }
-    // feixes em leque: abertura e varredura no grid por estado
-    let (spread, sweep_rate, beam_k) = match st {
-        PState::Idle => (0.34, 0.06, 0.35),
-        PState::Low | PState::Breakdown => (0.42, 0.125, 0.50),
-        PState::Groove => (0.72, 0.25, 1.0),
-        PState::Buildup => (0.62 + energy * 0.38, 0.25 + energy * 0.5, 0.95 + energy * 0.75),
-        PState::High => (0.95, 0.5, 1.35),
-        PState::Drop => (1.08, 0.5, 1.65),
+    // feixes em leque: coreografia no grid (Fase 10, mesma dos
+    // lasers do festival) — figuras por compasso/frase, envelope
+    // com respiro entre beats, chimbal só ± brilho
+    // (abertura máxima do leque, intensidade base, piso do envelope)
+    let (spread, beam_k, env_floor) = match st {
+        PState::Idle => (0.34, 0.35, 0.85),
+        PState::Low => (0.42, 0.50, 0.80),
+        PState::Breakdown => (0.46, 0.58, 0.78),
+        PState::Groove => (0.72, 1.0, 0.55),
+        PState::Buildup => (0.62 + energy * 0.38, 0.95 + energy * 0.75, 0.62 - energy * 0.25),
+        PState::High => (0.95, 1.35, 0.45),
+        PState::Drop => (1.08, 1.65, 0.34),
     };
+    let fan_mt = if music.playing {
+        music.beat_total
+    } else {
+        time.elapsed_secs() * 0.30 // deriva ambiente sem música
+    };
+    let (seg_len, _, _) = fan_segment(st);
+    let fan_seg = (fan_mt / seg_len).floor() as i64;
+    let phrase_k = match st {
+        PState::Buildup => 0.90 + 0.10 * fan_seg.rem_euclid(4) as f32,
+        PState::Drop => match fan_seg.rem_euclid(4) {
+            0 => 1.05,
+            3 => 1.12,
+            _ => 1.0,
+        },
+        _ => 1.0,
+    };
+    let env = env_floor + (1.0 - env_floor) * kick.powf(1.3);
+    let hat_k = 1.0 + 0.12 * (music.instruments.hat - 0.30);
     for (beam, mut tr) in &mut beams {
         let f = beam.idx as f32 / 8.0 * 2.0 - 1.0; // -1..1
-        let sweep = (music.beat_total * PI * sweep_rate * 2.0).sin() * 0.16;
-        let tilt = -0.52 - energy * 0.16 + (music.beat_total * PI * sweep_rate + beam.idx as f32 * 0.5).sin() * 0.05;
-        tr.rotation = Quat::from_euler(EulerRot::XYZ, tilt, 0.0, f * spread + sweep);
+        let fig = fan_figure_at(st, spread, fan_mt, beam.idx);
+        let tilt = -0.52 - energy * 0.16 + fig.tilt;
+        tr.rotation = Quat::from_euler(EulerRot::XYZ, tilt, 0.0, f * fig.spread + fig.sweep);
         if let Some(mut m) = materials.get_mut(&beam.mat) {
-            // silêncio apaga o leque; hat cintila, kick reforça,
-            // crossfader tinge o lado audível de acento
-            let gate = if music.silence { 0.0 } else { 1.0 };
-            let k = beam_k * master * gate
-                * (0.72 + 0.35 * kick + 0.35 * music.instruments.kick)
-                * (0.88 + 0.35 * music.instruments.hat);
-            let bc = mix(col, accent, music.hand.gradient(f) * 0.8);
+            // silêncio apaga o leque de verdade; kick reforça o
+            // envelope, crossfader tinge o lado audível e os
+            // feixes externos ganham o acento no compasso de
+            // acento (último da frase no drop/buildup)
+            let gate = match music.silence_stage { 2 => 0.0, 1 => fig.gate * 0.35, _ => fig.gate };
+            let k = beam_k * master * gate * fig.pulse * phrase_k * env
+                * (0.90 + 0.30 * music.instruments.kick) * hat_k;
+            let accent_k = if f.abs() > 0.99
+                && matches!(st, PState::Drop | PState::Buildup)
+                && fan_seg.rem_euclid(4) == 3
+            {
+                if st == PState::Drop { 1.0 } else { 0.55 }
+            } else {
+                0.0
+            };
+            let bc = mix(col, accent, (music.hand.gradient(f) * 0.8 + accent_k).clamp(0.0, 1.0));
             m.emissive = emissive(mix(bc, [1.0, 1.0, 1.0], 0.18), 2.1 * k);
             m.base_color = Color::srgba(bc[0], bc[1], bc[2], (0.16 * k).min(0.34));
         }
@@ -1063,93 +1290,46 @@ const WALL_W: u32 = 768;
 const WALL_H: u32 = 320;
 const CELL: u32 = 8; // grade de 96 x 40 pontos
 
-fn glyph(ch: char) -> [&'static str; 7] {
-    match ch {
-        'A' => [".###.", "#...#", "#...#", "#####", "#...#", "#...#", "#...#"],
-        'B' => ["####.", "#...#", "#...#", "####.", "#...#", "#...#", "####."],
-        'D' => ["####.", "#...#", "#...#", "#...#", "#...#", "#...#", "####."],
-        'E' => ["#####", "#....", "#....", "####.", "#....", "#....", "#####"],
-        'F' => ["#####", "#....", "#....", "####.", "#....", "#....", "#...."],
-        'G' => [".####", "#....", "#....", "#.###", "#...#", "#...#", ".###."],
-        'I' => ["#####", "..#..", "..#..", "..#..", "..#..", "..#..", "#####"],
-        'L' => ["#....", "#....", "#....", "#....", "#....", "#....", "#####"],
-        'O' => [".###.", "#...#", "#...#", "#...#", "#...#", "#...#", ".###."],
-        'P' => ["####.", "#...#", "#...#", "####.", "#....", "#....", "#...."],
-        'R' => ["####.", "#...#", "#...#", "####.", "#.#..", "#..#.", "#...#"],
-        'S' => [".####", "#....", "#....", ".###.", "....#", "....#", "####."],
-        'T' => ["#####", "..#..", "..#..", "..#..", "..#..", "..#..", "..#.."],
-        'V' => ["#...#", "#...#", "#...#", "#...#", "#...#", ".#.#.", "..#.."],
-        _ => [".....", ".....", ".....", ".....", ".....", ".....", "....."],
-    }
-}
-
-/// Palavra gigante na grade de pontos (grafismo tipográfico ocasional).
-fn word_on(word: &str, cx: i32, cy: i32, cols: i32, rows: i32) -> bool {
-    let scale = 2i32;
-    let text_w = (word.len() as i32 * 6 - 1) * scale;
-    let text_h = 7 * scale;
-    let x0 = (cols - text_w) / 2;
-    let y0 = (rows - text_h) / 2;
-    let (lx, ly) = (cx - x0, cy - y0);
-    if lx < 0 || ly < 0 || lx >= text_w || ly >= text_h {
-        return false;
-    }
-    let ch_idx = (lx / scale) / 6;
-    let gx = (lx / scale) % 6;
-    let gy = ly / scale;
-    if gx > 4 {
-        return false;
-    }
-    let ch = word.chars().nth(ch_idx as usize).unwrap_or(' ');
-    glyph(ch)[gy as usize].as_bytes()[gx as usize] == b'#'
-}
-
+/// Parede LED pontilhada: mesmo repertório de programas do telão
+/// do festival (`crate::screen_grid`, Fase 10 frente C), adaptado
+/// à grade 96x40 e à identidade da pirâmide — malha diagonal preta
+/// cortando o programa (é ela que desenha os losangos sob bloom),
+/// nós em acento, flash de impacto e blackout de nós fantasma.
+/// A rotação por frase/estado é a mesma função pura do festival,
+/// então os dois modos mostram o mesmo programa no mesmo beat.
 fn draw_wall(
     music: &Music,
-    st: PState,
+    t: f32,
     col: [f32; 3],
     accent: [f32; 3],
     master: f32,
     flash_k: f32,
     blackout: bool,
 ) -> Vec<u8> {
-    let cols = (WALL_W / CELL) as i32;
-    let rows = (WALL_H / CELL) as i32;
-    let mt = music.beat_total;
-    let kick = kick_env(music);
-    let energy = (music.festival_energy / 100.0).clamp(0.0, 1.0);
-    let phrase = music.bar() / 4;
-    // palavra ocasional: primeiros 4 beats de frases alternadas no
-    // groove/high/drop; vocal forte traz a palavra em qualquer
-    // frase (presença) — nunca no silêncio/blackout
-    let vocal = (music.instruments.vocal * music.hand.eq_mid_k()).clamp(0.0, 1.0);
-    let word = if !blackout
-        && matches!(st, PState::Groove | PState::High | PState::Drop | PState::Breakdown)
-        && music.beat_in_bar() < 4
-        && (phrase.rem_euclid(2) == 1 || vocal > 0.50)
-    {
-        Some(["FESTIVAL", "DROP", "GABRIEL"][(phrase.rem_euclid(6) / 2) as usize % 3])
+    let cols = (WALL_W / CELL) as usize;
+    let rows = (WALL_H / CELL) as usize;
+    // blackout/silêncio: sem programa, só nós fantasma (abaixo)
+    let grid = if blackout {
+        Vec::new()
     } else {
-        None
+        crate::screen_grid(music, t, col, accent, cols, rows)
     };
     let mut data = Vec::with_capacity((WALL_W * WALL_H * 4) as usize);
     for y in 0..WALL_H {
-        // textura inverte na vertical (confirmado nas fases anteriores)
-        let cy = rows - 1 - (y / CELL) as i32;
+        // textura inverte na vertical (confirmado nas fases anteriores):
+        // linha visual 0 (topo do programa) = cy alto da parede
+        let cy = (rows as i32 - 1) - (y / CELL) as i32;
         let dy = (y % CELL) as f32 - 3.5;
         for x in 0..WALL_W {
             let cx = (x / CELL) as i32;
             let dx = (x % CELL) as f32 - 3.5;
             // ponto menor = grade de LED legível sob bloom forte
             let dot = (dx * dx + dy * dy) < 6.5;
-            // malha esparsa (período 6): losangos grandes o somem no bloom
+            // malha esparsa (período 6): losangos grandes ou somem no bloom
             let la = (cx + cy).rem_euclid(6) == 0;
             let lb = (cx - cy).rem_euclid(6) == 0;
             let lattice = la || lb;
             let node = la && lb; // cruzamento das diagonais
-            // crossfader: gradiente lateral campo->acento na parede
-            let u = cx as f32 / cols as f32 * 2.0 - 1.0;
-            let col = mix(col, accent, music.hand.gradient(u));
             let (mut c, mut k) = (col, 0.0f32);
             if blackout {
                 // só os nós fantasma, quase nada
@@ -1158,105 +1338,27 @@ fn draw_wall(
                     k = 0.07;
                 }
             } else {
-                match st {
-                    PState::Breakdown | PState::Low => {
-                        // campo quase preto, nós tênues, constelação branca
-                        k = (if dot { 0.15 } else { 0.07 }) * master;
-                        if dot && node {
-                            c = mix(col, [1.0, 1.0, 1.0], 0.60);
-                            k = 0.38 * master;
-                        }
-                        let h = hash2(cx, cy, 77);
-                        if dot && h > 0.93 {
-                            // hat cintila a constelação
-                            let tw = 0.55 + 0.45 * (mt * PI + h * 40.0).sin();
-                            c = [0.90, 0.94, 1.0];
-                            k = (0.9 + 1.1 * tw + 0.8 * music.instruments.hat) * master;
-                        }
-                    }
-                    PState::Idle => {
-                        // parado = letreiro: campo saturado medio, a
-                        // piramide ja recorta contra ele sem musica
-                        k = (if dot { 0.92 } else { 0.55 }) * master.max(0.8);
-                        if dot && node {
-                            c = mix(col, [1.0, 1.0, 1.0], 0.85);
-                            k = 1.1;
-                        }
-                    }
-                    PState::Buildup => {
-                        // campo profundo subindo, varredura branca quente
-                        let sweep = ((cy as f32 / rows as f32) - (mt * 0.5).fract()).abs();
-                        k = (if dot {
-                            0.72 + 0.28 * energy + 0.12 * kick
-                        } else {
-                            0.42 + 0.22 * energy
-                        }) * master;
-                        if dot && node {
-                            c = mix(col, [1.0, 1.0, 1.0], 0.75);
-                            k = (1.0 + 0.6 * energy) * master;
-                        }
-                        if sweep < 0.045 {
-                            c = mix(col, [1.0, 1.0, 1.0], 0.85);
-                            k = (if dot { 1.3 } else { 1.0 }) * master;
-                        }
-                    }
-                    _ => {
-                        // CAMPO CHEIO: ponto em 1.0 sRGB (cor pura 255)
-                        // x emissivo HDR 3.4*master = azul eletrico/
-                        // laranja/vermelho incandescente florescendo no
-                        // bloom, sem pastel (canal menor segue ~0).
-                        // Entre-pontos 0.62 mantem a grade de LED legivel;
-                        // anel clareia p/ branco quente; no = celula
-                        // branca cheia (nao so o ponto).
-                        let d = ((cx - cols / 2).abs() + (cy - rows / 2).abs()) as f32;
-                        let ring = (d * 0.55 - mt * 2.0).rem_euclid(8.0);
-                        k = (if dot { 1.0 } else { 0.62 + 0.10 * kick }) * master;
-                        if ring < 1.1 {
-                            c = mix(col, [1.0, 1.0, 1.0], 0.38);
-                            k = (if dot { 1.15 } else { 0.95 }) * master;
-                            if st == PState::Drop {
-                                k *= 1.2;
-                            }
-                        }
-                        if node {
-                            c = mix(col, [1.0, 1.0, 1.0], 0.88);
-                            k = (if dot { 1.3 } else { 1.05 }) * master;
-                        }
-                    }
-                }
-                // a linha da malha é PRETA e corta o campo em todo estado:
-                // é ela que desenha os losangos sob bloom (claro sobre
-                // claro lavava tudo num campo uniforme)
+                // célula do programa: ponto cheio, entre-pontos em
+                // 30% (vão escuro legível, sem lavar a forma)
+                c = grid[(rows - 1 - cy as usize) * cols + cx as usize];
+                k = (if dot { 1.0 } else { 0.30 }) * master;
+                // a malha é PRETA e corta o programa em todo estado;
+                // o nó acende em acento (antes branco: lavava)
                 if lattice && !node {
                     k = 0.0;
-                }
-                if let Some(w) = word {
-                    // vocal engrossa a palavra (dilatação 1 célula)
-                    let thick = vocal > 0.55
-                        && (word_on(w, cx + 1, cy, cols, rows)
-                            || word_on(w, cx - 1, cy, cols, rows)
-                            || word_on(w, cx, cy + 1, cols, rows)
-                            || word_on(w, cx, cy - 1, cols, rows));
-                    if dot && (word_on(w, cx, cy, cols, rows) || thick) {
-                        c = [1.0, 1.0, 1.0];
-                        k = (1.8 + 0.9 * vocal) * master;
-                    } else if word_on(w, cx + 1, cy, cols, rows)
-                        || word_on(w, cx - 1, cy, cols, rows)
-                        || word_on(w, cx, cy + 1, cols, rows)
-                        || word_on(w, cx, cy - 1, cols, rows)
-                    {
-                        k = 0.0; // halo preto: tipografia com recorte duro
-                    }
+                } else if node {
+                    c = accent;
+                    k = (if dot { 1.15 } else { 0.55 }) * master;
                 }
                 if flash_k > 0.0 {
-                    // explosão de cor no impacto; malha preta segura o
-                    // grafismo e os nós estouram em branco
+                    // explosão de cor no impacto; malha preta segura
+                    // o grafismo e os nós estouram
                     if dot && node {
-                        c = [1.0, 1.0, 1.0];
+                        c = mix(accent, [1.0, 1.0, 1.0], 0.35);
                         k = k.max(2.2 * flash_k * master);
                     } else if !lattice {
                         c = mix(c, mix(col, [1.0, 1.0, 1.0], 0.30), flash_k * 0.85);
-                        k = k.max(flash_k * 1.3 * master * if dot { 1.0 } else { 0.85 });
+                        k = k.max(flash_k * 1.3 * master * if dot { 1.0 } else { 0.5 });
                     }
                 }
             }
