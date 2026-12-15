@@ -211,3 +211,16 @@ visual vs. música; desempenho visual na RTX 5060.
   (valida conteúdo/compilação antes de trocar; qualquer falha mantém a
   versão atual). Lançador de dois cliques:
   `bridge/Festival Simulator.bat`.
+
+
+## Fase 6 — Festival Music Engine (15/12/2026)
+
+Sistema próprio de leitura musical em tempo real, detalhado em
+[docs/MUSIC_ENGINE.md](MUSIC_ENGINE.md): Bridge v2 lê fundo o
+VirtualDJ (deck audível, espectro/VU, EQ/filter, hot cues,
+`get_song_event`), áudio WASAPI com auto-instalação, máquina de
+estados com histerese quantizada no grid, drop antecipado por cue
+nomeado e por impacto no downbeat, protocolo v2 aditivo e push SSE
+(`GET /events`) com polling de fallback no cliente. Calibração
+[ ] intacta. Testes em `tools/test_music_engine.py` (8/8, erro de
+timing do drop 0,000 beats nos cenários simulados).
