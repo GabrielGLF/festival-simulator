@@ -1,6 +1,6 @@
 [package]
 name = "show3d"
-version = "0.2.0"
+version = "0.3.0"
 edition = "2021"
 description = "Show interativo de festival open air (Tomorrowland-style) em Rust/Bevy para navegador"
 
