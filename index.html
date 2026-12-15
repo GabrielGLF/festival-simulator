@@ -36,6 +36,9 @@
   #hud .track { font-size: 12px; font-weight: 600; opacity: .9; margin-top: 6px;
     white-space: nowrap; overflow: hidden; text-overflow: ellipsis; }
   #hud .next { font-size: 12px; font-weight: 700; color: #ffd166; opacity: .9; margin-top: 2px; }
+  #hud .auto { font-size: 12px; font-weight: 700; color: #7dffcb; opacity: .95; margin-top: 2px; }
+  #hud.silence { border-color: rgba(233,228,255,.35); box-shadow: none; }
+  #hud.silence .state { color: #e9e4ff; letter-spacing: .3em; }
   #hud.drop { border-color: #ff2e9a; box-shadow: 0 0 24px rgba(255,46,154,.55); }
 </style>
 </head>
@@ -53,10 +56,11 @@
   <div class="src" id="hud-src">procurando o Festival Bridge…</div>
   <div class="track" id="hud-track" style="display:none"></div>
   <div class="next" id="hud-next" style="display:none"></div>
+  <div class="auto" id="hud-auto" style="display:none"></div>
   <div class="src" id="hud-extra"></div>
   <div class="src" id="hud-offset"></div>
   <div class="src" style="opacity:.55">teclas 1-4 preset · <b>5/P</b> modo Pirâmide · C câmera · V ângulo<br>
-  luz antes do kick? <b>]</b> atrasa · depois? <b>[</b> adianta · <b>0</b> zera</div>
+  luz antes do kick? <b>]</b> atrasa · depois? <b>[</b> adianta · <b>0</b> zera · <b>A</b> aplica sincronia automática</div>
 </div>
 <script>
   // Modo visual inicial por URL (?mode=piramide), lido pelo jogo.
@@ -120,7 +124,9 @@
       var m = JSON.parse(json);
       document.getElementById('hud-bpm').textContent = m.playing ? m.bpm : '--';
       document.getElementById('hud-state').textContent =
-        m.playing ? m.state.replaceAll('_', ' ') : 'PAUSADO';
+        m.silence ? 'SILÊNCIO'
+        : m.playing ? m.state.replaceAll('_', ' ') : 'PAUSADO';
+      document.getElementById('hud').classList.toggle('silence', !!m.silence);
       document.getElementById('hud-energy').style.width =
         Math.max(0, Math.min(100, m.energy)) + '%';
       var labels = {
@@ -157,7 +163,16 @@
       var nextEl = document.getElementById('hud-next');
       nextEl.textContent = next;
       nextEl.style.display = next ? '' : 'none';
-      document.getElementById('hud').classList.toggle('drop', !!m.drop);
+      document.getElementById('hud').classList.toggle('drop', !!m.drop && !m.silence);
+      // sugestao de autocalibracao (tecla A aplica; nunca sozinho)
+      var autoEl = document.getElementById('hud-auto');
+      if (m.auto_offset != null) {
+        autoEl.textContent = 'sincronia automática: '
+          + (m.auto_offset > 0 ? '+' : '') + m.auto_offset + ' ms (tecla A aplica)';
+        autoEl.style.display = '';
+      } else {
+        autoEl.style.display = 'none';
+      }
       document.getElementById('hud-extra').textContent = m.extra || '';
       document.getElementById('hud-offset').textContent =
         'sincronia da luz: ' + (m.offset > 0 ? '+' : '') + (m.offset || 0) + ' ms';
