@@ -5,7 +5,17 @@ entardecer/noite) que, nas próximas fases, reagirá à música do Gabriel
 no VirtualDJ: público chegando, luzes sincronizadas, hype subindo e
 descendo com o set.
 
-**Estado atual: Fase 8 — Reconstrução visual (estilo da referência)**:
+**Estado atual: Fase 8.1 — Refinamento visual por screenshots**: feixes
+definidos sem lavar o quadro (bug dos cones gigantes corrigido: os cones
+originais eram ressuscitados pela troca de modo), telão LED pontilhado no
+campo de cor do momento com grafismo próprio (sem "ALIVE"), composição
+simétrica com respiro (asas/lanternas/cristais rebaixados, câmera frontal
+recuada), modo Pirâmide consertado (materiais emissivos estavam `unlit`,
+que no Bevy ignora emissive — parede/contornos/triângulo ficavam pretos;
+agora a pirâmide lê em silhueta contra a parede pontilhada) e calibrado
+para não estourar em branco. Avaliado em screenshots determinísticos por
+estado/câmera (`qa/final-*.png`, via `?qa=1,state=groove|buildup|drop|breakdown,cam=0..5`).
+Fase anterior: **Fase 8 — Reconstrução visual (estilo da referência)**:
 preto de verdade como base e cor como luz saturada — exposição fechada,
 ambient/luar mínimos, bloom com halação, fog escuro, céu quase preto com
 estrelas; feixes diagonais em leque e lasers como protagonistas com
