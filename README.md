@@ -5,7 +5,16 @@ entardecer/noite) que, nas próximas fases, reagirá à música do Gabriel
 no VirtualDJ: público chegando, luzes sincronizadas, hype subindo e
 descendo com o set.
 
-**Estado atual: Fase 8.2 — Sincronia dos LEDs**: o telão já pulsava no
+**Estado atual: Fase 9 — Pacote de sincronia**: silêncio como evento
+(blackout dramático, chase congelado, explosão no retorno), cada
+instrumento mandando num LED (kick→blinders, caixa→chase, chimbal→laser,
+grave→asas, vocal→texto), luz seguindo a mão (filtro/EQ/crossfader/
+volume do deck audível), agenda de cues com antecedência no relógio
+calibrado (imune a jitter SSE), autocalibração de latência sugerida no
+HUD (tecla A aplica, [ ] soberano) e análise da faixa inteira em segundo
+plano quando o VirtualDJ expõe o arquivo e há decoder (WAV sempre;
+MP3/FLAC com soundfile instalado). Protocolo v3 aditivo. Fase anterior:
+**Fase 8.2 — Sincronia dos LEDs**: o telão já pulsava no
 beat, mas LEDs/textos atrasavam por suavizações em tempo de parede
 (wash ~200 ms, LED ~70 ms, cor da pirâmide ~110 ms, HUD 250 ms, redraw
 20 Hz sem alinhar ao beat). Agora: ataque instantâneo com release suave
