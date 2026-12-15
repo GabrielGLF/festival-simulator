@@ -56,12 +56,12 @@ impl Default for ModeState {
 /// Campos monocromáticos próprios (azul elétrico, âmbar, vermelho,
 /// magenta, ciano, branco quente) — trocam por frase/estado.
 const FIELD: [[f32; 3]; 6] = [
-    [0.05, 0.35, 1.00],
-    [1.00, 0.55, 0.05],
-    [1.00, 0.08, 0.10],
-    [1.00, 0.10, 0.75],
-    [0.05, 0.85, 1.00],
-    [1.00, 0.96, 0.90],
+    [0.00, 0.10, 1.00], // azul profundo (verde baixo: nada de pastel)
+    [1.00, 0.30, 0.00], // âmbar/laranja saturado
+    [1.00, 0.00, 0.04], // vermelho
+    [0.95, 0.00, 0.60], // magenta
+    [0.00, 0.45, 1.00], // ciano elétrico
+    [1.00, 0.93, 0.82], // branco quente (só mistura rara)
 ];
 
 #[derive(Component)]
@@ -293,14 +293,21 @@ fn side_texture() -> Image {
             let cy = (y / 8) as i32;
             let dx = (x % 8) as f32 - 3.5;
             let dy = (y % 8) as f32 - 3.5;
-            let dot = (dx * dx + dy * dy) < 7.0;
-            let lattice = (cx + cy).rem_euclid(4) == 0 || (cx - cy).rem_euclid(4) == 0;
-            let v = if dot && lattice {
-                235
+            let dot = (dx * dx + dy * dy) < 6.5;
+            let la = (cx + cy).rem_euclid(6) == 0;
+            let lb = (cx - cy).rem_euclid(6) == 0;
+            // contraste gráfico duro: nó branco quente, linha preta
+            // cortando o campo, ponto do campo bem abaixo do nó
+            // campo cheio: fundo 150 / ponto 235 (sRGB) x emissivo
+            // 3.4 = cor saturada florescendo; linha preta desenha
+            let v = if dot && la && lb {
+                255
+            } else if la || lb {
+                0
             } else if dot {
-                70
+                235
             } else {
-                6
+                150
             };
             data.extend_from_slice(&[v, v, v, 255]);
         }
@@ -365,7 +372,7 @@ fn spawn_pyramid(
         ..default()
     });
     let black_unlit = materials.add(StandardMaterial {
-        base_color: Color::srgb(0.004, 0.005, 0.010),
+        base_color: Color::srgb(0.0, 0.0, 0.003),
         unlit: true,
         ..default()
     });
@@ -383,31 +390,21 @@ fn spawn_pyramid(
     });
     let edge_mat = materials.add(StandardMaterial {
         base_color: Color::BLACK,
-        emissive: emissive(FIELD[0], 1.6),
+        emissive: emissive(FIELD[0], 5.5),
         unlit: true,
         ..default()
     });
     let tri_mat = materials.add(StandardMaterial {
         base_color: Color::BLACK,
-        emissive: emissive(FIELD[0], 2.2),
+        emissive: emissive(FIELD[0], 7.5),
         unlit: true,
         ..default()
     });
-    let block_mats: Vec<Handle<StandardMaterial>> = (0..3)
-        .map(|_| {
-            materials.add(StandardMaterial {
-                base_color: Color::BLACK,
-                emissive: emissive(FIELD[0], 1.8),
-                unlit: true,
-                ..default()
-            })
-        })
-        .collect();
 
     let wall_img = images.add(blank_image(WALL_W, WALL_H));
     let wall_mat = materials.add(StandardMaterial {
         base_color: Color::BLACK,
-        emissive: LinearRgba::new(1.55, 1.55, 1.55, 1.0),
+        emissive: LinearRgba::new(3.4, 3.4, 3.4, 1.0),
         emissive_texture: Some(wall_img.clone()),
         unlit: true,
         ..default()
@@ -451,7 +448,7 @@ fn spawn_pyramid(
             bx(p, &cube, &floor_mat, Vec3::new(0.0, -0.06, 2.0), Vec3::new(190.0, 0.12, 140.0), Quat::IDENTITY);
             let glow_mat = materials.add(StandardMaterial {
                 base_color: Color::srgba(0.05, 0.35, 1.0, 0.10),
-                emissive: emissive(FIELD[0], 0.8),
+                emissive: emissive(FIELD[0], 0.4),
                 unlit: true,
                 alpha_mode: AlphaMode::Add,
                 ..default()
@@ -479,13 +476,13 @@ fn spawn_pyramid(
                 (Vec3::new(-49.4, 17.5, -45.8), Vec3::new(0.8, 36.4, 0.8)),
                 (Vec3::new(49.4, 17.5, -45.8), Vec3::new(0.8, 36.4, 0.8)),
             ] {
-                bx(p, &cube, &steel, pos, size, Quat::IDENTITY);
+                bx(p, &cube, &edge_mat, pos, size, Quat::IDENTITY);
             }
             // telões laterais verticais (grafismo abstrato, sem artista)
             for s in [-1.0f32, 1.0] {
                 let m = materials.add(StandardMaterial {
                     base_color: Color::BLACK,
-                    emissive: emissive(FIELD[0], 1.25),
+                    emissive: emissive(FIELD[0], 3.4),
                     emissive_texture: Some(side_img.clone()),
                     unlit: true,
                     ..default()
@@ -506,7 +503,7 @@ fn spawn_pyramid(
             p.spawn((
                 PyramidEnt,
                 Mesh3d(meshes.add(frustum_mesh(pbx, pbz, ptx, ptz, ph))),
-                MeshMaterial3d(black.clone()),
+                MeshMaterial3d(black_unlit.clone()),
                 Transform::from_xyz(0.0, 0.0, pz),
             ));
             // contorno luminoso das arestas (lê a silhueta no preto)
@@ -525,21 +522,33 @@ fn spawn_pyramid(
             p.spawn((PyramidEnt, EdgeMat { mat: edge_mat.clone(), kind: 0, phase: 0.0 }, Transform::default(), Visibility::default()))
                 .with_children(|q| {
                     for i in 0..4 {
-                        bar(q, &cyl, &edge_mat, corners_b[i], corners_t[i], 0.16);
-                        bar(q, &cyl, &edge_mat, corners_t[i], corners_t[(i + 1) % 4], 0.16);
+                        bar(q, &cyl, &edge_mat, corners_b[i], corners_t[i], 0.40);
+                        bar(q, &cyl, &edge_mat, corners_t[i], corners_t[(i + 1) % 4], 0.40);
                     }
-                    bar(q, &cyl, &edge_mat, corners_b[0], corners_b[1], 0.20);
+                    bar(q, &cyl, &edge_mat, corners_b[0], corners_b[1], 0.46);
+                    // estratos luminosos na face frontal (recorte gráfico)
+                    for t in [0.34f32, 0.67] {
+                        let hw = pbx + (ptx - pbx) * t;
+                        let y = ph * t;
+                        let z = pz + pbz + (ptz - pbz) * t + 0.06;
+                        bar(q, &cyl, &edge_mat, Vec3::new(-hw, y, z), Vec3::new(hw, y, z), 0.11);
+                    }
                 });
             // fileira de blocos de luz na base frontal
             for i in 0..13 {
                 let x = -16.8 + i as f32 * 2.8;
-                let m = block_mats[i % 3].clone();
+                let m = materials.add(StandardMaterial {
+                    base_color: Color::BLACK,
+                    emissive: emissive(FIELD[0], 3.6),
+                    unlit: true,
+                    ..default()
+                });
                 p.spawn((
                     PyramidEnt,
                     EdgeMat { mat: m.clone(), kind: 2, phase: i as f32 },
                     Mesh3d(cube.clone()),
                     MeshMaterial3d(m),
-                    Transform::from_xyz(x, 0.85, pz + pbz + 0.55).with_scale(Vec3::new(1.7, 1.1, 0.5)),
+                    Transform::from_xyz(x, 0.95, pz + pbz + 0.55).with_scale(Vec3::new(2.1, 1.5, 0.6)),
                 ));
             }
 
@@ -588,22 +597,22 @@ fn spawn_pyramid(
                 });
 
             // ---- triângulo suspenso no eixo ----
-            let apex = Vec3::new(0.0, 32.5, -30.0);
-            let bl = Vec3::new(-7.6, 24.6, -30.0);
-            let br = Vec3::new(7.6, 24.6, -30.0);
+            let apex = Vec3::new(0.0, 34.0, -25.0);
+            let bl = Vec3::new(-9.2, 25.0, -25.0);
+            let br = Vec3::new(9.2, 25.0, -25.0);
             p.spawn((PyramidEnt, EdgeMat { mat: tri_mat.clone(), kind: 1, phase: 0.0 }, Transform::default(), Visibility::default()))
                 .with_children(|q| {
-                    bar(q, &cyl, &tri_mat, apex, bl, 0.30);
-                    bar(q, &cyl, &tri_mat, apex, br, 0.30);
-                    bar(q, &cyl, &tri_mat, bl, br, 0.30);
+                    bar(q, &cyl, &tri_mat, apex, bl, 0.58);
+                    bar(q, &cyl, &tri_mat, apex, br, 0.58);
+                    bar(q, &cyl, &tri_mat, bl, br, 0.58);
                     // triângulo interno menor
-                    let c = Vec3::new(0.0, 27.2, -30.0);
+                    let c = Vec3::new(0.0, 28.0, -25.0);
                     let ia = c + (apex - c) * 0.55;
                     let il = c + (bl - c) * 0.55;
                     let ir = c + (br - c) * 0.55;
-                    bar(q, &cyl, &tri_mat, ia, il, 0.16);
-                    bar(q, &cyl, &tri_mat, ia, ir, 0.16);
-                    bar(q, &cyl, &tri_mat, il, ir, 0.16);
+                    bar(q, &cyl, &tri_mat, ia, il, 0.24);
+                    bar(q, &cyl, &tri_mat, ia, ir, 0.24);
+                    bar(q, &cyl, &tri_mat, il, ir, 0.24);
                     // cabos de suspensão
                     bar(q, &cyl, &steel, apex, Vec3::new(0.0, 44.0, -34.0), 0.07);
                     bar(q, &cyl, &steel, bl, Vec3::new(-16.0, 40.0, -36.0), 0.07);
@@ -615,17 +624,22 @@ fn spawn_pyramid(
                 let top = Vec3::new(s * 12.5, 28.5, -30.0);
                 let foot_f = Vec3::new(s * 35.0, 0.0, -19.0);
                 let foot_b = Vec3::new(s * 35.0, 0.0, -41.0);
-                bar(p, &cyl, &steel, foot_f, top, 0.42);
-                bar(p, &cyl, &steel, foot_b, top, 0.42);
-                bar(p, &cyl, &steel, foot_f, foot_b, 0.30);
-                bar(p, &cyl, &steel, top, Vec3::new(s * 12.5, 28.5, -46.0), 0.30);
+                bar(p, &cyl, &edge_mat, foot_f, top, 0.24);
+                bar(p, &cyl, &edge_mat, foot_b, top, 0.24);
+                bar(p, &cyl, &edge_mat, foot_f, foot_b, 0.18);
+                bar(p, &cyl, &edge_mat, top, Vec3::new(s * 12.5, 28.5, -46.0), 0.18);
                 // travessas + blocos ao longo da perna frontal
                 for i in 1..=8 {
                     let t = i as f32 / 9.0;
                     let pf = foot_f.lerp(top, t);
                     let pb = foot_b.lerp(top, t);
-                    bar(p, &cyl, &steel, pf, pb, 0.14);
-                    let m = block_mats[(i + if s > 0.0 { 1 } else { 0 }) % 3].clone();
+                    bar(p, &cyl, &edge_mat, pf, pb, 0.10);
+                    let m = materials.add(StandardMaterial {
+                        base_color: Color::BLACK,
+                        emissive: emissive(FIELD[0], 3.6),
+                        unlit: true,
+                        ..default()
+                    });
                     p.spawn((
                         PyramidEnt,
                         EdgeMat { mat: m.clone(), kind: 2, phase: (i as f32) + if s > 0.0 { 20.0 } else { 0.0 } },
@@ -633,18 +647,19 @@ fn spawn_pyramid(
                         MeshMaterial3d(m),
                         Transform::from_translation(pf + Vec3::new(0.0, 0.0, 0.75))
                             .with_rotation(Quat::from_rotation_z(s * 0.72))
-                            .with_scale(Vec3::new(1.5, 2.1, 0.55)),
+                            .with_scale(Vec3::new(2.0, 2.8, 0.65)),
                     ));
                 }
             }
 
             // ---- feixes em leque a partir do topo da pirâmide ----
-            let cone = meshes.add(beam_cone(2.6, 58.0));
+            let cone = meshes.add(beam_cone(4.0, 58.0));
+            let cone_core = meshes.add(beam_cone(1.5, 58.0));
             for i in 0..9 {
                 let x = -16.0 + i as f32 * 4.0;
                 let m = materials.add(StandardMaterial {
                     base_color: Color::srgba(0.05, 0.35, 1.0, 0.0),
-                    emissive: emissive(FIELD[0], 1.8),
+                    emissive: emissive(FIELD[0], 3.4),
                     unlit: true,
                     alpha_mode: AlphaMode::Add,
                     ..default()
@@ -656,14 +671,16 @@ fn spawn_pyramid(
                     Visibility::default(),
                 ))
                 .with_children(|q| {
-                    q.spawn((PyramidEnt, Mesh3d(cone.clone()), MeshMaterial3d(m), Transform::default()));
+                    q.spawn((PyramidEnt, Mesh3d(cone.clone()), MeshMaterial3d(m.clone()), Transform::default()));
+                    // núcleo: mesmo material empilhado = centro HDR quente
+                    q.spawn((PyramidEnt, Mesh3d(cone_core.clone()), MeshMaterial3d(m), Transform::default()));
                 });
             }
             // névoa em camadas (o leque atravessa ela)
-            for (i, (z, y, a)) in [(-16.0f32, 9.0f32, 0.16f32), (-4.0, 7.0, 0.11), (9.0, 6.0, 0.08)].into_iter().enumerate() {
+            for (i, (z, y, a)) in [(-16.0f32, 9.0f32, 0.05f32), (-4.0, 7.0, 0.035), (9.0, 6.0, 0.025)].into_iter().enumerate() {
                 let m = materials.add(StandardMaterial {
                     base_color: Color::srgba(0.6, 0.7, 1.0, a),
-                    emissive: emissive(FIELD[0], 0.5),
+                    emissive: emissive(FIELD[0], 0.14),
                     emissive_texture: Some(haze_img.clone()),
                     unlit: true,
                     alpha_mode: AlphaMode::Add,
@@ -735,10 +752,10 @@ fn apply_mode(
         crate::post::clear_color()
     };
     for mut a in &mut ambient {
-        a.brightness = if pyr { 58.0 } else { crate::post::AMBIENT_BRIGHTNESS };
+        a.brightness = if pyr { 3.5 } else { crate::post::AMBIENT_BRIGHTNESS };
     }
     for mut m in &mut moon {
-        m.illuminance = if pyr { 850.0 } else { 4200.0 };
+        m.illuminance = if pyr { 50.0 } else { crate::post::MOONLIGHT_ILLUMINANCE };
     }
 }
 
@@ -820,12 +837,12 @@ fn pyramid_director(
     // campo monocromático: frase manda; breakdown esfria p/ branco-azul,
     // drop puxa vermelho/branco em frases alternadas
     let target = match st {
-        PState::Breakdown | PState::Low => mix(FIELD[0], FIELD[5], 0.55),
+        PState::Breakdown | PState::Low => mix(FIELD[0], FIELD[5], 0.16),
         PState::Idle => FIELD[0],
         PState::Drop if phrase % 2 == 0 => FIELD[2],
         _ => FIELD[phrase % 5],
     };
-    let ck = (dt * 2.6).min(1.0);
+    let ck = (dt * 9.0).min(1.0); // corte gráfico, sem lama pastel no meio
     mode.color = mix(mode.color, target, ck);
     let col = mode.color;
     // blackout curto: último beat antes do drop armado apaga quase tudo
@@ -859,14 +876,17 @@ fn pyramid_director(
                 img.data = Some(data.clone());
             }
             if let Some(mut m) = materials.get_mut(&w.mat) {
-                let k = 1.35 + 0.55 * kick * master + flash_k * 0.8;
+                // HDR de verdade: groove ~3.2, high ~4.0, drop ~4.6+
+                // (antes 1.9 x textura 0.46 sRGB = 0.32 linear, abaixo
+                // do threshold de bloom 0.85: parede azul-marinho morta)
+                let k = 3.4 * master.max(0.75) + 0.7 * kick * master + flash_k * 1.6;
                 m.emissive = LinearRgba::new(k, k, k, 1.0);
             }
         }
     }
     for s in &sides {
         if let Some(mut m) = materials.get_mut(&s.mat) {
-            m.emissive = emissive(col, (1.05 + 0.5 * kick) * master);
+            m.emissive = emissive(mix(col, [1.0, 1.0, 1.0], 0.10), (3.4 + 1.0 * kick) * master);
         }
     }
     // contornos / triângulo / blocos (dedupe por material)
@@ -877,28 +897,30 @@ fn pyramid_director(
         }
         seen.push(e.mat.id());
         let k = match e.kind {
-            0 => (1.25 + 0.85 * kick) * master.max(0.18),
-            1 => (1.9 + 1.1 * kick + flash_k * 1.6) * master.max(0.22),
+            0 => (5.5 + 2.5 * kick) * master.max(0.15),
+            1 => (7.5 + 3.0 * kick + flash_k * 3.5) * master.max(0.18),
             _ => {
-                // chase geométrico nos blocos, no grid
+                // chase geométrico nos blocos, no grid; piso alto p/
+                // a treliça nunca apagar entre um pulso e outro
                 let subdiv = if st == PState::Drop || st == PState::High { 2.0 } else { 1.0 };
                 let pos = (music.beat_total * subdiv - e.phase * 0.35).fract();
                 let wave = (1.0 - pos).powi(3);
-                (0.55 + 2.1 * wave) * master
+                (2.6 + 4.6 * wave) * master
             }
         };
         if let Some(mut m) = materials.get_mut(&e.mat) {
-            m.emissive = emissive(mix(col, [1.0, 1.0, 1.0], if e.kind == 1 { 0.25 } else { 0.0 }), k);
+            let white = match e.kind { 1 => 0.78, 0 => 0.55, _ => 0.20 };
+            m.emissive = emissive(mix(col, [1.0, 1.0, 1.0], white), k);
         }
     }
     // feixes em leque: abertura e varredura no grid por estado
     let (spread, sweep_rate, beam_k) = match st {
         PState::Idle => (0.34, 0.06, 0.35),
         PState::Low | PState::Breakdown => (0.42, 0.125, 0.50),
-        PState::Groove => (0.62, 0.25, 0.95),
-        PState::Buildup => (0.55 + energy * 0.35, 0.25 + energy * 0.5, 0.9 + energy * 0.7),
-        PState::High => (0.78, 0.5, 1.25),
-        PState::Drop => (0.92, 0.5, 1.55),
+        PState::Groove => (0.72, 0.25, 1.0),
+        PState::Buildup => (0.62 + energy * 0.38, 0.25 + energy * 0.5, 0.95 + energy * 0.75),
+        PState::High => (0.95, 0.5, 1.35),
+        PState::Drop => (1.08, 0.5, 1.65),
     };
     for (beam, mut tr) in &mut beams {
         let f = beam.idx as f32 / 8.0 * 2.0 - 1.0; // -1..1
@@ -906,9 +928,9 @@ fn pyramid_director(
         let tilt = -0.52 - energy * 0.16 + (music.beat_total * PI * sweep_rate + beam.idx as f32 * 0.5).sin() * 0.05;
         tr.rotation = Quat::from_euler(EulerRot::XYZ, tilt, 0.0, f * spread + sweep);
         if let Some(mut m) = materials.get_mut(&beam.mat) {
-            let k = beam_k * master * (0.72 + 0.55 * kick);
-            m.emissive = emissive(col, 1.9 * k);
-            m.base_color = Color::srgba(col[0], col[1], col[2], 0.16 * k.min(1.3));
+            let k = beam_k * master * (0.78 + 0.55 * kick);
+            m.emissive = emissive(mix(col, [1.0, 1.0, 1.0], 0.38), 3.4 * k);
+            m.base_color = Color::srgba(col[0], col[1], col[2], (0.42 * k).min(0.80));
         }
     }
     // luz real: campo de cor + rim branco sobre a multidão (silhueta)
@@ -916,24 +938,24 @@ fn pyramid_director(
         if l.idx == 0 {
             if let Some(mut light) = pl {
                 light.color = Color::srgb(col[0], col[1], col[2]);
-                light.intensity = 1_150_000.0 * master * (0.55 + 0.65 * energy + 0.45 * kick);
+                light.intensity = 380_000.0 * master * (0.55 + 0.65 * energy + 0.45 * kick);
             }
         } else if let Some(mut light) = sl {
             light.color = Color::srgb(col[0] * 0.4 + 0.6, col[1] * 0.4 + 0.6, col[2] * 0.4 + 0.6);
-            light.intensity = 950_000.0 * master * (0.45 + 0.55 * energy);
+            light.intensity = 520_000.0 * master * (0.45 + 0.55 * energy);
         }
     }
     for h in &haze {
         if let Some(mut m) = materials.get_mut(&h.mat) {
-            m.emissive = emissive(col, 0.55 * master);
-            let a = 0.05 + 0.10 * energy * master;
+            m.emissive = emissive(col, 0.14 * master);
+            let a = 0.015 + 0.035 * energy * master;
             m.base_color = Color::srgba(col[0], col[1], col[2], a);
         }
     }
     for g in &glow {
         if let Some(mut m) = materials.get_mut(&g.mat) {
-            m.emissive = emissive(col, 0.85 * master * (0.6 + 0.6 * kick));
-            m.base_color = Color::srgba(col[0], col[1], col[2], 0.10 * master);
+            m.emissive = emissive(col, 0.90 * master * (0.6 + 0.6 * kick));
+            m.base_color = Color::srgba(col[0], col[1], col[2], 0.05 * master);
         }
     }
     // DJ no topo: quica no beat, braços sobem no buildup/drop
@@ -1030,70 +1052,114 @@ fn draw_wall(
         for x in 0..WALL_W {
             let cx = (x / CELL) as i32;
             let dx = (x % CELL) as f32 - 3.5;
-            let dot = (dx * dx + dy * dy) < 8.5;
-            // malha diagonal de losangos
-            let lattice = (cx + cy).rem_euclid(4) == 0 || (cx - cy).rem_euclid(4) == 0;
-            let (mut c, mut k) = ([0.0f32; 3], 0.0f32);
+            // ponto menor = grade de LED legível sob bloom forte
+            let dot = (dx * dx + dy * dy) < 6.5;
+            // malha esparsa (período 6): losangos grandes o somem no bloom
+            let la = (cx + cy).rem_euclid(6) == 0;
+            let lb = (cx - cy).rem_euclid(6) == 0;
+            let lattice = la || lb;
+            let node = la && lb; // cruzamento das diagonais
+            let (mut c, mut k) = (col, 0.0f32);
             if blackout {
-                // só a malha fantasma, quase nada
-                if dot && lattice {
-                    c = col;
-                    k = 0.05;
+                // só os nós fantasma, quase nada
+                if dot && node {
+                    c = [1.0, 1.0, 1.0];
+                    k = 0.07;
                 }
             } else {
                 match st {
-                    PState::Breakdown | PState::Low | PState::Idle => {
-                        // constelação: pontos brancos esparsos cintilando
+                    PState::Breakdown | PState::Low => {
+                        // campo quase preto, nós tênues, constelação branca
+                        k = (if dot { 0.15 } else { 0.07 }) * master;
+                        if dot && node {
+                            c = mix(col, [1.0, 1.0, 1.0], 0.60);
+                            k = 0.38 * master;
+                        }
                         let h = hash2(cx, cy, 77);
                         if dot && h > 0.93 {
                             let tw = 0.55 + 0.45 * (mt * PI + h * 40.0).sin();
-                            c = mix([0.85, 0.90, 1.0], col, 0.25);
-                            k = (0.55 + 0.8 * tw) * master;
-                        } else if dot && lattice {
-                            c = col;
-                            k = 0.10 * master;
+                            c = [0.90, 0.94, 1.0];
+                            k = (0.9 + 1.1 * tw) * master;
+                        }
+                    }
+                    PState::Idle => {
+                        // parado = letreiro: campo saturado medio, a
+                        // piramide ja recorta contra ele sem musica
+                        k = (if dot { 0.92 } else { 0.55 }) * master.max(0.8);
+                        if dot && node {
+                            c = mix(col, [1.0, 1.0, 1.0], 0.85);
+                            k = 1.1;
                         }
                     }
                     PState::Buildup => {
-                        // malha acendendo e varredura subindo com a energia
+                        // campo profundo subindo, varredura branca quente
                         let sweep = ((cy as f32 / rows as f32) - (mt * 0.5).fract()).abs();
-                        if dot && lattice {
-                            c = col;
-                            k = (0.35 + 0.9 * energy + if sweep < 0.06 { 1.1 } else { 0.0 }) * master;
-                        } else if dot && sweep < 0.03 {
-                            c = mix(col, [1.0, 1.0, 1.0], 0.6);
-                            k = 0.9 * master;
+                        k = (if dot {
+                            0.72 + 0.28 * energy + 0.12 * kick
+                        } else {
+                            0.42 + 0.22 * energy
+                        }) * master;
+                        if dot && node {
+                            c = mix(col, [1.0, 1.0, 1.0], 0.75);
+                            k = (1.0 + 0.6 * energy) * master;
+                        }
+                        if sweep < 0.045 {
+                            c = mix(col, [1.0, 1.0, 1.0], 0.85);
+                            k = (if dot { 1.3 } else { 1.0 }) * master;
                         }
                     }
                     _ => {
-                        // campo monocromático + losangos expandindo no beat
+                        // CAMPO CHEIO: ponto em 1.0 sRGB (cor pura 255)
+                        // x emissivo HDR 3.4*master = azul eletrico/
+                        // laranja/vermelho incandescente florescendo no
+                        // bloom, sem pastel (canal menor segue ~0).
+                        // Entre-pontos 0.62 mantem a grade de LED legivel;
+                        // anel clareia p/ branco quente; no = celula
+                        // branca cheia (nao so o ponto).
                         let d = ((cx - cols / 2).abs() + (cy - rows / 2).abs()) as f32;
                         let ring = (d * 0.55 - mt * 2.0).rem_euclid(8.0);
-                        if dot {
-                            c = col;
-                            k = if lattice {
-                                (0.85 + 0.75 * kick) * master
-                            } else if ring < 1.4 {
-                                (0.55 + 0.9 * kick) * master
-                            } else {
-                                0.16 * master
-                            };
+                        k = (if dot { 1.0 } else { 0.62 + 0.10 * kick }) * master;
+                        if ring < 1.1 {
+                            c = mix(col, [1.0, 1.0, 1.0], 0.38);
+                            k = (if dot { 1.15 } else { 0.95 }) * master;
                             if st == PState::Drop {
-                                k *= 1.25;
+                                k *= 1.2;
                             }
+                        }
+                        if node {
+                            c = mix(col, [1.0, 1.0, 1.0], 0.88);
+                            k = (if dot { 1.3 } else { 1.05 }) * master;
                         }
                     }
                 }
+                // a linha da malha é PRETA e corta o campo em todo estado:
+                // é ela que desenha os losangos sob bloom (claro sobre
+                // claro lavava tudo num campo uniforme)
+                if lattice && !node {
+                    k = 0.0;
+                }
                 if let Some(w) = word {
                     if dot && word_on(w, cx, cy, cols, rows) {
-                        c = mix(col, [1.0, 1.0, 1.0], 0.78);
-                        k = 1.65 * master;
+                        c = [1.0, 1.0, 1.0];
+                        k = 1.8 * master;
+                    } else if word_on(w, cx + 1, cy, cols, rows)
+                        || word_on(w, cx - 1, cy, cols, rows)
+                        || word_on(w, cx, cy + 1, cols, rows)
+                        || word_on(w, cx, cy - 1, cols, rows)
+                    {
+                        k = 0.0; // halo preto: tipografia com recorte duro
                     }
                 }
-                if flash_k > 0.0 && dot {
-                    // explosão de cor no impacto, decaindo em 2 compassos
-                    c = mix(c, mix(col, [1.0, 1.0, 1.0], 0.55), flash_k * 0.85);
-                    k = k.max(flash_k * 1.9 * master);
+                if flash_k > 0.0 {
+                    // explosão de cor no impacto; malha preta segura o
+                    // grafismo e os nós estouram em branco
+                    if dot && node {
+                        c = [1.0, 1.0, 1.0];
+                        k = k.max(2.2 * flash_k * master);
+                    } else if !lattice {
+                        c = mix(c, mix(col, [1.0, 1.0, 1.0], 0.30), flash_k * 0.85);
+                        k = k.max(flash_k * 1.3 * master * if dot { 1.0 } else { 0.85 });
+                    }
                 }
             }
             let r = (c[0] * k).clamp(0.0, 1.0);
