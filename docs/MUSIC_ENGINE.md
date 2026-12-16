@@ -1,4 +1,4 @@
-# Festival Music Engine (Bridge 0.12.1)
+# Festival Music Engine (Bridge 0.13.0)
 
 > Fase 12: detecção de drop multi-sinal com score adaptativo,
 > normalização de bandas, cue sem nome, soundfile automático,
@@ -42,17 +42,29 @@ VirtualDJ quando ele está conectado):
 
 Threads de leitura do VirtualDJ separadas por ritmo, cada uma com conexão
 HTTP persistente (keep-alive) própria, timeouts curtos e reconexão com
-backoff. Orçamento total medido em teste com mock: **~110 req/s** no pior
-caso (sem áudio); com áudio WASAPI o espectro cai de ritmo (~90 req/s).
+backoff. Orçamento medido em teste com mock (Bridge 0.13.0): **~74 req/s**
+no pior caso (sem áudio); com áudio WASAPI o espectro cai de ritmo.
+
+**Performance (0.13.0 — Bridge invisível):** instância única (segunda
+abertura detecta o Bridge no ar e sai sem subir thread nenhuma; antes
+cada `.bat` duplicava polling/áudio/análise), processo em prioridade
+abaixo do normal, fusão a 30 Hz com JSON serializado 1× por tick e
+reusado por todos os clientes SSE, deck não-audível a 10 Hz, espectro
+a 2 Hz/banda (0,5 Hz com áudio), metadados/cues só quando a faixa muda,
+análise de faixa uma por vez em thread de prioridade baixa com decode
+em streaming (sem carregar a faixa inteira na RAM), pip só dos pacotes
+que faltam em prioridade baixa, auto-update condicional por ETag (304 =
+nada baixado) e log de diagnóstico bufferizado. Medido na VM: CPU em
+demo+SSE 8,0% → 2,7% de um núcleo; mock VirtualDJ 7,0% → 5,1%.
 
 | Thread | Ritmo | Verbos |
 |---|---|---|
-| rápida | 30 Hz | `deck N get_beatpos` (decks 1/2), timestamp no ponto médio da query |
+| rápida | 30 Hz audível / 10 Hz outro | `deck N get_beatpos`, timestamp no ponto médio da query |
 | média (rotativa) | cada item 2–4 Hz | `deck N get_volume`, `crossfader`, `get_vu_meter` (master), `deck master get_spectrum_band` em 8 bandas (1,4,7,10,14,18,23,28 de 32), `eq_low/eq_mid/eq_high/filter` do deck audível |
 | lenta | 0,25–1 Hz por item | `deck N get_bpm` (com pitch — é ele que manda no grid), `deck N play`, `get_time elapsed/remain/total`, `song_pos`, `cue_countdown` + `cue_countdown name`, `get_song_event current/next volume`, `get_activedeck` |
 | metadados | sob demanda (troca de deck ou ~10 s) | `get_title`, `get_artist`, `cue_pos N beats` + `cue_name N` (N=1..8), `get_filepath` (fallback `get_loaded_song 'fullpath'`, só p/ análise interna) do deck audível |
 
-Fusão a 50 Hz: projeta a fase do beatpos até o instante de publicação,
+Fusão a 30 Hz: projeta a fase do beatpos até o instante de publicação,
 escolhe o deck audível (tocando ponderado por `get_volume`, que já inclui
 o crossfader, com histerese — desafiante precisa estar >0,12 acima por
 1,2 s para roubar; sem ping-pong em transição), calcula energia 0–100
