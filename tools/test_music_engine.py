@@ -641,7 +641,7 @@ def v3_shape_ok(music):
          "deck_volume"} \
         and set(music.get("analysis") or {}) == \
         {"ready", "beats_to_drop", "beats_to_silence", "next_drop_beat",
-         "next_silence_duration_beats"}
+         "next_silence_duration_beats", "segment_now", "segment_next"}
 V1_FIELDS = ["type", "timestamp", "source", "playing", "bpm",
              "beat_phase", "beat_number", "beat_detected", "low_energy",
              "mid_energy", "high_energy", "overall_energy",
@@ -974,6 +974,87 @@ def test_dirty_scenarios():
            " | ".join("%s: %s" % (n, d) for n, _, d in cases))
 
 
+def test_library_auto_map():
+    """Biblioteca simulada (Fase 12.1): faixas diferentes carregando
+    em sequência, SEM nenhum hotcue nomeado. Mapa automático +
+    cache persistente + dois decks + aprendizado ao vivo."""
+    import tempfile, time as _time, wave as _wave
+    tmp = tempfile.mkdtemp()
+    rate = 11025
+    # estruturas: (nome, beats_intro, beats_build, beats_drop)
+    library = [("faixa-a", 16, 16, 32), ("faixa-b", 32, 32, 32),
+               ("faixa-c", 8, 24, 48), ("faixa-d", 16, 8, 32)]
+    paths = {}
+    for name, intro, build, drop_len in library:
+        total_beats = intro + build + drop_len
+        frames = []
+        for beat in range(total_beats):
+            if beat < intro:
+                amp, freq = 0.25, 220.0
+            elif beat < intro + build:
+                k = (beat - intro) / build
+                amp, freq = 0.20 + 0.25 * k, 330.0 + 660.0 * k
+            else:
+                amp, freq = 0.95, 55.0
+            for i in range(rate // 2):  # 120 BPM = 0,5 s/beat
+                t = i / rate
+                v = amp * math.sin(2 * math.pi * freq * t)
+                if beat >= intro + build:  # kick no início do beat
+                    v += 0.8 * math.exp(-t * 30) * math.sin(
+                        2 * math.pi * 50 * t)
+                frames.append(max(-1.0, min(1.0, v)))
+        path = os.path.join(tmp, name + ".wav")
+        with _wave.open(path, "wb") as w:
+            w.setnchannels(1); w.setsampwidth(2); w.setframerate(rate)
+            w.writeframes(b"".join(
+                struct.pack("<h", int(v * 30000)) for v in frames))
+        paths[name] = (path, intro + build)
+
+    cache_path = os.path.join(tmp, "cache.json")
+    analyzer = bridge.TrackAnalyzer(cache_path=cache_path)
+    results = {}
+    for idx, (name, intro, build, _) in enumerate(library):
+        path, drop_beat = paths[name]
+        deck = 1 if idx % 2 == 0 else 2
+        analyzer.request(path, 120.0, 0.0, 0.0, deck=deck)
+        deadline = _time.time() + 20
+        result = None
+        while _time.time() < deadline:
+            result = analyzer.current_result(deck=deck)
+            if result and result.get("ready"):
+                break
+            _time.sleep(0.05)
+        payload, _ = bridge.analysis_payload(result, 4.0)
+        err = abs(payload["next_drop_beat"] - drop_beat) \
+            if payload.get("next_drop_beat") is not None else 99
+        results[name] = (bool(result and result.get("ready")), err,
+                         len((result or {}).get("segments") or []))
+    # segunda vez: cache persistente, instantâneo e reancorado
+    analyzer2 = bridge.TrackAnalyzer(cache_path=cache_path)
+    path, drop_beat = paths["faixa-b"]
+    t0 = _time.time()
+    analyzer2.request(path, 120.0, 100.0, 0.0, deck=1)
+    cached = analyzer2.current_result(deck=1)
+    cache_ms = (_time.time() - t0) * 1000
+    payload2, _ = bridge.analysis_payload(cached, 104.0)
+    cache_err = abs((payload2.get("next_drop_beat") or 0)
+                    - (100.0 + drop_beat))
+    # aprendizado ao vivo sem arquivo: toca, repete, antecipa
+    learner = bridge.LiveLearner()
+    for beat in range(64):
+        e, lo = (40, 0.2) if beat < 32 else (92, 0.85)
+        learner.observe("sem|arquivo", beat + 0.5, e, lo)
+    learned = learner.next_drop_beat("sem|arquivo", 8.0)
+    ok = all(v[0] and v[1] <= 4.0 and v[2] >= 3
+             for v in results.values()) \
+        and cached and cached.get("from_cache") and cache_err <= 4.0 \
+        and learned == 32.0
+    report("16 biblioteca: mapa automático sem hotcue + cache + "
+           "aprendizado", ok,
+           "faixas=%s cache=%.1fms erro_cache=%.1f beats "
+           "aprendido@%s" % (results, cache_ms, cache_err, learned))
+
+
 def main():
     test_cue_drop()
     test_impact_drop()
@@ -990,6 +1071,7 @@ def main():
     test_demo_integration()
     test_mock_vdj_integration()
     test_dirty_scenarios()
+    test_library_auto_map()
     failed = [n for n, ok in RESULTS if not ok]
     print("\n%d/%d cenários PASS%s" % (len(RESULTS) - len(failed),
                                        len(RESULTS),
