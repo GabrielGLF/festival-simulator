@@ -5,7 +5,18 @@ entardecer/noite) que, nas próximas fases, reagirá à música do Gabriel
 no VirtualDJ: público chegando, luzes sincronizadas, hype subindo e
 descendo com o set.
 
-**Estado atual: Fase 10.1 — Buraco negro megalomaníaco + mapa
+**Estado atual: Fase 11 — Multidão em camadas (profundidade +
+performance)**: a plateia virou silhueta em planos, como no
+alive2007 — primeiro plano de cabeças/ombros/mãos grandes e quase
+pretos perto das câmeras (rim sutil tingido pelo campo, celulares
+acesos), massa densa no meio, fundo fundindo em véus de névoa entre
+fileiras. E ficou mais leve: 1.600→1.400 pessoas com LOD de troca
+(perto 4 partes, meio 3, longe 1 silhueta fundida com pose assada;
+sem sombras transparentes; animação simplificada longe) —
+entidades da multidão ~9.000→~5.200 e triângulos ~1,5M→~0,76M
+(estimativas). Comportamentos intactos (chegada, pulo no beat,
+mãos, celulares, silêncio). Prova em `qa/depth2-*.png`.
+Fase anterior: **Fase 10.1 — Buraco negro megalomaníaco + mapa
 cósmico**: no céu atrás/acima do palco, um buraco negro estilo
 Gargantua (identidade própria): sombra perfeita coroando o letreiro,
 anel de fótons HDR, arcos de lente do disco dobrado por cima e por
