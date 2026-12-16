@@ -1,4 +1,8 @@
-# Festival Music Engine (Bridge v3)
+# Festival Music Engine (Bridge 0.12.0)
+
+> Fase 12: detecção de drop multi-sinal com score adaptativo,
+> normalização de bandas, cue sem nome, soundfile automático,
+> diagnóstico tecla D + log exportável. Ver "Diagnóstico" abaixo.
 
 O `bridge/festival_bridge.py` v3 lê a música direto do VirtualDJ (grid,
 volumes, espectro, EQ/filter, cues) e, quando disponível, do áudio do
@@ -324,3 +328,27 @@ mock do VirtualDJ (fallback `get_loaded_song` → WAV sintético, drop
 previsto no beat exato, caminho ausente do payload) conferindo `/music`,
 `/health`, SSE em `/events`, campos v3 e orçamento de queries.
 Exit code 0 só se tudo passar.
+
+
+## Diagnóstico (Fase 12)
+
+- **Tecla D no jogo**: overlay com versão do Bridge, fonte/
+  qualidade, estado + motivo, última transição, energia/bandas,
+  fonte/confiança/score do drop, análise pronta ou motivo em
+  português, dispositivo de áudio, verbos desligados e offsets.
+- **Log exportável**: `festival-diagnostico.log` ao lado do
+  `festival_bridge.py` (JSONL, rotaciona em 2 MB), também em
+  `GET http://127.0.0.1:5001/diagnostico`. Cada transição vai com
+  os sinais que a causaram. Se um drop cair errado, é esse arquivo
+  (ou foto do overlay D) que identifica a hipótese.
+- **Score de drop**: candidato em todo beat inteiro avaliado a
+  +0,38 beat; salto de grave/energia relativo aos compassos
+  anteriores, fluxo, kick, contexto de estado/silêncio/cue/análise.
+  Cue nomeado à frente suprime impacto anterior (é hit de buildup);
+  cue sem nome arma com confiança 0,58–0,72 e exige impacto.
+- **Normalização adaptativa**: espectro do VirtualDJ em escala
+  comprimida é expandido por pico lento (~30 s); picos do áudio
+  real também decaem lento p/ não achatar a dinâmica.
+- **Soundfile automático**: o pip do Bridge instala
+  pyaudiowpatch+numpy+soundfile, então análise de MP3/FLAC liga
+  sozinha; se não ligar, o motivo aparece no overlay D.
