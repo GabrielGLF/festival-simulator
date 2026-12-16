@@ -40,6 +40,14 @@
   #hud.silence { border-color: rgba(233,228,255,.35); box-shadow: none; }
   #hud.silence .state { color: #e9e4ff; letter-spacing: .3em; }
   #hud.drop { border-color: #ff2e9a; box-shadow: 0 0 24px rgba(255,46,154,.55); }
+  #diag {
+    position: fixed; top: 14px; right: 14px; z-index: 6; display: none;
+    font-family: ui-monospace, monospace; font-size: 11px; line-height: 1.5;
+    color: #d8f7ff; background: rgba(2, 10, 24, .72);
+    border: 1px solid rgba(25,211,255,.5); border-radius: 12px;
+    padding: 10px 14px; max-width: 430px; white-space: pre-wrap;
+    pointer-events: none; user-select: none;
+  }
 </style>
 </head>
 <body>
@@ -60,7 +68,7 @@
   <div class="src" id="hud-extra"></div>
   <div class="src" id="hud-offset"></div>
   <div class="src" style="opacity:.55">teclas 1-4 preset · <b>5/P</b> modo Pirâmide · C câmera · V ângulo<br>
-  luz antes do kick? <b>]</b> atrasa · depois? <b>[</b> adianta · <b>0</b> zera · <b>A</b> aplica sincronia automática</div>
+  <b>D</b> diagnóstico · luz antes do kick? <b>]</b> atrasa · depois? <b>[</b> adianta · <b>0</b> zera · <b>A</b> aplica sincronia automática</div>
 </div>
 <script>
   // Modo visual inicial por URL (?mode=piramide), lido pelo jogo.
@@ -175,11 +183,15 @@
         autoEl.style.display = 'none';
       }
       document.getElementById('hud-extra').textContent = m.extra || '';
+      var diagEl = document.getElementById('diag');
+      diagEl.style.display = m.diag_on ? 'block' : 'none';
+      if (m.diag_on) diagEl.textContent = m.diag || '';
       document.getElementById('hud-offset').textContent =
         'sincronia da luz: ' + (m.offset > 0 ? '+' : '') + (m.offset || 0) + ' ms';
     } catch (e) { /* HUD nunca quebra o jogo */ }
   };
 </script>
+<div id="diag"></div>
 <canvas id="bevy"></canvas>
 <script>
   // Cap de DPR: no maximo ~1440p de pixels de render (fill transparente
