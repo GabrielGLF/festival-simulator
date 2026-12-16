@@ -25,7 +25,7 @@ FORCE_DEMO = os.environ.get("FESTIVAL_FORCE_DEMO", "") == "1"
 NO_AUDIO = os.environ.get("FESTIVAL_NO_AUDIO", "") == "1"
 NO_PIP = os.environ.get("FESTIVAL_NO_PIP", "") == "1"
 PROTOCOL_VERSION = 3
-BRIDGE_VERSION = "0.12.1"
+BRIDGE_VERSION = "0.12.2"
 UPDATE_URL = ("https://raw.githubusercontent.com/GabrielGLF/"
               "festival-simulator/main/bridge/festival_bridge.py")
 DEMO_BPM = 126.0
@@ -728,8 +728,16 @@ class MusicStateMachine:
             self._prev_now = now
             self._pending_downbeat = None
             return self._snapshot(now, beatpos)
+        def _reset_clocks():
+            self._last_drop_beat = -1e9
+            self._drop_beat = None
+            self._state_since_beat = beatpos
+            self._desired = None
+            self._desired_since_beat = beatpos
+            self._was_high_recently_beat = -1e9
         deck = s.get("deck")
         if deck is not None and self._deck is not None and deck != self._deck:
+            _reset_clocks()
             self._emit("deck_change", beatpos, now)
             self._prev_beatpos = None
             self._beat_lows = {}
@@ -740,6 +748,7 @@ class MusicStateMachine:
             self._deck = deck
         track_key = s.get("track_key")
         if track_key and self._track_key and track_key != self._track_key:
+            _reset_clocks()
             self._emit("track_change", beatpos, now)
             self._prev_beatpos = None
             self._beat_lows = {}
@@ -752,6 +761,7 @@ class MusicStateMachine:
         jumped = prev_bp is not None and (
             beatpos < prev_bp - 0.5 or beatpos - prev_bp > 8.0)
         if jumped:
+            _reset_clocks()
             prev_bp = None
             self._beat_lows = {}
             self._beat_samples = {}
@@ -818,8 +828,7 @@ class MusicStateMachine:
         self._analysis_segment = s.get("analysis_segment")
         has_drop_cue = bool(drop_cues) or (
             countdown is not None
-            and self._cue_kind(countdown_name) == "drop") or any(
-                self._cue_kind(c.get("name")) == "drop" for c in cues)
+            and self._cue_kind(countdown_name) == "drop")
         if self.beats_to_drop is None and analysis_drop_beat is not None\
                 and float(analysis_drop_beat) > beatpos:
             self.beats_to_drop = float(analysis_drop_beat) - beatpos
@@ -2288,14 +2297,16 @@ def fusion_thread():
             source = "audio"
         else:
             source = "demo"
-        if source != last_source:
+        family = ("vdj" if source.startswith("virtualdj")
+                  else source)
+        if family != last_source:
             if last_source is not None:
                 machine.reset()
                 instruments.reset()
                 calibrator.reset()
             energy_init = True
             log("Fonte de dados ativa: %s" % source)
-            last_source = source
+            last_source = family
         title = artist = None
         position_s = remain_s = total_s = song_pos = None
         crossfader = deck_volume = master_level = None
