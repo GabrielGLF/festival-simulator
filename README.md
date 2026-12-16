@@ -5,7 +5,14 @@ entardecer/noite) que, nas próximas fases, reagirá à música do Gabriel
 no VirtualDJ: público chegando, luzes sincronizadas, hype subindo e
 descendo com o set.
 
-**Estado atual: Fase 13 — Bridge invisível + launcher novo**:
+**Estado atual: Fase 13.1 — análise não morre sem get_time**:
+correção do diagnóstico real do Gabriel (análise 'ainda não
+começou' + get_time desligado): get_time com parâmetro entre
+aspas e parser de todos os formatos/erro, capability pausa
+60 s e retenta, posição derivada sem get_time, caminho do
+arquivo retentado com backoff, motivo exato no overlay D e
+sugestão de autocalibração em destaque no HUD (tecla A).
+Fase anterior: **Fase 13 — Bridge invisível + launcher novo**:
 instância única (abrir o .bat de novo não duplica mais o Bridge —
 era causa provável de travamento), prioridade abaixo do normal,
 fusão/SSE sem deepcopy por cliente, ritmos de leitura adaptativos,
