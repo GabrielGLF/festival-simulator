@@ -5,7 +5,24 @@ entardecer/noite) que, nas próximas fases, reagirá à música do Gabriel
 no VirtualDJ: público chegando, luzes sincronizadas, hype subindo e
 descendo com o set.
 
-**Estado atual: Fase 10 — Lasers coreografados, silêncio conservador,
+**Estado atual: Fase 10.1 — Buraco negro megalomaníaco + mapa
+cósmico**: no céu atrás/acima do palco, um buraco negro estilo
+Gargantua (identidade própria): sombra perfeita coroando o letreiro,
+anel de fótons HDR, arcos de lente do disco dobrado por cima e por
+baixo, disco de acreção em 4 camadas com turbulência procedural e
+assimetria Doppler (lado que vem brilhante/azulado, lado que vai
+escuro/avermelhado), 2.600 partículas em espirais keplerianas com
+alongamento tangencial perto do horizonte, poeira cósmica e jatos
+polares sutis. O céu atrás dele é lenteado de verdade na textura
+(equação da lente pré-computada): estrelas/nebulosa entortam em arco,
+anel de Einstein e franja cromática só perto da lente. Pulso no
+kick, flare no drop, sucção acelerando no buildup, majestade lenta
+no breakdown, silêncio apaga quase tudo. Mapa inteiro re-paletado
+na mesma vibe (nebulosa violeta/azul com veios âmbar, planeta
+rebaixado, ilhas/flora/torres/portais em violeta-ciano-âmbar, poças
+refletindo o céu, fog/luar/bloom casados). Modo Pirâmide preserva o
+preto rigoroso (buraco negro é do festival). Prova em
+`qa/bh2-*.png`. Fase anterior: **Fase 10 — Lasers coreografados, silêncio conservador,
 telão vivo**: lasers viraram figuras geométricas travadas no grid
 (leque/varredura/túnel/X/paralelos/onda/scan, troca em fronteira de
 compasso/frase chegando formada no downbeat, envelope com ataque no
