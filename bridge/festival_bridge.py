@@ -79,15 +79,80 @@ FORCE_DEMO = os.environ.get("FESTIVAL_FORCE_DEMO", "") == "1"
 NO_AUDIO = os.environ.get("FESTIVAL_NO_AUDIO", "") == "1"
 NO_PIP = os.environ.get("FESTIVAL_NO_PIP", "") == "1"
 PROTOCOL_VERSION = 3
+BRIDGE_VERSION = "0.12.0"
 UPDATE_URL = ("https://raw.githubusercontent.com/GabrielGLF/"
               "festival-simulator/main/bridge/festival_bridge.py")
 DEMO_BPM = 126.0
-DEMO_CYCLE_BEATS = 96  # ciclo demo: drop em 0 e 64, breakdown 32-48...
+DEMO_CYCLE_BEATS = 96
 DROP_CUE_WORDS = ("drop", "chorus", "refrão", "refrao", "climax", "clímax")
 BREAK_CUE_WORDS = ("break", "breakdown", "bridge", "ponte", "vocal")
 BUILD_CUE_WORDS = ("build", "buildup", "build-up", "rise", "riser", "subida")
 def log(msg):
     print("[%s] %s" % (time.strftime("%H:%M:%S"), msg), flush=True)
+def _diag_log_path():
+    return os.environ.get(
+        "FESTIVAL_DIAG_LOG",
+        os.path.join(os.path.dirname(os.path.abspath(__file__)),
+                     "festival-diagnostico.log"))
+_DIAG_LOCK = threading.Lock()
+def diag_log(kind, data):
+    """Log exportável (JSONL) de transições/eventos e sinais que os
+    causaram, ao lado do Bridge: festival-diagnostico.log. É o arquivo
+    p/ o Gabriel mandar quando um drop cair no momento errado.
+    Nunca levanta; rotaciona em ~2 MB (guarda um .1)."""
+    try:
+        rec = {"ts": round(time.time(), 3),
+               "hora": time.strftime("%Y-%m-%d %H:%M:%S"),
+               "bridge_version": BRIDGE_VERSION, "kind": kind}
+        rec.update(data or {})
+        line = json.dumps(rec, ensure_ascii=False) + "\n"
+        with _DIAG_LOCK:
+            path = _diag_log_path()
+            try:
+                if os.path.exists(path) and os.path.getsize(path) > 2_000_000:
+                    os.replace(path, path + ".1")
+            except OSError:
+                pass
+            with io.open(path, "a", encoding="utf-8") as fh:
+                fh.write(line)
+    except Exception:
+        pass
+class AdaptiveNormalizer:
+    """Normaliza bandas cuja escala real é desconhecida (espectro/VU
+    do VirtualDJ pode vir comprimido, ex. 0,08..0,32): pico lento
+    (tau ~30 s) vira ~1 e piso lento vira ~0. Sem isto, limiar
+    absoluto tipo low>=0,60 nunca dispara em escala comprimida e o
+    drop por impacto morre em silêncio. Pico LENTO de propósito:
+    breakdown de 16 beats não vira 'alto' só porque o pico caiu."""
+    def __init__(self, tau_s=30.0):
+        self.tau_s = tau_s
+        self.peak = {}
+        self.floor = {}
+    def reset(self):
+        self.peak.clear()
+        self.floor.clear()
+    def norm(self, key, value, dt):
+        if value is None:
+            return None
+        v = _clamp(float(value), 0.0, 1.0)
+        decay = math.exp(-max(dt, 0.001) / self.tau_s)
+        peak = self.peak.get(key)
+        floor = self.floor.get(key)
+        if peak is None:
+            peak, floor = max(v, 0.05), min(v, 0.05)
+        else:
+            peak = max(v, peak * decay)
+            floor = min(v, floor + (0.05 - floor) * (1.0 - decay)
+                        if floor < 0.05 else floor * decay)
+        self.peak[key], self.floor[key] = peak, floor
+        span = peak - floor
+        if span < 0.08:
+            return v
+        return _clamp((v - floor) / span, 0.0, 1.0)
+    def stats(self):
+        return {k: {"peak": round(self.peak.get(k, 0.0), 3),
+                    "floor": round(self.floor.get(k, 0.0), 3)}
+                for k in sorted(self.peak)}
 def _clamp(v, lo, hi):
     return lo if v < lo else hi if v > hi else v
 _NUM_RE = re.compile(r"[-+]?\d+(?:[.,]\d+)?")
@@ -122,9 +187,9 @@ def parse_normalized(text):
     ok, v = parse_float(text)
     if not ok:
         return (False, None)
-    if v < 0.0:                      # provavelmente dB
+    if v < 0.0:
         v = 1.0 + v / 60.0
-    elif v > 1.0:                    # provavelmente porcentagem
+    elif v > 1.0:
         v = v / 100.0
     return (True, _clamp(v, 0.0, 1.0))
 def parse_time_s(text):
@@ -174,7 +239,7 @@ class CapabilityCache:
                 self._fails[key] = 0
                 return False
             self._fails[key] = self._fails.get(key, 0) + 1
-            if self._fails[key] >= self.max_failures \
+            if self._fails[key] >= self.max_failures\
                     and key not in self._disabled:
                 self._disabled.add(key)
                 return True
@@ -204,20 +269,20 @@ class EnergyTrend:
         den = sum((t - mt) ** 2 for t, _ in self._hist)
         if den <= 0:
             return 0.0
-        slope = num / den  # pontos de energia por segundo
+        slope = num / den
         return _clamp(slope / 18.0, -1.0, 1.0)
 class SilenceDetector:
-    BREATH_MIN_BEATS = 1.75    # desde o último som audível
+    BREATH_MIN_BEATS = 1.75
     BREATH_MIN_S = 0.85
-    BREATH_MISSED_KICKS = 2    # beats esperados quietos sem onset
+    BREATH_MISSED_KICKS = 2
     BLACKOUT_MIN_BEATS = 2.5
     BLACKOUT_MIN_S = 1.35
     BLACKOUT_MISSED_KICKS = 2
-    ONSET_PRESENT = 0.35       # onset presente = música tocando
-    EXIT_ONSET = 0.55          # kick de retorno: sai na hora
-    SOFT_RETURN_BEATS = 0.75   # nível suave sustentado também sai
-    EXPECTED_GRACE = 0.25      # graça após o beat esperado p/ contar
-    AUDIBLE_TAIL = 0.40        # cauda audível após o kick não conta
+    ONSET_PRESENT = 0.35
+    EXIT_ONSET = 0.55
+    SOFT_RETURN_BEATS = 0.75
+    EXPECTED_GRACE = 0.25
+    AUDIBLE_TAIL = 0.40
     def __init__(self):
         self.stage = 0
         self.silence = False
@@ -293,7 +358,7 @@ class SilenceDetector:
             self._below_beat = None
             self._below_ts = None
             if self.stage > 0:
-                exit_onset = self.EXIT_ONSET if self.stage >= 2 \
+                exit_onset = self.EXIT_ONSET if self.stage >= 2\
                     else self.ONSET_PRESENT
                 loud = level >= exit_level or onset >= exit_onset
                 if loud:
@@ -305,9 +370,9 @@ class SilenceDetector:
                 if self._soft_since_beat is None:
                     self._soft_since_beat = beatpos
                     self._soft_since_ts = now
-                elif beatpos - self._soft_since_beat >= \
-                        self.SOFT_RETURN_BEATS or \
-                        now - self._soft_since_ts >= \
+                elif beatpos - self._soft_since_beat >=\
+                        self.SOFT_RETURN_BEATS or\
+                        now - self._soft_since_ts >=\
                         self.SOFT_RETURN_BEATS * beat_dur:
                     ev = self._exit_event()
                     self._set_stage(0)
@@ -320,7 +385,7 @@ class SilenceDetector:
             return (self.silence, self.stage, None, beatpos, now)
         self._soft_since_beat = None
         self._soft_since_ts = None
-        if self._last_audible_beat is None or \
+        if self._last_audible_beat is None or\
                 beatpos < self._last_audible_beat - 0.5:
             self._last_audible_beat = beatpos
             self._last_audible_ts = now
@@ -336,13 +401,13 @@ class SilenceDetector:
         missed = max(0, math.floor(beatpos - self.EXPECTED_GRACE)
                      - math.floor(self._last_audible_beat
                                   + self.AUDIBLE_TAIL))
-        breath_ready = since_beats >= self.BREATH_MIN_BEATS \
-            and since_s >= self.BREATH_MIN_S \
-            and quiet_beats >= 1.25 and quiet_s >= 0.60 \
+        breath_ready = since_beats >= self.BREATH_MIN_BEATS\
+            and since_s >= self.BREATH_MIN_S\
+            and quiet_beats >= 1.25 and quiet_s >= 0.60\
             and (missed >= self.BREATH_MISSED_KICKS or not grid_ok)
-        blackout_ready = since_beats >= self.BLACKOUT_MIN_BEATS \
-            and since_s >= self.BLACKOUT_MIN_S \
-            and quiet_beats >= 2.0 and quiet_s >= 1.10 \
+        blackout_ready = since_beats >= self.BLACKOUT_MIN_BEATS\
+            and since_s >= self.BLACKOUT_MIN_S\
+            and quiet_beats >= 2.0 and quiet_s >= 1.10\
             and (missed >= self.BLACKOUT_MISSED_KICKS or not grid_ok)
         if self.stage < 2 and blackout_ready:
             self._set_stage(2)
@@ -379,7 +444,7 @@ class InstrumentEnvelopes:
             var = sum((v - mean) ** 2 for v in hist) / len(hist)
             sd = math.sqrt(var)
             z = (flux - mean) / (sd + 0.03)
-            strength = _clamp((z - 0.4) / 2.2, 0.0, 1.0) \
+            strength = _clamp((z - 0.4) / 2.2, 0.0, 1.0)\
                 * _clamp(flux * 1.8, 0.0, 1.0)
         hist.append(flux)
         return strength
@@ -402,12 +467,12 @@ class InstrumentEnvelopes:
         snare_flux = self._flux(fluxes, "snare", lv, "snare", dt)
         hat_flux = self._flux(fluxes, "hat", lv, "hat", dt)
         self._prev_levels = dict(lv)
-        kick = self._strength("kick", kick_flux) \
+        kick = self._strength("kick", kick_flux)\
             * _clamp(lv["low"] * 1.8, 0.0, 1.0)
-        snare = self._strength("snare", snare_flux) \
-            * _clamp(lv["snare"] * 1.8, 0.0, 1.0) \
+        snare = self._strength("snare", snare_flux)\
+            * _clamp(lv["snare"] * 1.8, 0.0, 1.0)\
             * (1.0 - 0.60 * kick) * snare_hat_scale
-        hat_onset = self._strength("hat", hat_flux) \
+        hat_onset = self._strength("hat", hat_flux)\
             * _clamp(lv["hat"] * 1.8, 0.0, 1.0) * snare_hat_scale
         hat = max(hat_onset, 0.55 * lv["hat"] * snare_hat_scale)
         a = 1.0 - math.exp(-dt / (0.04 if lv["bass"] > self._bass_smooth
@@ -451,7 +516,7 @@ class AutoCalibrator:
         phase = float(beatpos_at_kick) - math.floor(float(beatpos_at_kick))
         err_beats = phase if phase < 0.5 else phase - 1.0
         if abs(err_beats) > 0.40:
-            return  # provável kick fora do beat / falso onset
+            return
         err_ms = err_beats * 60000.0 / float(bpm)
         self._samples.append((float(kick_ts), err_ms))
     def snapshot(self, now):
@@ -462,7 +527,7 @@ class AutoCalibrator:
         if n == 0 or now - self._samples[-1][0] > self.STALE_S:
             return (None, 0.0)
         errs = sorted(e for _, e in self._samples)
-        median = errs[n // 2] if n % 2 else \
+        median = errs[n // 2] if n % 2 else\
             (errs[n // 2 - 1] + errs[n // 2]) / 2.0
         q1 = errs[max(0, (n - 1) // 4)]
         q3 = errs[min(n - 1, (3 * (n - 1)) // 4)]
@@ -504,7 +569,7 @@ class AudibleDeckSelector:
             self._candidate = None
             return self.current
         other = 2 if self.current == 1 else 1
-        if other in playing and scores[other] > scores[self.current] \
+        if other in playing and scores[other] > scores[self.current]\
                 + self.margin:
             if self._candidate != other:
                 self._candidate = other
@@ -524,7 +589,7 @@ class MusicStateMachine:
                  "IDLE": 0.0}
     def __init__(self):
         self.state = "IDLE"
-        self.events = []          # recentes, com seq monotônico
+        self.events = []
         self.event_seq = 0
         self.drop_armed = False
         self.beats_to_drop = None
@@ -536,6 +601,15 @@ class MusicStateMachine:
         self._reset_tracking()
         self._deck = None
         self._track_key = None
+        self.last_transition = None
+        self.state_reason = "início"
+        self.drop_score = 0.0
+        self.drop_reasons = []
+        self.drop_source = None
+        self.drop_confidence = 0.0
+        self._buildup_score = 0.0
+        self._desired_reason = ''
+        self.transitions = []
     def _reset_tracking(self):
         self._prev_beatpos = None
         self._prev_now = None
@@ -545,9 +619,9 @@ class MusicStateMachine:
         self._last_drop_beat = -1e9
         self._drop_beat = None
         self._drop_pulse_until = 0.0
-        self._beat_lows = {}      # beat inteiro -> low amostrado no beat
+        self._beat_lows = {}
         self._pending_downbeat = None
-        self._filter_hist = []    # (beatpos, filter)
+        self._filter_hist = []
         self._prev_countdown = None
         self._prev_countdown_name = None
         self._prev_countdown_beatpos = None
@@ -555,6 +629,12 @@ class MusicStateMachine:
         self._was_high_recently_beat = -1e9
         self.drop_armed = False
         self.beats_to_drop = None
+        self._beat_samples = {}
+        self._pending_candidates = {}
+        self._bar_energy = {}
+        self._unnamed_armed_beat = None
+        self.drop_score = 0.0
+        self.drop_reasons = []
     def reset(self):
         """Troca de fonte: volta p/ IDLE sem zerar seq/eventos."""
         self.state = "IDLE"
@@ -578,17 +658,35 @@ class MusicStateMachine:
                      if e["type"] not in ("beat", "bar", "phrase")][-12:]
         merged = sorted(routine + important, key=lambda e: e["seq"])
         return [dict(e) for e in merged]
-    def _fire_drop(self, beat, ts, bpm):
+    def _set_state(self, state, beat, ts, reason, signals=None):
+        if state == self.state:
+            self.state_reason = reason
+            return
+        rec = {"from": self.state, "to": state,
+               "beat": round(float(beat), 3),
+               "timestamp": round(float(ts), 4), "reason": reason,
+               "signals": signals or {}}
+        self.last_transition = rec
+        self.transitions.append(rec)
+        self.transitions = self.transitions[-32:]
+        self.state = state
+        self._state_since_beat = beat
+        self.state_reason = reason
+    def _fire_drop(self, beat, ts, bpm, reason="impacto", score=1.0,
+                   signals=None):
         if beat - self._last_drop_beat < 8.0:
             return False
         self._last_drop_beat = beat
         self._drop_beat = beat
+        self.drop_score = round(float(score), 3)
+        self.drop_reasons = [reason]
         beat_dur = 60.0 / bpm if bpm and bpm > 20 else 0.5
         self._drop_pulse_until = ts + max(0.6, beat_dur)
-        self.state = "DROP"
-        self._state_since_beat = beat
+        self._set_state("DROP", beat, ts, reason,
+                        dict(signals or {}, score=round(float(score), 3)))
         self._desired = None
         self._pending_downbeat = None
+        self._pending_candidates.clear()
         self._emit("drop_impact", beat, ts)
         return True
     @staticmethod
@@ -603,6 +701,89 @@ class MusicStateMachine:
         if any(w in n for w in BUILD_CUE_WORDS):
             return "build"
         return None
+    def _drop_candidate_score(self, cand, energy_now, trend,
+                              analysis_drop_beat):
+        """Score 0..1 de 'isto é um drop' no beat candidato.
+        Relativo à própria faixa (compassos anteriores), nunca
+        limiar absoluto de escala desconhecida."""
+        b = cand["beat"]
+        cur = self._beat_samples.get(b, {})
+        prev = [self._beat_samples[k] for k in range(b - 4, b)
+                if k in self._beat_samples]
+        prev16 = [self._beat_samples[k] for k in range(b - 16, b)
+                  if k in self._beat_samples]
+        if len(prev) < 3 or not cur:
+            return 0.0, [], {"threshold": 2.0}
+        def avg(rows, key):
+            return sum(r.get(key, 0.0) for r in rows) / len(rows)
+        prev_low, prev_energy = avg(prev, "low"), avg(prev, "energy")
+        phrase_low = avg(prev16, "low") if prev16 else prev_low
+        cur_low, cur_energy = cur.get("low", 0.0), cur.get("energy", 0.0)
+        reasons, score = [], 0.0
+        low_jump = cur_low - prev_low
+        low_ratio = cur_low / max(prev_low, 0.04)
+        if low_jump >= 0.12 or low_ratio >= 1.8:
+            score += 0.34 * _clamp(low_jump / 0.35, 0.0, 1.0)\
+                + 0.10 * _clamp((low_ratio - 1.0) / 2.0, 0.0, 1.0)
+            reasons.append("salto de grave %.2f->%.2f" % (prev_low, cur_low))
+        energy_jump = cur_energy - prev_energy
+        if energy_jump >= 8.0:
+            score += 0.22 * _clamp(energy_jump / 35.0, 0.0, 1.0)
+            reasons.append("energia +%0.0f" % energy_jump)
+        if cur.get("kick", 0.0) >= 0.45:
+            score += 0.10
+            reasons.append("kick forte")
+        if cur.get("flux", 0.0) >= 0.45:
+            score += 0.08
+            reasons.append("fluxo espectral")
+        if prev_low <= 0.55 * max(phrase_low, 0.01) and cur_low > prev_low:
+            score += 0.08
+            reasons.append("grave voltou após respiro")
+        state = cand.get("state")
+        if state in ("BUILDUP", "BREAKDOWN", "LOW_ENERGY"):
+            score += 0.12
+            reasons.append("contexto " + state)
+        if cand.get("silence_stage", 0) > 0:
+            score += 0.12
+            reasons.append("saída de silêncio")
+        if self._unnamed_armed_beat is not None and\
+                abs(float(b) - self._unnamed_armed_beat) < 0.01:
+            score += 0.14
+            reasons.append("hotcue sem nome no beat")
+        if analysis_drop_beat is not None and\
+                abs(float(b) - float(analysis_drop_beat)) < 0.51:
+            score += 0.14
+            reasons.append("análise previu este beat")
+        if b % 4 == 0:
+            score += 0.06
+            reasons.append("downbeat")
+        elif b % 2 == 0:
+            score += 0.03
+            reasons.append("2 tempos")
+        if state in ("BUILDUP", "BREAKDOWN", "LOW_ENERGY") or\
+                cand.get("silence_stage", 0) > 0 or\
+                self._unnamed_armed_beat is not None:
+            threshold = 0.52
+        elif state in ("GROOVE", "HIGH_ENERGY", "DROP"):
+            threshold = 0.86
+        else:
+            threshold = 0.66
+        if self.drop_source == "cue_nomeado" and\
+                self.beats_to_drop is not None and self.beats_to_drop > 1.0:
+            threshold = 2.0
+        elif self.drop_source == "analise_faixa" and\
+                analysis_drop_beat is not None and\
+                abs(float(b) - float(analysis_drop_beat)) > 1.0:
+            threshold = max(threshold, 0.82)
+        if low_jump < 0.08 and energy_jump < 10.0:
+            threshold = 2.0
+        signals = {"threshold": threshold,
+                   "low_prev": round(prev_low, 3),
+                   "low_cur": round(cur_low, 3),
+                   "energy_prev": round(prev_energy, 1),
+                   "energy_cur": round(cur_energy, 1),
+                   "state_before": state, "trend": round(trend, 3)}
+        return _clamp(score, 0.0, 1.0), reasons, signals
     def update(self, s):
         now = float(s.get("now", 0.0))
         playing = bool(s.get("playing"))
@@ -611,13 +792,16 @@ class MusicStateMachine:
         energy = _clamp(float(s.get("energy") or 0.0), 0.0, 100.0)
         low = _clamp(float(s.get("low") or 0.0), 0.0, 1.0)
         mid = _clamp(float(s.get("mid") or 0.0), 0.0, 1.0)
+        high = _clamp(float(s.get("high") or 0.0), 0.0, 1.0)
+        flux = _clamp(float(s.get("flux") or 0.0), 0.0, 1.0)
+        kick = _clamp(float(s.get("kick") or 0.0), 0.0, 1.0)
         trend = _clamp(float(s.get("trend") or 0.0), -1.0, 1.0)
         filt = s.get("filter")
         eq_low = s.get("eq_low")
         cues = sorted([c for c in (s.get("cues") or [])
                        if c.get("pos") is not None],
                       key=lambda c: c["pos"])
-        self.silence, self.silence_stage, sil_ev, sil_beat, sil_ts = \
+        self.silence, self.silence_stage, sil_ev, sil_beat, sil_ts =\
             self._silence_detector.update(
                 now, beatpos, playing, s.get("silence_level"),
                 onset=s.get("silence_onset") or 0.0, bpm=bpm)
@@ -625,8 +809,8 @@ class MusicStateMachine:
             self._emit(sil_ev, sil_beat, sil_ts)
         if not playing:
             if self.state != "IDLE":
-                self.state = "IDLE"
-                self._state_since_beat = beatpos
+                self._set_state("IDLE", beatpos, now, "parou de tocar",
+                                {"energy": round(energy, 1)})
             self.drop_armed = False
             self.beats_to_drop = None
             self._prev_beatpos = beatpos
@@ -638,6 +822,8 @@ class MusicStateMachine:
             self._emit("deck_change", beatpos, now)
             self._prev_beatpos = None
             self._beat_lows = {}
+            self._beat_samples = {}
+            self._pending_candidates = {}
             self._pending_downbeat = None
         if deck is not None:
             self._deck = deck
@@ -646,32 +832,45 @@ class MusicStateMachine:
             self._emit("track_change", beatpos, now)
             self._prev_beatpos = None
             self._beat_lows = {}
+            self._beat_samples = {}
+            self._pending_candidates = {}
             self._pending_downbeat = None
         if track_key:
             self._track_key = track_key
         prev_bp, prev_now = self._prev_beatpos, self._prev_now
         jumped = prev_bp is not None and (
             beatpos < prev_bp - 0.5 or beatpos - prev_bp > 8.0)
-        if jumped:  # seek/loop grande/troca de grid: recomeça rastreio
+        if jumped:
             prev_bp = None
             self._beat_lows = {}
+            self._beat_samples = {}
+            self._pending_candidates = {}
             self._pending_downbeat = None
             self._silence_detector.note_jump()
             if self.state == "DROP":
-                self.state = "GROOVE"
-                self._state_since_beat = beatpos
+                self._set_state("GROOVE", beatpos, now, "seek/troca de grid")
         def ts_at(beat):
             """Timestamp interpolado de quando o grid cruzou `beat`."""
             if prev_bp is None or prev_now is None or beatpos <= prev_bp:
                 return now
             frac = (beat - prev_bp) / (beatpos - prev_bp)
             return prev_now + _clamp(frac, 0.0, 1.0) * (now - prev_now)
+        cur_beat = int(math.floor(beatpos))
+        sample = self._beat_samples.setdefault(
+            cur_beat, {"low": 0.0, "energy": 0.0, "mid": 0.0,
+                       "high": 0.0, "flux": 0.0, "kick": 0.0})
+        for _k, _v in (("low", low), ("energy", energy), ("mid", mid),
+                       ("high", high), ("flux", flux), ("kick", kick)):
+            sample[_k] = max(sample[_k], _v)
         crossed_bar_beat = None
         if prev_bp is not None and beatpos > prev_bp:
             b = math.floor(prev_bp) + 1
             while b <= math.floor(beatpos):
                 self._emit("beat", b, ts_at(b))
                 self._beat_lows[b] = low
+                self._pending_candidates[b] = {
+                    "beat": b, "ts": ts_at(b), "state": self.state,
+                    "silence_stage": self.silence_stage}
                 if b % 4 == 0:
                     self._emit("bar", b, ts_at(b))
                     crossed_bar_beat = b
@@ -688,26 +887,51 @@ class MusicStateMachine:
                 b += 1
             for k in [k for k in self._beat_lows if k < beatpos - 16]:
                 del self._beat_lows[k]
+            for k in [k for k in self._beat_samples if k < beatpos - 80]:
+                del self._beat_samples[k]
         future = [c for c in cues if c["pos"] > beatpos + 0.001]
         drop_cues = [c for c in future if self._cue_kind(c.get("name"))
                      == "drop"]
         countdown = s.get("beats_to_next_cue")
         countdown_name = s.get("next_cue_name")
         self.beats_to_drop = None
+        self.drop_source = None
+        self.drop_confidence = 0.0
         if drop_cues:
             self.beats_to_drop = drop_cues[0]["pos"] - beatpos
-        elif countdown is not None and \
+            self.drop_source, self.drop_confidence = "cue_nomeado", 0.95
+        elif countdown is not None and\
                 self._cue_kind(countdown_name) == "drop":
             self.beats_to_drop = float(countdown)
+            self.drop_source, self.drop_confidence = "cue_nomeado", 0.9
         analysis_drop_beat = s.get("analysis_next_drop_beat")
         has_drop_cue = bool(drop_cues) or (
             countdown is not None
             and self._cue_kind(countdown_name) == "drop") or any(
                 self._cue_kind(c.get("name")) == "drop" for c in cues)
-        if self.beats_to_drop is None and analysis_drop_beat is not None \
+        if self.beats_to_drop is None and analysis_drop_beat is not None\
                 and float(analysis_drop_beat) > beatpos:
             self.beats_to_drop = float(analysis_drop_beat) - beatpos
-        self.drop_armed = self.beats_to_drop is not None \
+            self.drop_source, self.drop_confidence = "analise_faixa", 0.8
+        self._unnamed_armed_beat = None
+        if self.beats_to_drop is None:
+            for c in future:
+                dist = c["pos"] - beatpos
+                if dist > 32.0:
+                    break
+                if self._cue_kind(c.get("name")) in ("break",):
+                    continue
+                phrase_aligned = abs(c["pos"] % 16.0) < 0.01 or\
+                    abs(c["pos"] % 32.0) < 0.01
+                tension = self.state in ("BUILDUP", "BREAKDOWN",
+                                         "LOW_ENERGY") or trend > 0.05
+                if phrase_aligned or tension:
+                    self._unnamed_armed_beat = float(c["pos"])
+                    self.beats_to_drop = dist
+                    self.drop_source = "cue_sem_nome"
+                    self.drop_confidence = 0.72 if tension else 0.58
+                    break
+        self.drop_armed = self.beats_to_drop is not None\
             and self.beats_to_drop <= 32.0
         if future:
             self.next_cue_name = future[0].get("name")
@@ -721,47 +945,57 @@ class MusicStateMachine:
         fired = False
         if prev_bp is not None:
             for c in cues:
-                if prev_bp < c["pos"] <= beatpos and \
+                if prev_bp < c["pos"] <= beatpos and\
                         self._cue_kind(c.get("name")) == "drop":
-                    fired = self._fire_drop(c["pos"], ts_at(c["pos"]), bpm) \
-                        or fired
-        if not fired and self._prev_countdown is not None \
-                and self._cue_kind(self._prev_countdown_name) == "drop" \
-                and self._prev_countdown <= 1.0 \
+                    fired = self._fire_drop(c["pos"], ts_at(c["pos"]), bpm,
+                                            reason="cue nomeado de drop",
+                                            score=0.95) or fired
+        if not fired and self._prev_countdown is not None\
+                and self._cue_kind(self._prev_countdown_name) == "drop"\
+                and self._prev_countdown <= 1.0\
                 and (countdown is None
-                     or float(countdown) > self._prev_countdown + 4.0) \
+                     or float(countdown) > self._prev_countdown + 4.0)\
                 and energy >= 55.0:
             beat_dur = 60.0 / bpm if bpm > 20 else 0.5
             est_beat = round(self._prev_countdown_beatpos
                              + self._prev_countdown)
-            est_ts = self._prev_countdown_now \
+            est_ts = self._prev_countdown_now\
                 + self._prev_countdown * beat_dur
-            fired = self._fire_drop(est_beat, est_ts, bpm)
-        if not fired and not has_drop_cue \
-                and analysis_drop_beat is not None \
-                and prev_bp is not None \
-                and prev_bp < float(analysis_drop_beat) <= beatpos \
-                and energy >= 55.0:
+            fired = self._fire_drop(est_beat, est_ts, bpm,
+                                    reason="countdown de cue de drop",
+                                    score=0.9)
+        if not fired and not has_drop_cue\
+                and analysis_drop_beat is not None\
+                and prev_bp is not None\
+                and prev_bp < float(analysis_drop_beat) <= beatpos\
+                and energy >= 40.0:
             fired = self._fire_drop(float(analysis_drop_beat),
-                                    ts_at(float(analysis_drop_beat)), bpm)
-        self._prev_countdown = float(countdown) if countdown is not None \
+                                    ts_at(float(analysis_drop_beat)), bpm,
+                                    reason="análise da faixa + energia",
+                                    score=0.8,
+                                    signals={"energy": round(energy, 1)})
+        self._prev_countdown = float(countdown) if countdown is not None\
             else None
         self._prev_countdown_name = countdown_name
         self._prev_countdown_beatpos = beatpos
         self._prev_countdown_now = now
-        pend = self._pending_downbeat
-        if pend and not fired:
-            pend["max_low"] = max(pend["max_low"], low)
-            if beatpos > pend["beat"] + 0.5:
-                self._pending_downbeat = None
-            elif self.state not in ("DROP", "HIGH_ENERGY") \
-                    and energy >= 58.0 and pend["prev_low_avg"] <= 0.55:
-                at_beat = self._beat_lows.get(pend["beat"], low)
-                if (at_beat >= 0.60
-                        and at_beat - pend["prev_low_avg"] >= 0.30) or \
-                        (pend["max_low"] >= 0.65
-                         and pend["max_low"] - pend["prev_low_avg"] >= 0.38):
-                    fired = self._fire_drop(pend["beat"], pend["ts"], bpm)
+        if not fired:
+            for cand_beat in sorted(list(self._pending_candidates)):
+                if beatpos < cand_beat + 0.38:
+                    continue
+                cand = self._pending_candidates.pop(cand_beat)
+                if beatpos > cand_beat + 1.5:
+                    continue
+                score, reasons, signals = self._drop_candidate_score(
+                    cand, energy, trend, analysis_drop_beat)
+                self.drop_score = round(score, 3)
+                if score >= signals.pop("threshold"):
+                    fired = self._fire_drop(
+                        float(cand_beat), cand["ts"], bpm,
+                        reason="impacto multi-sinal: " + ", ".join(reasons),
+                        score=score, signals=signals)
+                    self.drop_reasons = reasons
+                    break
         if filt is not None:
             self._filter_hist.append((beatpos, float(filt)))
             self._filter_hist = [(b, f) for b, f in self._filter_hist
@@ -773,7 +1007,7 @@ class MusicStateMachine:
         eq_cut = eq_low is not None and float(eq_low) < 0.35
         cur_vol = s.get("song_event_current_volume")
         next_vol = s.get("song_event_next_volume")
-        song_rise = cur_vol is not None and next_vol is not None \
+        song_rise = cur_vol is not None and next_vol is not None\
             and float(next_vol) > float(cur_vol) + 0.15
         if energy >= 55.0:
             self._was_high_recently_beat = beatpos
@@ -790,22 +1024,26 @@ class MusicStateMachine:
             held = beatpos - since if since is not None else 999.0
             min_beats = self.MIN_BEATS.get(self.state, 4.0)
             from_idle = self.state == "IDLE"
-            weak_swap = desired in ("LOW_ENERGY", "GROOVE", "HIGH_ENERGY") \
+            weak_swap = desired in ("LOW_ENERGY", "GROOVE", "HIGH_ENERGY")\
                 and self.state in ("LOW_ENERGY", "GROOVE", "HIGH_ENERGY")
             persisted = beatpos - (self._desired_since_beat or beatpos)
             phrase_ok = True
             if weak_swap and not from_idle and crossed_bar_beat is not None:
                 level = {"LOW_ENERGY": 0, "GROOVE": 1, "HIGH_ENERGY": 2}
-                strong = abs(level[desired] - level[self.state]) == 2 \
-                    or energy >= 84.0 or energy <= 38.0 or persisted >= 8.0 \
-                    or (desired == "GROOVE" and energy <= 66.0)
+                strong = abs(level[desired] - level[self.state]) == 2\
+                    or energy >= 80.0 or energy <= 40.0 or persisted >= 8.0\
+                    or (desired == "GROOVE" and energy <= 68.0)
                 phrase_ok = crossed_bar_beat % 16 == 0 or strong
-            if held >= min_beats and phrase_ok and \
+            if held >= min_beats and phrase_ok and\
                     (from_idle or crossed_bar_beat is not None):
                 at_beat = beatpos if from_idle else crossed_bar_beat
                 at_ts = now if from_idle else ts_at(crossed_bar_beat)
-                self.state = desired
-                self._state_since_beat = at_beat
+                self._set_state(
+                    desired, at_beat, at_ts,
+                    self._desired_reason or desired,
+                    {"energy": round(energy, 1), "low": round(low, 3),
+                     "mid": round(mid, 3), "trend": round(trend, 3),
+                     "buildup_score": self._buildup_score})
                 if desired == "BUILDUP":
                     self._emit("buildup_start", at_beat, at_ts)
                 elif desired == "BREAKDOWN":
@@ -816,40 +1054,78 @@ class MusicStateMachine:
     def _desired_state(self, energy, low, mid, trend, filter_opening,
                        eq_cut, song_rise, beatpos):
         cur = self.state
+        rows = [v for k, v in self._beat_samples.items()
+                if beatpos - 64 <= k <= beatpos]
+        energies = sorted(r.get("energy", 0.0) for r in rows)
+        lows = sorted(r.get("low", 0.0) for r in rows)
+        e_p90 = _percentile(energies, 0.90) if energies else 80.0
+        low_p75 = _percentile(lows, 0.75) if lows else 0.6
         if cur == "DROP":
             held = beatpos - (self._drop_beat or beatpos)
+            if held >= 4.0 and energy < 0.45 * max(e_p90, 1.0)\
+                    and low < 0.35 * max(low_p75, 0.01):
+                self._desired_reason = "fake drop: energia colapsou"
+                return "BREAKDOWN"
             if held < self.MIN_BEATS["DROP"]:
                 return "DROP"
-            return "HIGH_ENERGY" if energy >= 65.0 else "GROOVE"
-        if low <= 0.18 and mid >= 0.25 and energy <= 60.0 \
-                and trend < 0.10 and not filter_opening:
+            return "HIGH_ENERGY" if energy >= max(60.0, 0.72 * e_p90)\
+                else "GROOVE"
+        low_gone = low <= max(0.16, 0.38 * low_p75)
+        if low_gone and mid >= 0.20 and energy <= max(58.0, 0.72 * e_p90)\
+                and trend < 0.12 and not filter_opening:
+            self._desired_reason = "grave sumiu com médio presente"
             return "BREAKDOWN"
-        armed_soon = self.drop_armed
-        armed_evidence = armed_soon and self.beats_to_drop is not None \
-            and self.beats_to_drop <= 24.0 and 40.0 <= energy < 72.0 \
-            and trend > -0.05
-        buildup_evidence = trend >= 0.15 or filter_opening or eq_cut \
-            or song_rise or armed_evidence
-        if energy < 85.0 and energy >= 30.0 and buildup_evidence and (
-                armed_soon
-                or (trend >= 0.30 and (filter_opening or eq_cut or song_rise))):
+        bars = {}
+        for k, r in self._beat_samples.items():
+            if beatpos - 32 <= k < beatpos:
+                bars.setdefault(k // 4, []).append(r.get("energy", 0.0))
+        bar_means = [sum(v) / len(v) for _, v in sorted(bars.items())
+                     if len(v) >= 3]
+        bar_slope = 0.0
+        if len(bar_means) >= 3:
+            bar_slope = (bar_means[-1] - bar_means[0]) / max(
+                1, len(bar_means) - 1)
+        score = 0.0
+        why = []
+        if trend >= 0.12:
+            score += 0.25; why.append("energia subindo")
+        if bar_slope >= 3.0:
+            score += 0.25; why.append("compassos subindo")
+        if filter_opening:
+            score += 0.20; why.append("filtro abrindo")
+        if eq_cut:
+            score += 0.15; why.append("grave cortado")
+        if song_rise:
+            score += 0.15; why.append("song_event sobe")
+        if self.drop_armed and self.beats_to_drop is not None\
+                and self.beats_to_drop <= 32.0:
+            score += 0.30; why.append("drop armado à frente")
+        if low_gone and energy >= 30.0:
+            score += 0.10; why.append("tensão sem grave")
+        self._buildup_score = round(score, 3)
+        if energy >= 26.0 and energy < max(88.0, 0.95 * e_p90)\
+                and score >= 0.45:
+            self._desired_reason = "buildup: " + ", ".join(why)
             return "BUILDUP"
-        if cur == "BREAKDOWN" and energy < 48.0 and low < 0.32:
+        if cur == "BREAKDOWN" and energy < max(46.0, 0.58 * e_p90)\
+                and low < 0.55 * max(low_p75, 0.01):
+            self._desired_reason = "breakdown sustentado"
             return "BREAKDOWN"
-        if low <= 0.18 and mid >= 0.25 and energy <= 60.0:
+        if energy <= max(32.0, 0.42 * e_p90)\
+                and beatpos - self._was_high_recently_beat <= 64.0\
+                and mid >= 0.13:
+            self._desired_reason = "energia baixa após trecho alto"
             return "BREAKDOWN"
-        if energy <= 34.0 and beatpos - self._was_high_recently_beat <= 64.0 \
-                and mid >= 0.15:
-            return "BREAKDOWN"
-        high_enter = 70.0 if cur == "HIGH_ENERGY" else 78.0
+        high_enter = max(68.0, 0.86 * e_p90) if cur != "HIGH_ENERGY"\
+            else max(60.0, 0.74 * e_p90)
         if energy >= high_enter:
+            self._desired_reason = "energia alta sustentada"
             return "HIGH_ENERGY"
-        groove_enter = 46.0 if cur == "GROOVE" else \
-            48.0 if cur == "HIGH_ENERGY" else 52.0
-        if energy >= groove_enter and low >= 0.22:
+        groove_enter = max(36.0, 0.46 * e_p90)
+        if energy >= groove_enter and low >= max(0.16, 0.30 * low_p75):
+            self._desired_reason = "groove estável"
             return "GROOVE"
-        if energy >= groove_enter:
-            return "LOW_ENERGY"
+        self._desired_reason = "energia baixa"
         return "LOW_ENERGY"
     def _snapshot(self, now, beatpos):
         return {
@@ -867,6 +1143,14 @@ class MusicStateMachine:
             "silence_stage": int(self.silence_stage),
             "events": self.recent_events(),
             "event_seq": self.event_seq,
+            "state_reason": self.state_reason,
+            "last_transition": self.last_transition,
+            "drop_score": self.drop_score,
+            "drop_source": self.drop_source,
+            "drop_confidence": self.drop_confidence,
+            "next_drop_beat": (
+                round(beatpos + self.beats_to_drop, 3)
+                if self.beats_to_drop is not None else None),
         }
 def _percentile(sorted_vals, frac):
     if not sorted_vals:
@@ -953,7 +1237,7 @@ def decode_audio_file(path):
         except Exception as exc:
             return (None, None, "wav ilegível: %s" % exc)
     try:
-        import soundfile  # opcional, não instalado pelo Bridge
+        import soundfile
         data, rate = soundfile.read(path, always_2d=True)
         mono = array.array("f", (float(sum(row) / len(row))
                                  for row in data[:rate * 1200]))
@@ -964,7 +1248,7 @@ def decode_audio_file(path):
     except Exception as exc:
         return (None, None, "soundfile falhou: %s" % exc)
     try:
-        import miniaudio  # opcional, não instalado pelo Bridge
+        import miniaudio
         decoded = miniaudio.decode_file(path)
         raw = array.array("f")
         raw.frombytes(decoded.samples.tobytes())
@@ -977,8 +1261,8 @@ def decode_audio_file(path):
         return (samples, rate, "miniaudio")
     except ImportError:
         return (None, None,
-                "sem decoder p/ %s (instale soundfile ou miniaudio; "
-                "WAV funciona sem nada)" % (ext or "formato"))
+                "sem decoder para %s — instalando soundfile automaticamente; "
+                "se não ligar, confira a internet do PC" % (ext or "formato"))
     except Exception as exc:
         return (None, None, "miniaudio falhou: %s" % exc)
 def analyze_samples(samples, rate, bpm, anchor_beat, anchor_time_s):
@@ -993,7 +1277,7 @@ def analyze_samples(samples, rate, bpm, anchor_beat, anchor_time_s):
     beat_dur = 60.0 / float(bpm)
     duration_s = len(samples) / float(rate)
     result["duration_s"] = round(duration_s, 2)
-    hop = max(64, int(rate * beat_dur / 4.0))  # 4 frames por beat
+    hop = max(64, int(rate * beat_dur / 4.0))
     n_frames = len(samples) // hop
     if n_frames < 16:
         return result
@@ -1027,19 +1311,19 @@ def analyze_samples(samples, rate, bpm, anchor_beat, anchor_time_s):
         result["low_estimated"] = False
     except ImportError:
         for i in range(n_frames):
-            seg = samples[i * hop:(i + 1) * hop:4]  # stride: rápido
+            seg = samples[i * hop:(i + 1) * hop:4]
             rms.append(math.sqrt(sum(v * v for v in seg)
                                  / max(1, len(seg))))
         low = list(rms)
     p90_rms = _percentile(sorted(rms), 0.90)
     p90_low = _percentile(sorted(low), 0.90)
     if p90_rms < 0.01:
-        return result  # faixa praticamente muda: nada a prever
+        return result
     silence_thr = max(0.012, 0.07 * p90_rms)
     blip_thr = max(0.03, 0.16 * p90_rms)
     min_silence_beats = max(SilenceDetector.BLACKOUT_MIN_BEATS,
                             SilenceDetector.BLACKOUT_MIN_S / beat_dur)
-    min_frames = int(math.ceil(min_silence_beats * 4.0))  # 4 fr/beat
+    min_frames = int(math.ceil(min_silence_beats * 4.0))
     runs = []
     run_start = None
     for i in range(n_frames + 1):
@@ -1047,11 +1331,11 @@ def analyze_samples(samples, rate, bpm, anchor_beat, anchor_time_s):
         if quiet and run_start is None:
             run_start = i
         elif not quiet and run_start is not None:
-            runs.append([run_start, i])  # [início, fim) em frames
+            runs.append([run_start, i])
             run_start = None
     merged_runs = []
     for run in runs:
-        if merged_runs and run[0] - merged_runs[-1][1] <= 2 and \
+        if merged_runs and run[0] - merged_runs[-1][1] <= 2 and\
                 all(rms[j] < blip_thr
                     for j in range(merged_runs[-1][1], run[0])):
             merged_runs[-1][1] = run[1]
@@ -1083,8 +1367,8 @@ def analyze_samples(samples, rate, bpm, anchor_beat, anchor_time_s):
             continue
         cur_low, prev_low = bar_low[bar], bar_low[prev]
         ratio = cur_low / max(prev_low, 1e-6)
-        if prev_low <= 0.45 * p90_low and cur_low >= 0.62 * p90_low \
-                and cur_low - prev_low >= 0.30 * p90_low \
+        if prev_low <= 0.45 * p90_low and cur_low >= 0.62 * p90_low\
+                and cur_low - prev_low >= 0.30 * p90_low\
                 and ratio >= 1.7 and bar_rms[bar] >= 0.5 * p90_rms:
             drops.append({"beat": float(bar * 4),
                           "strength": round(ratio, 2)})
@@ -1157,9 +1441,9 @@ class TrackAnalyzer:
             return
         grid_offset = anchor_beat - anchor_time_s * bpm / 60.0
         key = (path, int(st.st_mtime), st.st_size, round(float(bpm), 1),
-               round(grid_offset * 4) / 4.0)  # âncora a 1/4 de beat
+               round(grid_offset * 4) / 4.0)
         with self._lock:
-            if key == self._current_key and \
+            if key == self._current_key and\
                     (self._result is not None or key in self._pending):
                 return
             self._current_key = key
@@ -1190,7 +1474,7 @@ class TrackAnalyzer:
                         "%d silêncio(s) prováveis."
                         % (decoder, len(result["drops"]),
                            len(result["silences"])))
-        except Exception as exc:  # análise nunca derruba o Bridge
+        except Exception as exc:
             self.last_reason = str(exc)
             log("Análise da faixa falhou (%s); seguindo sem ela." % exc)
         with self._lock:
@@ -1203,6 +1487,22 @@ class TrackAnalyzer:
     def current_result(self):
         with self._lock:
             return self._result
+    def status(self):
+        with self._lock:
+            result = self._result
+            pending = self._current_key in self._pending
+            reason = self.last_reason
+        if result and result.get("ready"):
+            return {"ready": True, "reason": "análise pronta (%s)"
+                    % result.get("decoder", "decoder"),
+                    "drops": len(result.get("drops") or []),
+                    "silences": len(result.get("silences") or [])}
+        if pending:
+            return {"ready": False, "reason": "analisando a faixa…",
+                    "drops": 0, "silences": 0}
+        return {"ready": False,
+                "reason": reason or "análise ainda não começou",
+                "drops": 0, "silences": 0}
 def _deck_defaults():
     return {
         "beatpos": None, "beat_ts": 0.0, "playing": False,
@@ -1273,6 +1573,11 @@ class MusicState:
                          "beats_to_silence": None,
                          "next_drop_beat": None,
                          "next_silence_duration_beats": None},
+            "bridge_version": BRIDGE_VERSION,
+            "state_reason": None, "last_transition": None,
+            "drop_score": 0.0, "drop_source": None,
+            "drop_confidence": 0.0, "next_drop_beat": None,
+            "diagnostics": {},
         }
         self.vdj = {
             "connected": False, "last_success": 0.0, "audible_deck": None,
@@ -1288,7 +1593,8 @@ class MusicState:
                       "fine_levels": {"low": 0.0, "bass": 0.0, "mid": 0.0,
                                       "snare": 0.0, "hat": 0.0},
                       "fine_fluxes": {"kick": 0.0, "snare": 0.0,
-                                      "hat": 0.0}}
+                                      "hat": 0.0},
+                      "device": None, "reason": "ainda não ligou"}
         self.demo = {"beatpos": 0.0, "beat_phase": 0.0, "beat_number": 0,
                      "low": 0.0, "mid": 0.0, "high": 0.0, "overall": 0.0,
                      "filter": None, "cues": [], "updated_at": 0.0}
@@ -1332,7 +1638,7 @@ class VdjClient:
         except Exception as exc:
             self._close()
             raise VdjUnavailable(str(exc))
-        read_ts = (t0 + time.time()) / 2.0  # ponto médio (como na v1)
+        read_ts = (t0 + time.time()) / 2.0
         with STATE.lock:
             STATE.queries_total += 1
             STATE.vdj["last_success"] = time.time()
@@ -1381,7 +1687,7 @@ def vdj_fast_thread():
                         prev = last_beatpos[deck]
                         if prev is None or abs(beatpos - prev) > 0.001:
                             d["last_change"] = read_ts
-                        advancing = prev is not None \
+                        advancing = prev is not None\
                             and 0.005 < beatpos - prev < 4.0
                         d["beatpos"] = beatpos
                         d["beat_ts"] = read_ts
@@ -1405,8 +1711,8 @@ def vdj_fast_thread():
                 STATE.vdj["connected"] = False
                 for d in STATE.vdj["decks"].values():
                     d["playing"] = False
-            time.sleep(1.5)  # backoff: sem VDJ, não martela a porta
-_SPECTRUM_BANDS = (1, 4, 7, 10, 14, 18, 23, 28)  # de 32 bandas padrão
+            time.sleep(1.5)
+_SPECTRUM_BANDS = (1, 4, 7, 10, 14, 18, 23, 28)
 def vdj_medium_thread():
     client = VdjClient(timeout=0.35)
     band_idx = 0
@@ -1423,7 +1729,7 @@ def vdj_medium_thread():
         try:
             if now >= next_band:
                 with STATE.lock:
-                    audio_on = STATE.audio["available"] \
+                    audio_on = STATE.audio["available"]\
                         and STATE.audio["signal"]
                 next_band = now + (0.125 if audio_on else 0.03125)
                 band = _SPECTRUM_BANDS[band_idx % len(_SPECTRUM_BANDS)]
@@ -1436,7 +1742,7 @@ def vdj_medium_thread():
                         STATE.vdj["spectrum_at"] = time.time()
                 band_idx += 1
             if now >= next_rot:
-                next_rot = now + 0.125  # 4 itens => cada um a 2 Hz
+                next_rot = now + 0.125
                 item = rot_idx % 4
                 rot_idx += 1
                 if item in (0, 1):
@@ -1455,7 +1761,7 @@ def vdj_medium_thread():
                     with STATE.lock:
                         STATE.vdj["master_level"] = value
             if now >= next_eq:
-                next_eq = now + 0.125  # eq_low/mid/high/filter a 2 Hz
+                next_eq = now + 0.125
                 deck = _audible_deck()
                 verb = ("eq_low", "eq_mid", "eq_high", "filter")[eq_idx % 4]
                 eq_idx += 1
@@ -1541,7 +1847,7 @@ def vdj_slow_thread():
             if is_due("activedeck", 4.0):
                 value, _ = client.query("get_activedeck", parse_int)
                 with STATE.lock:
-                    STATE.vdj["active_hint"] = value \
+                    STATE.vdj["active_hint"] = value\
                         if value in (1, 2) else None
         except VdjUnavailable:
             time.sleep(0.5)
@@ -1579,7 +1885,7 @@ def vdj_metadata_thread():
                     "deck %d cue_name %d" % (deck, n), parse_text)
                 if pos is not None and (pos > 0 or name):
                     cues.append({"pos": float(pos), "name": name})
-                time.sleep(0.03)  # espalha o burst de queries
+                time.sleep(0.03)
             with STATE.lock:
                 STATE.vdj["decks"][deck]["cues"] = cues
         except VdjUnavailable:
@@ -1588,7 +1894,7 @@ def vdj_metadata_thread():
         STATE.metadata_refresh.clear()
 def _pip_marker_path():
     return os.path.join(os.path.dirname(os.path.abspath(__file__)),
-                        ".festival_pip_attempt")
+                        ".festival_pip_attempt_v2")
 def _try_pip_install():
     """Tenta instalar pyaudiowpatch+numpy UMA vez por dia (marcador ao
     lado do script), em thread separada, sem travar o Bridge."""
@@ -1596,7 +1902,7 @@ def _try_pip_install():
         return False
     marker = _pip_marker_path()
     try:
-        if os.path.exists(marker) and \
+        if os.path.exists(marker) and\
                 time.time() - os.path.getmtime(marker) < 86400:
             log("Áudio: pacotes faltando e já tentei instalar hoje; "
                 "seguindo sem áudio do sistema.")
@@ -1604,13 +1910,13 @@ def _try_pip_install():
         with io.open(marker, "w", encoding="utf-8") as fh:
             fh.write(time.strftime("%Y-%m-%d %H:%M:%S"))
     except Exception:
-        pass  # sem marcador, tenta mesmo assim (1x nesta execução)
-    log("Áudio: instalando pacotes de captura (pyaudiowpatch + numpy) "
+        pass
+    log("Instalando pacotes (áudio + decoder de MP3/FLAC) "
         "em segundo plano; o Bridge segue funcionando...")
     try:
         proc = subprocess.run(
             [sys.executable, "-m", "pip", "install", "--quiet",
-             "pyaudiowpatch", "numpy"],
+             "pyaudiowpatch", "numpy", "soundfile"],
             timeout=240, capture_output=True, text=True)
         if proc.returncode == 0:
             log("Áudio: pacotes instalados; ligando a captura.")
@@ -1648,8 +1954,17 @@ def audio_thread():
                     importlib.invalidate_caches()
                 except Exception:
                     pass
-                continue  # tenta importar de novo e liga a captura
+                continue
             return
+    try:
+        import soundfile
+    except Exception:
+        if _try_pip_install():
+            try:
+                import importlib
+                importlib.invalidate_caches()
+            except Exception:
+                pass
     _audio_capture_loop(np, pyaudio)
 def _audio_capture_loop(np, pyaudio):
     try:
@@ -1668,15 +1983,20 @@ def _audio_capture_loop(np, pyaudio):
                          input_device_index=speakers["index"])
         log("Áudio do sistema capturando via loopback: %s (%d Hz)"
             % (speakers["name"], rate))
+        with STATE.lock:
+            STATE.audio["device"] = speakers["name"]
+            STATE.audio["reason"] = "capturando loopback"
     except Exception as exc:
         log("Não consegui abrir o loopback de áudio (%s); seguindo sem ele."
             % exc)
+        with STATE.lock:
+            STATE.audio["reason"] = "loopback não abriu: %s" % exc
         return
     with STATE.lock:
         STATE.audio["available"] = True
     peaks = {"low": 1e-6, "mid": 1e-6, "high": 1e-6}
     smooth = {"low": 0.0, "mid": 0.0, "high": 0.0}
-    buffer = np.zeros(2048, dtype=np.float32)  # janela FFT c/ overlap
+    buffer = np.zeros(2048, dtype=np.float32)
     prev_spectrum = None
     flux_avg = 1e-6
     low_avg = 0.0
@@ -1691,9 +2011,9 @@ def _audio_capture_loop(np, pyaudio):
     masks = {"low": (freqs >= 20) & (freqs < 150),
              "mid": (freqs >= 150) & (freqs < 2000),
              "high": (freqs >= 2000) & (freqs < 12000)}
-    fine_masks = {"low": (freqs >= 20) & (freqs < 120),      # kick
-                  "bass": (freqs >= 40) & (freqs < 250),     # bass
-                  "mid": (freqs >= 300) & (freqs < 3400),    # vocal
+    fine_masks = {"low": (freqs >= 20) & (freqs < 120),
+                  "bass": (freqs >= 40) & (freqs < 250),
+                  "mid": (freqs >= 300) & (freqs < 3400),
                   "snare": (freqs >= 1200) & (freqs < 6000),
                   "hat": (freqs >= 6000) & (freqs < 14000)}
     fine_peaks = {k: 1e-6 for k in fine_masks}
@@ -1734,20 +2054,20 @@ def _audio_capture_loop(np, pyaudio):
             level, band_flux = _spectrum_band_stats(
                 spectrum, prev_for_fine, mask)
             fine_peaks[name] = max(level, fine_peaks[name]
-                                   * math.exp(-dt / 6.0), 1e-6)
+                                   * math.exp(-dt / 25.0), 1e-6)
             fine_levels[name] = min(1.0, level / fine_peaks[name])
             if name in fine_flux_of:
                 fine_flux_peaks[name] = max(
                     band_flux, fine_flux_peaks[name]
-                    * math.exp(-dt / 6.0), 1e-6)
+                    * math.exp(-dt / 25.0), 1e-6)
                 fine_fluxes[fine_flux_of[name]] = min(
                     1.0, band_flux / fine_flux_peaks[name])
         raw_bands = {}
         for name, mask in masks.items():
-            raw_bands[name] = float(np.sqrt(np.mean(spectrum[mask] ** 2))) \
+            raw_bands[name] = float(np.sqrt(np.mean(spectrum[mask] ** 2)))\
                 if mask.any() else 0.0
         for name, value in raw_bands.items():
-            peaks[name] = max(value, peaks[name] * math.exp(-dt / 6.0), 1e-6)
+            peaks[name] = max(value, peaks[name] * math.exp(-dt / 25.0), 1e-6)
             norm = min(1.0, value / peaks[name])
             alpha = 0.7 if norm > smooth[name] else 0.16
             smooth[name] += (norm - smooth[name]) * alpha
@@ -1757,7 +2077,7 @@ def _audio_capture_loop(np, pyaudio):
         low_now = raw_bands["low"]
         low_avg += (low_now - low_avg) * 0.06
         kick_ts = now - 1024.0 / rate
-        if signal and low_now > low_avg * 1.45 \
+        if signal and low_now > low_avg * 1.45\
                 and flux > flux_avg * 1.3 and now - last_onset > 0.25:
             if last_onset > 0:
                 interval = kick_ts - last_onset
@@ -1797,23 +2117,23 @@ def demo_thread():
         phase = beatpos - beat_number
         cycle = beatpos % DEMO_CYCLE_BEATS
         pulse = (1.0 - phase) ** 3
-        if cycle < 16:                       # drop / alta energia
+        if cycle < 16:
             base, low_base, filt = 0.92, 0.95, 0.5
-        elif cycle < 32:                     # groove
+        elif cycle < 32:
             base, low_base, filt = 0.62, 0.68, 0.5
-        elif cycle < 48:                     # breakdown: graves somem
+        elif cycle < 48:
             base, low_base, filt = 0.30, 0.08, 0.5
-        elif cycle < 60:                     # buildup: filter abrindo
+        elif cycle < 60:
             k = (cycle - 48) / 12.0
             base, low_base = 0.42 + 0.42 * k, 0.22 + 0.30 * k
             filt = 0.30 + 0.20 * k
-        elif cycle < 64:                     # SILÊNCIO (4 beats pré-drop)
+        elif cycle < 64:
             base, low_base, filt = 0.01, 0.01, 0.5
-        elif cycle < 80:                     # drop 2
+        elif cycle < 80:
             base, low_base, filt = 0.94, 0.96, 0.5
-        elif cycle < 88:                     # low energy
+        elif cycle < 88:
             base, low_base, filt = 0.50, 0.45, 0.5
-        else:                                # buildup curto p/ o ciclo
+        else:
             k = (cycle - 88) / 8.0
             base, low_base = 0.50 + 0.28 * k, 0.40 + 0.20 * k
             filt = 0.32 + 0.18 * k
@@ -1834,6 +2154,9 @@ def fusion_thread():
     instruments = InstrumentEnvelopes()
     calibrator = AutoCalibrator()
     analyzer = TrackAnalyzer()
+    band_norm = AdaptiveNormalizer()
+    last_logged_transition = None
+    last_logged_source = None
     energy_smooth = 0.0
     last_source = None
     energy_init = True
@@ -1850,14 +2173,14 @@ def fusion_thread():
             vdj = copy.deepcopy(STATE.vdj)
             audio = dict(STATE.audio)
             demo = copy.deepcopy(STATE.demo)
-        audio_fresh = audio["available"] and audio["signal"] \
+        audio_fresh = audio["available"] and audio["signal"]\
             and now - audio["updated_at"] < 1.0
-        audio_present = audio["available"] \
+        audio_present = audio["available"]\
             and now - audio["updated_at"] < 1.0
-        vdj_connected = (not FORCE_DEMO) \
+        vdj_connected = (not FORCE_DEMO)\
             and now - vdj["last_success"] < 3.0
-        spectrum_fresh = vdj_connected \
-            and now - vdj["spectrum_at"] < 1.5 \
+        spectrum_fresh = vdj_connected\
+            and now - vdj["spectrum_at"] < 1.5\
             and any(v is not None for v in vdj["spectrum"])
         if vdj_connected:
             audible = selector.update(
@@ -1867,9 +2190,9 @@ def fusion_thread():
         with STATE.lock:
             STATE.vdj["audible_deck"] = audible
             STATE.vdj["connected"] = vdj_connected
-        if audible != last_deck and audible is not None \
+        if audible != last_deck and audible is not None\
                 and last_deck is not None:
-            STATE.metadata_refresh.set()  # cues/título do novo deck já
+            STATE.metadata_refresh.set()
         if audible is not None:
             last_deck = audible
         deck_info = vdj["decks"].get(audible) if audible else None
@@ -1944,7 +2267,7 @@ def fusion_thread():
             bpm = DEMO_BPM
             deck = None
             source_ts = demo["updated_at"] or now
-            beatpos = demo["beatpos"] \
+            beatpos = demo["beatpos"]\
                 + min((now - source_ts) * DEMO_BPM / 60.0, 1.0)
             title = "DEMO — Festival Simulator (sem VirtualDJ)"
             cycle_s = DEMO_CYCLE_BEATS * 60.0 / DEMO_BPM
@@ -1974,9 +2297,11 @@ def fusion_thread():
             estimated = False
         elif spectrum_fresh and source.startswith("virtualdj"):
             bands = [v if v is not None else 0.0 for v in vdj["spectrum"]]
-            low = (bands[0] + bands[1]) / 2.0
-            mid = (bands[2] + bands[3] + bands[4]) / 3.0
-            high = (bands[5] + bands[6] + bands[7]) / 3.0
+            low = band_norm.norm("low", (bands[0] + bands[1]) / 2.0, dt)
+            mid = band_norm.norm(
+                "mid", (bands[2] + bands[3] + bands[4]) / 3.0, dt)
+            high = band_norm.norm(
+                "high", (bands[5] + bands[6] + bands[7]) / 3.0, dt)
             overall = min(1.0, 0.55 * low + 0.30 * mid + 0.15 * high)
             if master_level is not None:
                 overall = max(overall, 0.85 * master_level)
@@ -1987,7 +2312,7 @@ def fusion_thread():
             estimated = True
         else:
             pulse = (1.0 - phase) ** 3
-            base = 0.85 if deck_volume is None \
+            base = 0.85 if deck_volume is None\
                 else 0.30 + 0.60 * deck_volume
             low = min(1.0, base * (0.55 + 0.65 * pulse))
             mid = base * 0.75
@@ -1999,7 +2324,7 @@ def fusion_thread():
             energy_smooth = target
             energy_init = False
         rate = 3.0 if target > energy_smooth else 0.7
-        energy_smooth += (target - energy_smooth) \
+        energy_smooth += (target - energy_smooth)\
             * (1.0 - math.exp(-rate * dt))
         trend = trend_tracker.update(now, energy_smooth)
         if not playing:
@@ -2036,8 +2361,8 @@ def fusion_thread():
         if track_key:
             last_track_key = track_key
         kick_ts = audio["last_kick_ts"]
-        if source.startswith("virtualdj") and audio_present and playing \
-                and bpm > 20.0 and kick_ts > last_kick_seen \
+        if source.startswith("virtualdj") and audio_present and playing\
+                and bpm > 20.0 and kick_ts > last_kick_seen\
                 and now - kick_ts < 2.0:
             beatpos_at_kick = beatpos - (now - kick_ts) * bpm / 60.0
             calibrator.observe_kick(kick_ts, beatpos_at_kick, bpm)
@@ -2046,13 +2371,14 @@ def fusion_thread():
         if source.startswith("virtualdj") and audio_present:
             auto_offset_ms, auto_conf = calibrator.snapshot(now)
         else:
-            auto_offset_ms, auto_conf = None, 0.0  # sem áudio real: null
+            auto_offset_ms, auto_conf = None, 0.0
         analysis = {"ready": False, "beats_to_drop": None,
                     "beats_to_silence": None, "next_drop_beat": None,
                     "next_silence_duration_beats": None}
-        if source.startswith("virtualdj") and deck_info \
-                and deck_info.get("filepath") and bpm > 20.0 \
-                and position_s is not None \
+        analysis_reason = "sem VirtualDJ/faixa"
+        if source.startswith("virtualdj") and deck_info\
+                and deck_info.get("filepath") and bpm > 20.0\
+                and position_s is not None\
                 and position_s <= (total_s + 5.0 if total_s else 7200.0):
             if now - last_analysis_request >= 2.0:
                 last_analysis_request = now
@@ -2063,6 +2389,16 @@ def fusion_thread():
                                  anchor_time)
             analysis, _strength = analysis_payload(
                 analyzer.current_result(), beatpos)
+            analysis_reason = analyzer.status()["reason"]
+        if source.startswith("virtualdj") and not analysis["ready"]\
+                and analysis_reason == "sem VirtualDJ/faixa":
+            if not deck_info or not deck_info.get("filepath"):
+                analysis_reason = ("VirtualDJ não informou o arquivo "
+                                   "da faixa (get_filepath vazio)")
+            elif bpm <= 20.0:
+                analysis_reason = "BPM ainda não lido"
+            elif position_s is None:
+                analysis_reason = "posição da faixa ainda não lida"
         snap = machine.update({
             "now": now, "playing": playing, "bpm": bpm,
             "beatpos": beatpos, "energy": energy_smooth,
@@ -2077,7 +2413,25 @@ def fusion_thread():
             "silence_onset": max(inst["kick"], 0.85 * inst["snare"],
                                  0.70 * inst["hat"]),
             "analysis_next_drop_beat": analysis["next_drop_beat"],
+            "high": high,
+            "flux": max(inst["kick"], inst["snare"]),
+            "kick": inst["kick"],
         })
+        trans = snap.get("last_transition")
+        if trans and trans is not last_logged_transition:
+            last_logged_transition = trans
+            diag_log("transicao", dict(
+                trans, source=source, quality=quality,
+                track=title, energy=round(energy_smooth, 1),
+                low=round(low, 3), mid=round(mid, 3),
+                high=round(high, 3), analysis_ready=analysis["ready"],
+                analysis_reason=analysis_reason,
+                disabled_verbs=CAPABILITIES.disabled_list()))
+        if source != last_logged_source:
+            last_logged_source = source
+            diag_log("fonte", {"source": source, "quality": quality,
+                               "audio_device": audio.get("device"),
+                               "audio_reason": audio.get("reason")})
         def rnd(v, digits=4):
             return round(float(v), digits) if v is not None else None
         with STATE.lock:
@@ -2118,8 +2472,30 @@ def fusion_thread():
                       "deck_volume": rnd(deck_volume)},
                 auto_offset_ms=auto_offset_ms,
                 auto_offset_confidence=auto_conf,
-                analysis=analysis)
-        time.sleep(0.02)  # fusão a 50 Hz
+                analysis=analysis,
+                bridge_version=BRIDGE_VERSION,
+                state_reason=snap.get("state_reason"),
+                last_transition=snap.get("last_transition"),
+                drop_score=snap.get("drop_score"),
+                drop_source=snap.get("drop_source"),
+                drop_confidence=snap.get("drop_confidence"),
+                next_drop_beat=snap.get("next_drop_beat"),
+                diagnostics={
+                    "bridge_version": BRIDGE_VERSION,
+                    "analysis_ready": analysis["ready"],
+                    "analysis_reason": analysis_reason,
+                    "disabled_verbs": CAPABILITIES.disabled_list(),
+                    "audio_available": bool(audio["available"]),
+                    "audio_signal": bool(audio["signal"]),
+                    "audio_device": audio.get("device"),
+                    "audio_reason": audio.get("reason"),
+                    "audio_rms": round(float(audio.get("rms") or 0), 4),
+                    "spectrum_raw": [rnd(v) for v in vdj["spectrum"]],
+                    "band_norm": band_norm.stats(),
+                    "deck": deck,
+                    "log_file": os.path.basename(_diag_log_path()),
+                })
+        time.sleep(0.02)
 class Handler(BaseHTTPRequestHandler):
     protocol_version = "HTTP/1.1"
     def setup(self):
@@ -2183,6 +2559,13 @@ class Handler(BaseHTTPRequestHandler):
                        "application/json; charset=utf-8")
         elif path == "/events":
             self._send_sse()
+        elif path == "/diagnostico":
+            try:
+                with io.open(_diag_log_path(), "r", encoding="utf-8") as fh:
+                    body = fh.read()
+            except OSError:
+                body = "(log ainda vazio — toque uma música e volte)\n"
+            self._send(200, body, "text/plain; charset=utf-8")
         elif path == "/health":
             snap = STATE.snapshot()
             with STATE.lock:
@@ -2200,6 +2583,12 @@ class Handler(BaseHTTPRequestHandler):
                     "audio_available": STATE.audio["available"],
                     "audio_signal": STATE.audio["signal"],
                     "protocol_version": PROTOCOL_VERSION,
+                    "bridge_version": BRIDGE_VERSION,
+                    "state_reason": snap.get("state_reason"),
+                    "last_transition": snap.get("last_transition"),
+                    "drop_score": snap.get("drop_score"),
+                    "drop_source": snap.get("drop_source"),
+                    "diagnostics": snap.get("diagnostics"),
                     "disabled_verbs": CAPABILITIES.disabled_list(),
                     "queries_total": STATE.queries_total,
                     "event_seq": snap["event_seq"],
@@ -2211,7 +2600,7 @@ class Handler(BaseHTTPRequestHandler):
             title = html_mod.escape(snap["track_title"] or "—")
             armed = ""
             if snap["drop_armed"]:
-                armed = " · <b>DROP armado</b> em %.1f beats" \
+                armed = " · <b>DROP armado</b> em %.1f beats"\
                     % (snap["beats_to_drop"] or 0)
             page = (
                 "<!doctype html><html lang='pt-BR'><head>"
@@ -2271,8 +2660,8 @@ def self_update():
         log("Auto-atualização não rolou (%s); usando a versão atual." % exc)
 def main():
     self_update()
-    log("Festival Bridge v3 (Music Engine) iniciando na porta %d..."
-        % BRIDGE_PORT)
+    log("Festival Bridge %s (Music Engine) porta %d..."
+        % (BRIDGE_VERSION, BRIDGE_PORT))
     if FORCE_DEMO:
         log("Modo demo FORÇADO (FESTIVAL_FORCE_DEMO=1).")
     for target, name in ((vdj_fast_thread, "vdj-fast"),
