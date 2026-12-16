@@ -70,6 +70,7 @@
 //! em m/s reais (antes a fração de presença era linear e quem vinha de
 //! longe "corria").
 
+use crate::light::FieldColors;
 use crate::music::Music;
 use bevy::asset::RenderAssetUsages;
 use bevy::prelude::*;
@@ -79,11 +80,11 @@ use std::collections::HashMap;
 use std::f32::consts::{PI, TAU};
 
 /// Pessoas na pista (teto). Ajustável: baixar se um PC fraco sofrer.
-pub const CROWD_COUNT: usize = 1600;
+pub const CROWD_COUNT: usize = 1400;
 /// Looks fechados (combinações roupa/pele/cabelo). Mais looks =
 /// mais grupos de draw instanciado; em silhueta escura 14 × 2
 /// arquétipos já lê variado, e o corte compensa a contagem maior.
-const LOOKS: usize = 14;
+const LOOKS: usize = 10;
 
 // ---------- RNG determinístico (sem crate extra) ----------
 struct Rng(u64);
@@ -170,6 +171,7 @@ struct Person {
     /// Posição mundial atual (para a sombra, que não é filha do root).
     world_pos: Vec3,
     visible: bool,
+    lod: u8,
 }
 
 // Tipos de parte (o apply_pose sabe o que fazer com cada um).
@@ -232,7 +234,7 @@ impl Plugin for CrowdPlugin {
     fn build(&self, app: &mut App) {
         app.init_resource::<CrowdState>()
             .add_systems(Startup, spawn_crowd)
-            .add_systems(Update, (update_crowd, apply_pose, apply_phones).chain());
+            .add_systems(Update, (update_crowd, apply_pose, apply_phones, update_foreground).chain());
     }
 }
 
@@ -1007,6 +1009,102 @@ struct MeshSet {
     upper: Handle<Mesh>,
     fore: Handle<Mesh>,
     arm: Handle<Mesh>, // braço+antebraço fundidos, cotovelo dobrado
+    /// LOD longe: corpo+braços numa geometria só, 3 poses assadas
+    /// (0 os dois pra cima, 1 um pra cima, 2 contido/clap).
+    sil: [Handle<Mesh>; 3],
+}
+
+
+/// Silhueta fundida do LOD longe: corpo inteiro + braços assados
+/// numa geometria só (1 entidade, 1 draw instanciado por pessoa).
+/// De longe ninguém lê cotovelo: lê massa, cabeça e braço no ar.
+fn build_silhouette(b: &mut Builder, arch: &Arch, arch_i: usize, look: &Look, pose: u8) {
+    build_pelvis(b, Vec3::new(0.0, HIP_Y, 0.0), arch, arch_i, look, 5);
+    build_leg(b, Vec3::new(-arch.hip_x, HIP_Y, 0.0), arch, arch_i, look, 4);
+    build_leg(b, Vec3::new(arch.hip_x, HIP_Y, 0.0), arch, arch_i, look, 4);
+    build_torso(b, Vec3::new(0.0, TORSO_Y, 0.0), arch, look, 6);
+    build_head(b, Vec3::new(0.0, NECK_Y, 0.0), look, 6);
+    // braços como membros simples ombro->mão, pose assada
+    let arm = |b: &mut Builder, side: f32, up: f32, fwd: f32| {
+        let sh = Vec3::new(side * arch.shoulder_x, SHOULDER_Y, 0.0);
+        // up: 0 = ao lado do corpo, 1 = bem acima da cabeça (V)
+        let ang = 0.18 + up * 2.55;
+        let dir = Vec3::new(side * ang.sin(), -ang.cos(), -fwd);
+        let elbow = sh + dir * 0.30;
+        let hand = sh + dir * 0.58 + Vec3::new(0.0, up * 0.05, -0.03);
+        let sleeve_c = if look.sleeve == 1 { look.skin } else { look.shirt };
+        b.limb(sh, elbow, &[(0.0, 0.062), (1.0, 0.046)], sleeve_c, 0.97, 5, false, false);
+        let fore_c = if look.sleeve >= 2 { look.shirt } else { look.skin };
+        b.limb(elbow, hand, &[(0.0, 0.044), (1.0, 0.030)], fore_c, 0.97, 5, false, false);
+        b.ellipsoid(hand, Vec3::new(0.040, 0.062, 0.024), look.skin, 0.97, 5, 3, 0.0);
+    };
+    match pose {
+        0 => { arm(b, -1.0, 1.0, 0.05); arm(b, 1.0, 1.0, 0.05); }
+        1 => { arm(b, -1.0, 0.12, 0.10); arm(b, 1.0, 1.0, 0.02); }
+        _ => { arm(b, -1.0, 0.55, 0.38); arm(b, 1.0, 0.55, 0.38); }
+    }
+}
+
+/// Silhueta de primeiro plano (cabeça/ombros/braços grandes e
+/// escuros, estilo plateia do alive2007): geometria única e barata,
+/// cor quase preta — quem desenha é o contorno de luz do campo.
+fn build_foreground(variant: u8) -> Mesh {
+    let mut b = Builder::new();
+    let dark: Rgb = [0.030, 0.032, 0.045];
+    let dark2: Rgb = [0.045, 0.045, 0.060];
+    // tronco/ombros largos (só a parte de cima aparece no quadro)
+    b.tube_y(
+        &[
+            (0.55, 0.34, 0.20, 0.0, dark, 0.9),
+            (0.95, 0.36, 0.21, 0.0, dark, 1.0),
+            (1.30, 0.33, 0.19, 0.0, dark2, 1.0),
+            (1.48, 0.20, 0.14, 0.0, dark2, 1.0),
+        ],
+        8, true, true,
+    );
+    // cabeça com cabelo (volume varia por variante)
+    let (hr, hy) = match variant % 3 {
+        0 => (Vec3::new(0.125, 0.155, 0.135), 1.68),
+        1 => (Vec3::new(0.145, 0.175, 0.150), 1.70),
+        _ => (Vec3::new(0.115, 0.145, 0.125), 1.66),
+    };
+    b.ellipsoid(Vec3::new(0.0, hy, 0.01), hr, dark2, 1.05, 9, 7, 0.0);
+    if variant % 3 == 1 {
+        // cabelo longo caindo nas costas
+        b.ellipsoid(Vec3::new(0.0, 1.42, 0.10), Vec3::new(0.14, 0.30, 0.09), dark, 0.95, 8, 6, 0.0);
+    }
+    // braços: variantes com mão no ar / celular / contido
+    let arm = |b: &mut Builder, side: f32, up: f32| {
+        let sh = Vec3::new(side * 0.30, 1.40, 0.0);
+        let ang = 0.25 + up * 2.45;
+        let dir = Vec3::new(side * ang.sin(), -ang.cos(), -0.06);
+        let elbow = sh + dir * 0.34;
+        let hand = sh + dir * 0.66;
+        b.limb(sh, elbow, &[(0.0, 0.085), (1.0, 0.060)], dark, 1.0, 6, false, false);
+        b.limb(elbow, hand, &[(0.0, 0.058), (1.0, 0.040)], dark2, 1.0, 6, false, false);
+        b.ellipsoid(hand, Vec3::new(0.055, 0.085, 0.035), dark2, 1.0, 6, 4, 0.0);
+    };
+    match variant {
+        0 => { arm(&mut b, -1.0, 1.0); arm(&mut b, 1.0, 0.9); }
+        1 => { arm(&mut b, -1.0, 0.15); arm(&mut b, 1.0, 1.0); }
+        2 => { arm(&mut b, -1.0, 0.85); arm(&mut b, 1.0, 0.15); }
+        3 => { arm(&mut b, -1.0, 0.45); arm(&mut b, 1.0, 0.45); }
+        _ => { arm(&mut b, -1.0, 0.10); arm(&mut b, 1.0, 0.10); }
+    }
+    b.finish()
+}
+
+#[derive(Component)]
+struct Foreground {
+    phase: f32,
+    base: Vec3,
+    amp: f32,
+}
+
+#[derive(Resource)]
+struct CrowdMats {
+    foreground: Handle<StandardMaterial>,
+    haze: Handle<StandardMaterial>,
 }
 
 fn build_mesh_set(
@@ -1017,75 +1115,69 @@ fn build_mesh_set(
     torso_head: &(Handle<Mesh>, Handle<Mesh>),
 ) -> MeshSet {
     let arch = &ARCHS[arch_i];
-    // segmentos por LOD: perto 10/8, meio 8/6, longe 6/5 (tronco/membro);
-    // o corte no meio/longe paga a contagem maior sem perder silhueta
-    let (seg_body, seg_limb) = match lod {
-        0 => (10, 8),
-        1 => (8, 6),
-        _ => (6, 5),
-    };
-    let mut b = Builder::new();
-    build_pelvis(&mut b, Vec3::ZERO, arch, arch_i, look, seg_body);
-    let pelvis = meshes.add(b.finish());
-
-    let mut b = Builder::new();
-    build_leg(&mut b, Vec3::ZERO, arch, arch_i, look, seg_limb);
-    let leg = meshes.add(b.finish());
-
-    let mut b = Builder::new();
-    build_pelvis(&mut b, Vec3::new(0.0, HIP_Y, 0.0), arch, arch_i, look, seg_body);
-    build_leg(&mut b, Vec3::new(-arch.hip_x, HIP_Y, 0.0), arch, arch_i, look, seg_limb);
-    build_leg(&mut b, Vec3::new(arch.hip_x, HIP_Y, 0.0), arch, arch_i, look, seg_limb);
-    let lower = meshes.add(b.finish());
-
-    // corpo fundido (longe): tudo numa geometria só, segmentos menores
-    // (tronco/cabeça seguram 7: são a silhueta que se lê de longe)
-    let mut b = Builder::new();
-    build_pelvis(&mut b, Vec3::new(0.0, HIP_Y, 0.0), arch, arch_i, look, 6);
-    build_leg(&mut b, Vec3::new(-arch.hip_x, HIP_Y, 0.0), arch, arch_i, look, 5);
-    build_leg(&mut b, Vec3::new(arch.hip_x, HIP_Y, 0.0), arch, arch_i, look, 5);
-    build_torso(&mut b, Vec3::new(0.0, TORSO_Y, 0.0), arch, look, 7);
-    build_head(&mut b, Vec3::new(0.0, NECK_Y, 0.0), look, 7);
-    let body = meshes.add(b.finish());
-
-    let mut b = Builder::new();
-    build_upper_arm(&mut b, Vec3::ZERO, look, seg_limb);
-    let upper = meshes.add(b.finish());
-
-    let mut b = Builder::new();
-    build_forearm(&mut b, Vec3::ZERO, look, seg_limb);
-    let fore = meshes.add(b.finish());
-
-    // braço fundido: antebraço já dobrado para a frente (pose natural
-    // mesmo sem articulação de cotovelo)
-    let mut b = Builder::new();
-    build_upper_arm(&mut b, Vec3::ZERO, look, seg_limb);
-    let elbow = Vec3::new(0.0, -0.29, 0.010);
-    // gira o antebraço ~0,38 rad para a frente em torno do cotovelo:
-    // constrói deslocado e inclinado via dois trechos de limb
-    let wrist = elbow + Vec3::new(0.0, -0.245, -0.098);
-    if look.sleeve == 2 || look.sleeve == 3 {
-        b.limb(elbow, wrist, &[(0.0, 0.047), (0.5, 0.042), (1.0, 0.038)],
-               look.shirt, 0.96, seg_limb, false, false);
-    } else {
-        b.limb(elbow, wrist, &[(0.0, 0.042), (0.35, 0.045), (1.0, 0.029)],
-               look.skin, 0.98, seg_limb, false, false);
-    }
-    b.ellipsoid(wrist + Vec3::new(0.0, -0.042, -0.014), Vec3::new(0.038, 0.064, 0.022),
-                look.skin, 0.97, (seg_limb - 2).max(4), 4, 0.0);
-    let arm = meshes.add(b.finish());
-
-    MeshSet {
-        pelvis,
-        leg,
-        lower,
-        body,
+    // Só constrói o que o LOD realmente spawna (antes: os 9 meshes
+    // de todo LOD iam pra GPU mesmo sem uso). Segmentos menores em
+    // todo nível: a silhueta manda, não o detalhe.
+    let dummy = torso_head.0.clone();
+    let mut set = MeshSet {
+        pelvis: dummy.clone(),
+        leg: dummy.clone(),
+        lower: dummy.clone(),
+        body: dummy.clone(),
         torso: torso_head.0.clone(),
         head: torso_head.1.clone(),
-        upper,
-        fore,
-        arm,
+        upper: dummy.clone(),
+        fore: dummy.clone(),
+        arm: dummy.clone(),
+        sil: [dummy.clone(), dummy.clone(), dummy],
+    };
+    let build_arm = |meshes: &mut Assets<Mesh>, seg_limb: u32| {
+        let mut b = Builder::new();
+        build_upper_arm(&mut b, Vec3::ZERO, look, seg_limb);
+        let elbow = Vec3::new(0.0, -0.29, 0.010);
+        let wrist = elbow + Vec3::new(0.0, -0.245, -0.098);
+        if look.sleeve == 2 || look.sleeve == 3 {
+            b.limb(elbow, wrist, &[(0.0, 0.047), (0.5, 0.042), (1.0, 0.038)],
+                   look.shirt, 0.96, seg_limb, false, false);
+        } else {
+            b.limb(elbow, wrist, &[(0.0, 0.042), (0.35, 0.045), (1.0, 0.029)],
+                   look.skin, 0.98, seg_limb, false, false);
+        }
+        b.ellipsoid(wrist + Vec3::new(0.0, -0.042, -0.014), Vec3::new(0.038, 0.064, 0.022),
+                    look.skin, 0.97, (seg_limb - 2).max(4), 4, 0.0);
+        meshes.add(b.finish())
+    };
+    match lod {
+        0 => {
+            // perto: pernas+quadril fundidos, tronco+cabeça, 2 braços
+            let mut b = Builder::new();
+            build_pelvis(&mut b, Vec3::new(0.0, HIP_Y, 0.0), arch, arch_i, look, 8);
+            build_leg(&mut b, Vec3::new(-arch.hip_x, HIP_Y, 0.0), arch, arch_i, look, 6);
+            build_leg(&mut b, Vec3::new(arch.hip_x, HIP_Y, 0.0), arch, arch_i, look, 6);
+            set.lower = meshes.add(b.finish());
+            set.arm = build_arm(meshes, 6);
+        }
+        1 => {
+            // meio: corpo fundido + 2 braços articulados
+            let mut b = Builder::new();
+            build_pelvis(&mut b, Vec3::new(0.0, HIP_Y, 0.0), arch, arch_i, look, 6);
+            build_leg(&mut b, Vec3::new(-arch.hip_x, HIP_Y, 0.0), arch, arch_i, look, 5);
+            build_leg(&mut b, Vec3::new(arch.hip_x, HIP_Y, 0.0), arch, arch_i, look, 5);
+            build_torso(&mut b, Vec3::new(0.0, TORSO_Y, 0.0), arch, look, 7);
+            build_head(&mut b, Vec3::new(0.0, NECK_Y, 0.0), look, 7);
+            set.body = meshes.add(b.finish());
+            set.arm = build_arm(meshes, 5);
+        }
+        _ => {
+            // longe: silhueta única com pose assada (3 variantes)
+            for pose in 0..3u8 {
+                let mut b = Builder::new();
+                build_silhouette(&mut b, arch, arch_i, look, pose);
+                set.sil[pose as usize] = meshes.add(b.finish());
+            }
+        }
     }
+    set
 }
 
 // ---------- texturas procedurais ----------
@@ -1126,7 +1218,8 @@ fn fabric_texture() -> Image {
     })
 }
 
-/// Disco radial para a sombra de contato falsa.
+/// (legado) disco de sombra — não usado desde a passagem de profundidade.
+#[allow(dead_code)]
 fn shadow_texture() -> Image {
     make_image(64, 64, |x, y| {
         let dx = x as f32 / 63.0 - 0.5;
@@ -1176,35 +1269,6 @@ fn spawn_crowd(
         unlit: true,
         ..default()
     });
-    // sombra de contato: disco radial transparente sob os pés
-    let shadow_mesh = {
-        let mut b = Builder::new();
-        let seg = 20u32;
-        let center = b.vert(Vec3::ZERO, Vec2::new(0.5, 0.5), [1.0, 1.0, 1.0, 1.0]);
-        let mut ring = Vec::new();
-        for j in 0..=seg {
-            let a = j as f32 / seg as f32 * TAU;
-            let (s, c) = a.sin_cos();
-            ring.push(b.vert(
-                Vec3::new(c, 0.0, s),
-                Vec2::new(0.5 + 0.5 * c, 0.5 + 0.5 * s),
-                [1.0, 1.0, 1.0, 1.0],
-            ));
-        }
-        for j in 0..seg as usize {
-            b.tri(center, ring[j + 1], ring[j]);
-        }
-        meshes.add(b.finish())
-    };
-    let shadow_mat = materials.add(StandardMaterial {
-        base_color: Color::WHITE,
-        base_color_texture: Some(images.add(shadow_texture())),
-        alpha_mode: AlphaMode::Blend,
-        cull_mode: None,
-        unlit: true,
-        ..default()
-    });
-
     // Posições (rodada 2, pós-foto iter1): a frontal (0,7,36) olha
     // para cima, então a faixa de cabeças cai no terço inferior e
     // quem está junto à grade (z=-20, ~56 m) lê como pontinho,
@@ -1316,9 +1380,9 @@ fn spawn_crowd(
         // LOD pelo lugar na pista (perto da câmera = mais articulação);
         // limiares recuados na rodada 2 p/ o miolo mais populoso não
         // inflar entidades: só as fileiras de trás articulam tudo
-        let lod: u8 = if home.z > 20.0 {
+        let lod: u8 = if home.z > 19.0 {
             0
-        } else if home.z > 1.0 {
+        } else if home.z > 0.0 {
             1
         } else {
             2
@@ -1326,9 +1390,9 @@ fn spawn_crowd(
         // lanterninha em todo LOD (pontinho na massa, inclusive longe)
         let has_phone = rng.f32()
             < match lod {
-                0 => 0.42,
-                1 => 0.36,
-                _ => 0.30,
+                0 => 0.40,
+                1 => 0.30,
+                _ => 0.14,
             };
         // escala humana real (~1,58–1,90 m), só um fio mais larga:
         // ombro mais presente fecha os vãos da massa sem virar gigante
@@ -1345,37 +1409,19 @@ fn spawn_crowd(
             rng.range(-0.16, 0.16)
         };
 
-        let torso_head = if lod == 2 {
-            // longe: corpo fundido já traz tronco+cabeça
-            (phone_mesh.clone(), phone_mesh.clone())
-        } else {
+        let torso_head = if lod == 0 {
             torso_head_cache
                 .entry((arch_i, look_i, lod))
                 .or_insert_with(|| {
-                    if lod == 0 {
-                        let mut b = Builder::new();
-                        build_torso(&mut b, Vec3::ZERO, &ARCHS[arch_i], look, 10);
-                        let torso = meshes.add(b.finish());
-                        let mut b = Builder::new();
-                        build_head(&mut b, Vec3::ZERO, look, 10);
-                        let head = meshes.add(b.finish());
-                        (torso, head)
-                    } else {
-                        // meio: tronco+cabeça fundidos (uma entidade a
-                        // menos por pessoa; a cabeça acompanha o tronco)
-                        let mut b = Builder::new();
-                        build_torso(&mut b, Vec3::ZERO, &ARCHS[arch_i], look, 8);
-                        build_head(
-                            &mut b,
-                            Vec3::new(0.0, NECK_Y - TORSO_Y, 0.0),
-                            look,
-                            8,
-                        );
-                        let torso = meshes.add(b.finish());
-                        (torso.clone(), torso)
-                    }
+                    let mut b = Builder::new();
+                    build_torso(&mut b, Vec3::ZERO, &ARCHS[arch_i], look, 8);
+                    build_head(&mut b, Vec3::new(0.0, NECK_Y - TORSO_Y, 0.0), look, 8);
+                    let torso = meshes.add(b.finish());
+                    (torso.clone(), torso)
                 })
                 .clone()
+        } else {
+            (phone_mesh.clone(), phone_mesh.clone())
         };
         let set = set_cache
             .entry((arch_i, look_i, lod))
@@ -1406,6 +1452,7 @@ fn spawn_crowd(
             pose,
             world_pos: if present_at_start { home } else { entry },
             visible: present_at_start,
+            lod,
         };
         let root = commands
             .spawn((
@@ -1445,38 +1492,8 @@ fn spawn_crowd(
         let mut children: Vec<Entity> = Vec::with_capacity(6);
         match lod {
             0 => {
-                children.push(spawn_part(&mut commands, PART_PELVIS, &set.pelvis,
-                                         Vec3::new(0.0, HIP_Y, 0.0)));
-                children.push(spawn_part(&mut commands, PART_LEG_L, &set.leg,
-                                         Vec3::new(-arch.hip_x, HIP_Y, 0.0)));
-                children.push(spawn_part(&mut commands, PART_LEG_R, &set.leg,
-                                         Vec3::new(arch.hip_x, HIP_Y, 0.0)));
-                let torso = spawn_part(&mut commands, PART_TORSO, &set.torso,
-                                       Vec3::new(0.0, TORSO_Y, 0.0));
-                let head = spawn_part(&mut commands, PART_HEAD, &set.head,
-                                      Vec3::new(0.0, NECK_Y - TORSO_Y, 0.0));
-                commands.entity(torso).add_child(head);
-                for (upper_kind, fore_kind, side) in [
-                    (PART_UPPER_L, PART_FORE_L, -1.0),
-                    (PART_UPPER_R, PART_FORE_R, 1.0),
-                ] {
-                    let upper = spawn_part(
-                        &mut commands, upper_kind, &set.upper,
-                        Vec3::new(side * arch.shoulder_x, SHOULDER_Y - TORSO_Y, 0.0),
-                    );
-                    let fore = spawn_part(&mut commands, fore_kind, &set.fore,
-                                          Vec3::new(0.0, -0.29, 0.010));
-                    commands.entity(upper).add_child(fore);
-                    commands.entity(torso).add_child(upper);
-                    if side > 0.0 {
-                        hand_r = Some(fore);
-                    }
-                }
-                children.push(torso);
-            }
-            1 => {
+                // perto: 4 partes (pernas, tronco+cabeça, 2 braços)
                 children.push(spawn_part(&mut commands, PART_LOWER, &set.lower, Vec3::ZERO));
-                // tronco já vem com a cabeça fundida (ver torso_head_cache)
                 let torso = spawn_part(&mut commands, PART_TORSO, &set.torso,
                                        Vec3::new(0.0, TORSO_Y, 0.0));
                 for (kind, side) in [(PART_ARM_L, -1.0), (PART_ARM_R, 1.0)] {
@@ -1491,7 +1508,8 @@ fn spawn_crowd(
                 }
                 children.push(torso);
             }
-            _ => {
+            1 => {
+                // meio: 3 partes (corpo fundido + 2 braços)
                 children.push(spawn_part(&mut commands, PART_BODY, &set.body, Vec3::ZERO));
                 for (kind, side) in [(PART_ARM_L, -1.0), (PART_ARM_R, 1.0)] {
                     let arm = spawn_part(
@@ -1504,16 +1522,30 @@ fn spawn_crowd(
                     }
                 }
             }
+            _ => {
+                // longe: 1 parte, silhueta com pose assada pela seed
+                let pose = rng.weighted(&[0.52, 0.28, 0.20]);
+                children.push(spawn_part(&mut commands, PART_BODY, &set.sil[pose], Vec3::ZERO));
+            }
         }
         commands.entity(root).add_children(&children);
 
         if has_phone {
-            if let Some(hand) = hand_r {
-                let attach = if lod == 0 {
-                    Vec3::new(0.0, -0.345, -0.030)
-                } else {
-                    Vec3::new(0.0, -0.585, -0.125)
-                };
+            if lod == 2 {
+                // silhueta: celular preso ao root na altura da mão erguida
+                let phone = commands
+                    .spawn((
+                        PhoneLight { person: root },
+                        Mesh3d(phone_mesh.clone()),
+                        MeshMaterial3d(phone_mat.clone()),
+                        Transform::from_translation(Vec3::new(0.62, 2.02, -0.10))
+                            .with_rotation(Quat::from_rotation_x(0.45))
+                            .with_scale(Vec3::ZERO),
+                    ))
+                    .id();
+                commands.entity(root).add_child(phone);
+            } else if let Some(hand) = hand_r {
+                let attach = Vec3::new(0.0, -0.585, -0.125);
                 let phone = commands
                     .spawn((
                         PhoneLight { person: root },
@@ -1528,22 +1560,86 @@ fn spawn_crowd(
             }
         }
 
-        // sombra de contato só perto (transparente custa ordenação;
-        // no meio/longe a massa se sombreia sozinha): entidade solta
-        // no mundo, posicionada pelo apply_pose (não pula junto)
-        if lod == 0 {
+    }
+
+    // ---------- primeiro plano em silhueta + névoa entre fileiras ----------
+    // A sensação de plateia do alive2007: cabeças/ombros/mãos grandes
+    // e escuros perto da câmera, massa no meio, fundo na névoa.
+    // ~150 entidades de 1 mesh barato substituem detalhe longe.
+    // unlit de propósito: silhueta quase preta, imune ao wash que
+    // lavava o primeiro plano de laranja/azul; o rim é o base_color
+    // tingido pelo campo em update_foreground (sutil, nunca massa)
+    let fg_mat = materials.add(StandardMaterial {
+        base_color: Color::srgb(0.012, 0.014, 0.030),
+        unlit: true,
+        ..default()
+    });
+    let fg_meshes: Vec<Handle<Mesh>> = (0..5u8).map(|v| meshes.add(build_foreground(v))).collect();
+    let mut spawn_fg = |commands: &mut Commands, rng: &mut Rng, pos: Vec3, yaw: f32, scale: f32| {
+        let variant = rng.pick(5);
+        commands.spawn((
+            Foreground { phase: rng.range(0.0, TAU), base: pos, amp: rng.range(0.7, 1.3) },
+            Mesh3d(fg_meshes[variant].clone()),
+            MeshMaterial3d(fg_mat.clone()),
+            Transform::from_translation(pos)
+                .with_rotation(Quat::from_rotation_y(yaw))
+                .with_scale(Vec3::splat(scale)),
+        ));
+        // celular em ~1/4 do primeiro plano, na mão erguida
+        if variant <= 2 && rng.f32() < 0.35 {
             commands.spawn((
-                Part {
-                    person: root,
-                    kind: PART_SHADOW,
-                    base: Vec3::ZERO,
-                },
-                Mesh3d(shadow_mesh.clone()),
-                MeshMaterial3d(shadow_mat.clone()),
-                Transform::from_scale(Vec3::ZERO),
+                Foreground { phase: rng.range(0.0, TAU), base: pos + Vec3::new(0.55 * scale, 2.05 * scale, -0.15), amp: 1.0 },
+                Mesh3d(phone_mesh.clone()),
+                MeshMaterial3d(phone_mat.clone()),
+                Transform::from_translation(pos + Vec3::new(0.55 * scale, 2.05 * scale, -0.15))
+                    .with_rotation(Quat::from_rotation_x(0.45))
+                    .with_scale(Vec3::splat(scale * 1.15)),
             ));
         }
+    };
+    // fileiras atrás da pista (primeiro plano das câmeras frontal/pista)
+    for _ in 0..140 {
+        let z = rng.range(25.5, 31.5);
+        let x = (rng.f32() + rng.f32() - 1.0) * 19.0;
+        let scale = rng.range(0.95, 1.30) * (1.0 + (z - 25.5) * 0.055) + if rng.f32() < 0.12 { 0.35 } else { 0.0 };
+        let yaw = rng.range(-0.18, 0.18);
+        spawn_fg(&mut commands, &mut rng, Vec3::new(x, 0.0, z), yaw, scale);
     }
+    // clusters laterais (primeiro plano das câmeras de grade/lateral)
+    for side in [-1.0f32, 1.0] {
+        for _ in 0..22 {
+            let pos = Vec3::new(side * rng.range(22.5, 28.5), 0.0, rng.range(-4.0, 20.0));
+            let yaw = -side * rng.range(0.15, 0.55);
+            let scale = rng.range(1.05, 1.4);
+            spawn_fg(&mut commands, &mut rng, pos, yaw, scale);
+        }
+    }
+    // véus de névoa entre planos (3 draws): separam fileiras e
+    // tingem com o campo; alfa com queda nas bordas p/ não ler retângulo
+    let haze_tex = images.add(make_image(128, 64, |x, y| {
+        let u = x as f32 / 127.0;
+        let v = y as f32 / 63.0;
+        let edge = (u * PI).sin().powf(1.5);
+        let vert = ((1.0 - v) * PI * 0.72).sin().clamp(0.0, 1.0);
+        [255, 255, 255, (edge * vert * 46.0) as u8]
+    }));
+    let haze_mat = materials.add(StandardMaterial {
+        base_color: Color::srgba(0.25, 0.35, 0.9, 0.16),
+        base_color_texture: Some(haze_tex),
+        emissive: LinearRgba::new(0.02, 0.03, 0.08, 1.0),
+        alpha_mode: AlphaMode::Blend,
+        cull_mode: None,
+        unlit: true,
+        ..default()
+    });
+    for (z, w, h) in [(19.0f32, 46.0f32, 4.2f32), (7.0, 50.0, 4.6), (-7.0, 54.0, 5.0)] {
+        commands.spawn((
+            Mesh3d(meshes.add(Plane3d::new(Vec3::Z, Vec2::new(w / 2.0, h / 2.0)))),
+            MeshMaterial3d(haze_mat.clone()),
+            Transform::from_translation(Vec3::new(0.0, h / 2.0 - 0.2, z)),
+        ));
+    }
+    commands.insert_resource(CrowdMats { foreground: fg_mat, haze: haze_mat });
 }
 
 // ---------- comportamento ----------
@@ -1682,6 +1778,33 @@ fn update_crowd(
         tr.translation = pos;
         tr.scale = Vec3::new(p.width, p.height, p.width);
         p.world_pos = pos;
+
+        if p.lod == 2 {
+            // longe (silhueta fundida): pose mínima direta, sem os
+            // 17 canais de spring/trig das fileiras de perto
+            let dance = if music.playing {
+                (music.beat_total * PI * 0.5 + p.phase).sin()
+            } else {
+                (t * 0.9 + p.phase).sin()
+            };
+            let phones_time_far = st == "BREAKDOWN" || energy < 0.55 || !music.playing;
+            let phone_on = p.phone && (phones_time_far || (p.seed * 7.31).fract() < 0.45);
+            p.phone_glow += ((if phone_on { 1.0 } else { 0.0 }) - p.phone_glow)
+                * (dt * 3.0).min(1.0);
+            p.pose.crouch = ((anticipate + land + groove_crouch) * walk).clamp(0.0, 0.16);
+            p.pose.hip_x = dance * 0.03 * walk;
+            p.pose.hip_roll = dance * 0.05 * walk;
+            p.pose.torso_pitch = (-0.04 - exc * 0.07) * walk;
+            p.pose.torso_roll = -dance * 0.04 * walk;
+            p.pose.torso_yaw = dance * 0.05 * exc * walk;
+            tr.rotation = Quat::from_euler(
+                EulerRot::XYZ,
+                p.pose.torso_pitch * 0.25,
+                yaw,
+                p.pose.hip_roll * 0.6,
+            );
+            continue;
+        }
 
         // --- canais de pose (alvos) ---
         // balanço: meio-tempo (2 beats) ou no beat, conforme o groove
@@ -1942,6 +2065,57 @@ fn apply_phones(
             // cintilação leve e defasada: pontinhos vivos, não LED fixo
             let s = p.phone_glow * (0.92 + 0.08 * (t * 6.3 + p.phase * 3.0).sin());
             tr.scale = Vec3::new(s, s, s);
+        }
+    }
+}
+
+
+/// Primeiro plano + véus: balanço no beat, rim tingido pelo campo.
+/// No silêncio/blackout o rim apaga junto (só celulares restam).
+fn update_foreground(
+    time: Res<Time>,
+    music: Res<Music>,
+    field: Res<FieldColors>,
+    mats: Option<Res<CrowdMats>>,
+    mut materials: ResMut<Assets<StandardMaterial>>,
+    mut q: Query<(&Foreground, &mut Transform)>,
+) {
+    let t = time.elapsed_secs();
+    let energy = (music.festival_energy / 100.0).clamp(0.0, 1.0);
+    let silence_k: f32 = match music.silence_stage { 2 => 0.04, 1 => 0.35, _ => 1.0 };
+    let pulse = music.pulse();
+    for (fg, mut tr) in &mut q {
+        let jump = if music.playing {
+            ((music.beat_phase + fg.phase * 0.01) * PI).sin().abs().powf(0.8)
+                * (0.05 + 0.16 * energy) * fg.amp
+        } else {
+            (t * 1.4 + fg.phase).sin() * 0.015
+        };
+        tr.translation = fg.base + Vec3::new(
+            (t * 0.6 + fg.phase).sin() * 0.05 * fg.amp,
+            jump * silence_k.max(0.25),
+            0.0,
+        );
+        tr.rotation = Quat::from_euler(
+            EulerRot::XYZ,
+            -pulse * 0.03 * energy,
+            0.0,
+            (music.beat_total * PI * 0.5 + fg.phase).sin() * 0.045 * (0.4 + energy),
+        );
+    }
+    if let Some(mats) = mats {
+        let k = (0.020 + 0.045 * pulse + 0.030 * energy) * silence_k;
+        if let Some(mut m) = materials.get_mut(&mats.foreground) {
+            m.base_color = Color::srgb(
+                0.008 + field.field[0] * k,
+                0.009 + field.field[1] * k,
+                0.016 + field.field[2] * k,
+            );
+        }
+        if let Some(mut m) = materials.get_mut(&mats.haze) {
+            let hk = (0.05 + 0.10 * energy) * silence_k;
+            m.emissive = LinearRgba::new(field.field[0] * hk, field.field[1] * hk, field.field[2] * hk, 1.0);
+            m.base_color = Color::srgba(field.field[0], field.field[1], field.field[2], 0.13 * silence_k + 0.02);
         }
     }
 }
