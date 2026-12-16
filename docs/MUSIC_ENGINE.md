@@ -1,8 +1,17 @@
-# Festival Music Engine (Bridge 0.13.0)
+# Festival Music Engine (Bridge 0.13.1)
 
 > Fase 12: detecção de drop multi-sinal com score adaptativo,
 > normalização de bandas, cue sem nome, soundfile automático,
 > diagnóstico tecla D + log exportável. Ver "Diagnóstico" abaixo.
+>
+> Fase 13.1 (diagnóstico real 16/12): `get_time` falhando não mata
+> mais a análise — parâmetro entre aspas (`get_time 'elapsed'`),
+> parser de todos os formatos/`error:`, capability pausa 60 s e
+> retenta (não desliga na sessão), posição derivada de
+> `song_pos`×`get_songlength` ou `get_firstbeat`+beatpos/BPM
+> absoluto, caminho do arquivo retentado com backoff e motivo
+> exato no overlay D (aguardando caminho / decodificando / decoder
+> instalando / arquivo não encontrado).
 
 O `bridge/festival_bridge.py` v3 lê a música direto do VirtualDJ (grid,
 volumes, espectro, EQ/filter, cues) e, quando disponível, do áudio do
@@ -61,7 +70,7 @@ demo+SSE 8,0% → 2,7% de um núcleo; mock VirtualDJ 7,0% → 5,1%.
 |---|---|---|
 | rápida | 30 Hz audível / 10 Hz outro | `deck N get_beatpos`, timestamp no ponto médio da query |
 | média (rotativa) | cada item 2–4 Hz | `deck N get_volume`, `crossfader`, `get_vu_meter` (master), `deck master get_spectrum_band` em 8 bandas (1,4,7,10,14,18,23,28 de 32), `eq_low/eq_mid/eq_high/filter` do deck audível |
-| lenta | 0,25–1 Hz por item | `deck N get_bpm` (com pitch — é ele que manda no grid), `deck N play`, `get_time elapsed/remain/total`, `song_pos`, `cue_countdown` + `cue_countdown name`, `get_song_event current/next volume`, `get_activedeck` |
+| lenta | 0,25–1 Hz por item | `deck N get_bpm` (com pitch — é ele que manda no grid), `deck N play`, `get_time 'elapsed'/'remain'/'total'`, `get_bpm absolute`, `get_firstbeat`, `get_songlength`, `song_pos`, `cue_countdown` + `cue_countdown name`, `get_song_event current/next volume`, `get_activedeck` |
 | metadados | sob demanda (troca de deck ou ~10 s) | `get_title`, `get_artist`, `cue_pos N beats` + `cue_name N` (N=1..8), `get_filepath` (fallback `get_loaded_song 'fullpath'`, só p/ análise interna) do deck audível |
 
 Fusão a 30 Hz: projeta a fase do beatpos até o instante de publicação,
@@ -285,7 +294,7 @@ o parser aceita os três), `get_song_event` (número solto ou composto),
 `get_volume`/`crossfader`/`eq_*`/`filter` (0..1 assumido, % aceito).
 
 **Capability cache:** se um verbo responde mas não parseia (ou status
-HTTP ruim) 3 vezes seguidas, ele é desligado na sessão, o campo vira
+HTTP ruim) 3 vezes seguidas, ele é pausado por 60 s e retentado, o campo vira
 `null` e o log avisa em pt-BR (`disabled_verbs` no `/health`). Falha de
 conexão não conta — sem VirtualDJ, nada é desligado.
 
