@@ -36,7 +36,7 @@
   #hud .track { font-size: 12px; font-weight: 600; opacity: .9; margin-top: 6px;
     white-space: nowrap; overflow: hidden; text-overflow: ellipsis; }
   #hud .next { font-size: 12px; font-weight: 700; color: #ffd166; opacity: .9; margin-top: 2px; }
-  #hud .auto { font-size: 12px; font-weight: 700; color: #7dffcb; opacity: .95; margin-top: 2px; }
+  #hud .auto { font-size: 13px; font-weight: 800; color: #06281b; background: #7dffcb; border-radius: 8px; padding: 5px 8px; margin-top: 7px; }
   #hud.silence { border-color: rgba(233,228,255,.35); box-shadow: none; }
   #hud.silence .state { color: #e9e4ff; letter-spacing: .3em; }
   #hud.drop { border-color: #ff2e9a; box-shadow: 0 0 24px rgba(255,46,154,.55); }
@@ -177,7 +177,7 @@
       var autoEl = document.getElementById('hud-auto');
       if (m.auto_offset != null) {
         autoEl.textContent = 'sincronia automática: '
-          + (m.auto_offset > 0 ? '+' : '') + m.auto_offset + ' ms (tecla A aplica)';
+          + (m.auto_offset > 0 ? '+' : '') + m.auto_offset + ' ms — aperte A para aplicar';
         autoEl.style.display = '';
       } else {
         autoEl.style.display = 'none';
