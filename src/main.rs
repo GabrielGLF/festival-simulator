@@ -3,6 +3,7 @@ use bevy::image::{ImageAddressMode, ImageSampler, ImageSamplerDescriptor};
 use bevy::prelude::*;
 use bevy::render::render_resource::{Extent3d, TextureDimension, TextureFormat};
 use std::f32::consts::PI;
+mod blackhole;
 mod crowd;
 mod light;
 #[allow(dead_code)]
@@ -55,7 +56,7 @@ meta_check: bevy::asset::AssetMetaCheck::Never,
 }),
 )
 .insert_resource(ClearColor(post::clear_color()))
-.add_plugins((MusicPlugin, CrowdPlugin, LightPlugin, scenery::SceneryPlugin, post::PostPlugin, pyramid::PyramidPlugin))
+.add_plugins((MusicPlugin, CrowdPlugin, LightPlugin, scenery::SceneryPlugin, blackhole::BlackHolePlugin, post::PostPlugin, pyramid::PyramidPlugin))
 .add_systems(Startup, setup)
 .add_systems(Update, (rotate_ferris, sway_flags, twinkle_bulbs, bob_dj, rotate_gears))
 .add_systems(
