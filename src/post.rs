@@ -83,24 +83,27 @@ use std::f32::consts::PI;
 /// wash/LED/beams — emissive 1.25..3.2, reforcados nas outras
 /// frentes — seguram a imagem. Faixa de ajuste fino: 8.6..9.2.
 pub const EXPOSURE_EV100: f32 = 8.9;
-/// Bloom aditivo pos-threshold. 0.32 = halacao de show de
+/// Bloom aditivo pos-threshold. 0.35 = halacao de show de
+/// verdade e o disco do BH incandescendo (0.32 antes dele);
 /// verdade (0.08 era invisivel na foto). Nao lava porque a base
 /// e preta e o threshold corta o comum; so a luz espalha.
 /// Faixa util: 0.22 (contido) .. 0.45 (halacao total).
-pub const BLOOM_INTENSITY: f32 = 0.32;
+pub const BLOOM_INTENSITY: f32 = 0.35;
 /// So o que passa disso (HDR linear) floresce. 0.85 fica abaixo
 /// do emissive de LED/telao/blinder (1.25..3.2) e acima de ceu
 /// (~0.15), haze (<=0.5) e material comum no escuro.
 pub const BLOOM_THRESHOLD: f32 = 0.85;
-/// Ambient da camera: 32 (era 185 = o cinza que lavava tudo).
-/// So um resto azul profundo p/ a sombra nao ser buraco absoluto;
-/// quem revela palco/multidao e o wash colorido, nao o ambient.
-pub const AMBIENT_BRIGHTNESS: f32 = 32.0;
-/// Luar: 650 (era 4200 = segundo sol cinza-azulado achatando a
+/// Ambient da camera: 36 (era 185 = o cinza que lavava tudo).
+/// Resto violeta-azul profundo = luz ambiente do buraco negro
+/// atras do palco; +4 sobre os 32 p/ a sombra ganhar o tom
+/// cosmico sem lavar (legibilidade de referencia: qa/fase10-*).
+/// Quem revela palco/multidao continua sendo o wash colorido.
+pub const AMBIENT_BRIGHTNESS: f32 = 36.0;
+/// Luar: 700 (era 4200 = segundo sol cinza-azulado achatando a
 /// cena). Agora e so recorte/rim frio nas bordas; a cena e do
 /// show. pyramid.rs: usar este valor no modo festival (no lugar
 /// do literal 4200) e ~220 no modo piramide (era 850).
-pub const MOONLIGHT_ILLUMINANCE: f32 = 650.0;
+pub const MOONLIGHT_ILLUMINANCE: f32 = 700.0;
 /// Tamanho do mapa de sombra direcional SE um dia ligar
 /// (`moonlight`). 1024 = teto sensato p/ 1 cascata em WebGL2.
 pub const SHADOW_MAP_SIZE: usize = 1024;
@@ -147,22 +150,24 @@ pub fn cinematic_camera() -> impl Bundle {
                 // Negativo = mais azul (noite), positivo = mais
                 // vermelho. Valores sao ajuste de cromaticidade:
                 // centesimos ja aparecem.
-                temperature: -0.02,
+                // -0.015 (era -0.02): menos empurrao azul p/ o
+                // ambar do disco/lanternas ler quente de verdade.
+                temperature: -0.015,
                 // Positivo = magenta (clima de show), negativo = verde.
-                tint: 0.008,
+                tint: 0.012,
                 hue: 0.0,
                 // Saturacao de show: devolve o que o AgX tira e
                 // empurra a cor da luz (referencia: cor saturada
                 // sobre preto, nunca pastel lavado).
-                post_saturation: 1.18,
+                post_saturation: 1.22,
                 // Faixa de midtones mais baixa: o grading de
                 // sombra (preto profundo) cobre mais da cena.
                 midtones_range: 0.12..0.65,
             },
             shadows: ColorGradingSection {
-                // Sombra azulada contida (nao colorida demais) e
+                // Sombra violeta contida (nao colorida demais) e
                 // contraste alto: silhueta recortada no preto.
-                saturation: 1.05,
+                saturation: 1.10,
                 contrast: 1.15,
                 gamma: 0.96,
                 gain: 0.95,
@@ -181,9 +186,10 @@ pub fn cinematic_camera() -> impl Bundle {
                 lift: -0.01,
             },
             highlights: ColorGradingSection {
-                // Highlight SATURADO: nucleo do LED mantem a cor
-                // (nao lava p/ branco pastel) e alimenta o bloom.
-                saturation: 1.05,
+                // Highlight SATURADO: nucleo do LED/disco mantem
+                // a cor (ambar/violeta, nao branco pastel lavado)
+                // e alimenta o bloom.
+                saturation: 1.10,
                 contrast: 1.05,
                 gamma: 1.0,
                 gain: 1.05,
@@ -194,7 +200,7 @@ pub fn cinematic_camera() -> impl Bundle {
             intensity: BLOOM_INTENSITY,
             // Halo largo e presente: boost de baixa frequencia
             // alto = a luz "respira" ao redor do ponto/feixe.
-            low_frequency_boost: 0.8,
+            low_frequency_boost: 0.85,
             low_frequency_boost_curvature: 0.85,
             // Mais baixa frequencia no mix = halacao espalhada,
             // nao so um contorno fino no emissive.
@@ -224,22 +230,25 @@ pub fn cinematic_camera() -> impl Bundle {
         // palco a ~66 m quase nao pega fog. Azul extingue menos
         // e espalha (pouco) mais = distancia azul profunda.
         DistanceFog {
-            color: Color::srgb(0.012, 0.016, 0.045),
+            // Violeta profundo: a distancia afunda no tom do BH,
+            // nao num azul generico. Inscattering puxa p/ violeta
+            // (R sobe um fio, G cai) sem clarear o fundo.
+            color: Color::srgb(0.014, 0.010, 0.042),
             falloff: FogFalloff::Atmospheric {
                 extinction: Vec3::new(0.00080, 0.00075, 0.00060),
-                inscattering: Vec3::new(0.00018, 0.00022, 0.00045),
+                inscattering: Vec3::new(0.00026, 0.00016, 0.00048),
             },
-            // Brilho direcional fechado e fraco (halo so olhando
-            // bem na direcao do luar), magenta profundo de show.
-            directional_light_color: Color::srgb(0.10, 0.03, 0.14),
-            directional_light_exponent: 10.0,
+            // Brilho direcional fechado e fraco, ambar-violeta
+            // (halo do disco/luar), sem veu sobre a cena.
+            directional_light_color: Color::srgb(0.16, 0.07, 0.12),
+            directional_light_exponent: 8.0,
         },
         if crate::qa_light() { Msaa::Off } else { Msaa::Sample4 },
         AmbientLight {
-            // Azul profundo saturado (era lavanda clara
+            // Violeta-azul profundo saturado (era lavanda clara
             // 0.55/0.62/0.95, que pintava tudo de cinza-roxo):
-            // o resto de ambient vira sombra azul de noite.
-            color: Color::srgb(0.18, 0.28, 0.75),
+            // sombra de noite sob o BH, nao cinza.
+            color: Color::srgb(0.24, 0.20, 0.72),
             brightness: AMBIENT_BRIGHTNESS,
             affects_lightmapped_meshes: true,
         },
@@ -253,7 +262,7 @@ pub fn cinematic_camera() -> impl Bundle {
 /// 0.010/0.014/0.052, roxo visivel). Preto de verdade e a base;
 /// qualquer vao entre geometria e ceu some no escuro.
 pub fn clear_color() -> Color {
-    Color::srgb(0.002, 0.003, 0.010)
+    Color::srgb(0.003, 0.002, 0.012)
 }
 
 // ================= luar + sombra (proposta) =================
@@ -270,9 +279,9 @@ pub fn clear_color() -> Color {
 /// pouco do pe (peter-panning) — blob shadow embaixo disfarca.
 pub fn moonlight() -> DirectionalLight {
     DirectionalLight {
-        // Azul mais profundo e fraco: so recorte frio nas
+        // Violeta-azul profundo e fraco: so recorte cosmico nas
         // bordas (silhueta), nunca iluminacao geral da cena.
-        color: Color::srgb(0.45, 0.58, 1.0),
+        color: Color::srgb(0.55, 0.50, 1.0),
         illuminance: MOONLIGHT_ILLUMINANCE,
         shadow_maps_enabled: false,
         shadow_depth_bias: 0.03,
@@ -309,6 +318,23 @@ fn hash01(x: u32, y: u32, seed: u32) -> f32 {
 fn smoothstep(a: f32, b: f32, x: f32) -> f32 {
     let t = ((x - a) / (b - a)).clamp(0.0, 1.0);
     t * t * (3.0 - 2.0 * t)
+}
+
+/// Value noise suave sobre o hash (p/ nebulosa/veios do ceu).
+fn vnoise(x: f32, y: f32, seed: u32) -> f32 {
+    let (xi, yi) = (x.floor(), y.floor());
+    let (xf, yf) = (x - xi, y - yi);
+    let (u, v) = (xf * xf * (3.0 - 2.0 * xf), yf * yf * (3.0 - 2.0 * yf));
+    let h = |dx: f32, dy: f32| hash01((xi + dx) as u32, (yi + dy) as u32, seed);
+    let a = h(0.0, 0.0) + (h(1.0, 0.0) - h(0.0, 0.0)) * u;
+    let b = h(0.0, 1.0) + (h(1.0, 1.0) - h(0.0, 1.0)) * u;
+    a + (b - a) * v
+}
+
+fn fbm(x: f32, y: f32, seed: u32) -> f32 {
+    0.55 * vnoise(x, y, seed)
+        + 0.28 * vnoise(x * 2.1 + 7.3, y * 2.1 + 3.1, seed + 5)
+        + 0.17 * vnoise(x * 4.3 + 13.7, y * 4.3 + 9.2, seed + 11)
 }
 
 fn make_image(w: u32, h: u32, px: impl Fn(u32, u32) -> [u8; 4]) -> Image {
@@ -350,13 +376,15 @@ pub fn sky_texture() -> Image {
     // 1=zenite. Interpolacao smoothstep entre paradas.
     // Paradas ~5x mais escuras que a versao lavada (horizonte
     // era 0.50/0.19/0.27 = faixa rosa-cinza). Zenite = clear_color.
+    // Violeta/azul-profundo mais rico (MAPA COSMICO): massa
+    // escura saturada, zenite = clear_color, preto manda.
     const STOPS: [(f32, [f32; 3]); 6] = [
-        (0.00, [0.10, 0.030, 0.090]),
-        (0.05, [0.070, 0.025, 0.110]),
-        (0.14, [0.035, 0.030, 0.100]),
-        (0.30, [0.012, 0.016, 0.055]),
-        (0.56, [0.005, 0.008, 0.028]),
-        (1.00, [0.002, 0.003, 0.010]),
+        (0.00, [0.085, 0.028, 0.105]),
+        (0.05, [0.062, 0.022, 0.120]),
+        (0.14, [0.034, 0.024, 0.108]),
+        (0.30, [0.013, 0.013, 0.060]),
+        (0.56, [0.006, 0.006, 0.032]),
+        (1.00, [0.003, 0.002, 0.012]),
     ];
     make_image(1024, 512, |x, y| {
         let u = x as f32 / 1023.0;
@@ -386,9 +414,34 @@ pub fn sky_texture() -> Image {
         // faixa larga 0.22 com +0.16 de vermelho = horizonte
         // lavado competindo com o LED).
         let horizon = (1.0 - smoothstep(0.0, 0.14, t)) * (0.25 + 0.75 * center_glow);
-        c[0] += 0.05 * horizon;
-        c[1] += 0.012 * horizon;
-        c[2] += 0.03 * horizon;
+        c[0] += 0.045 * horizon;
+        c[1] += 0.016 * horizon;
+        c[2] += 0.038 * horizon;
+
+        // Nebulosa profunda no proprio backdrop: nuvens violeta/
+        // azul-escuro em fbm (mais ricas no alto, sumindo no
+        // horizonte) + veios ambar tenues e um halo violeta bem
+        // fraco centrados onde o BH fica. Backdrop 580x210 em
+        // y=66 (main.rs): BH (0,80) -> u=0.5, t~0.57. Tudo bem
+        // abaixo do threshold do bloom: e fundo, nao fonte.
+        let neb = fbm(u * 7.0, t * 4.0, 21);
+        let neb_k = smoothstep(0.52, 0.92, neb) * smoothstep(0.08, 0.42, t);
+        c[0] += 0.030 * neb_k;
+        c[1] += 0.010 * neb_k;
+        c[2] += 0.055 * neb_k;
+        let bh_d = (((u - 0.5) / 0.30).powi(2) + ((t - 0.57) / 0.20).powi(2)).sqrt();
+        let bh_halo = (-bh_d * bh_d * 2.2).exp();
+        c[0] += 0.016 * bh_halo;
+        c[1] += 0.006 * bh_halo;
+        c[2] += 0.030 * bh_halo;
+        // Veios: filamentos onde o fbm cruza uma faixa estreita,
+        // so perto do centro e esticados na horizontal (poeira
+        // iluminada pelo disco), ambar tenue.
+        let vein_n = fbm(u * 9.0 + 31.0, t * 16.0, 33);
+        let vein = smoothstep(0.035, 0.0, (vein_n - 0.58).abs()) * bh_halo;
+        c[0] += 0.055 * vein;
+        c[1] += 0.028 * vein;
+        c[2] += 0.006 * vein;
 
         // Via Lactea: faixa diagonal tenue com textura de ruido
         // em duas escalas (nuvens de estrela, nao um borrao liso).
@@ -398,27 +451,31 @@ pub fn sky_texture() -> Image {
             + 0.45 * hash01(x / 24, y / 24, 7)
             + 0.25 * hash01(x / 6, y / 6, 8);
         // Via Lactea bem tenue: textura no preto, nao veu.
-        let mw = band * clump * 0.035;
-        c[0] += mw * 0.85;
-        c[1] += mw * 0.92;
-        c[2] += mw * 1.10;
+        let mw = band * clump * 0.045;
+        c[0] += mw * 0.82;
+        c[1] += mw * 0.86;
+        c[2] += mw * 1.15;
 
         // Estrelas: densidade cresce com a altura (perto do
         // horizonte a luz do show/cidade apaga quase tudo).
         // Ceu escuro pede estrela visivel: densidade maior e
         // comecando mais baixo (o horizonte nao apaga mais tudo).
-        let density = 0.0022 * smoothstep(0.10, 0.60, t) * (1.0 + 1.6 * band);
+        // Estrelas mais presentes (ceu cosmico): +~55% de
+        // densidade, comecando um fio mais baixo.
+        let density = 0.0034 * smoothstep(0.08, 0.55, t) * (1.0 + 1.6 * band);
         let h = hash01(x, y, 1);
         if h > 1.0 - density {
             // Magnitude: maioria fraca, poucas brilhantes.
             let mag = hash01(x, y, 2);
-            let bright = 0.30 + 0.70 * mag.powi(4);
+            let bright = 0.34 + 0.66 * mag.powi(4);
             // Temperatura de cor: azul-branca <-> amarelada.
             let temp = hash01(x, y, 3);
+            // azul-branca <-> ambar (algumas estrelas quentes
+            // ecoando o disco, nao so amarelo generico)
             let star = [
-                0.78 + 0.22 * temp,
-                0.85 + 0.05 * temp,
-                1.0 - 0.32 * temp,
+                0.72 + 0.28 * temp,
+                0.82 + 0.02 * temp,
+                1.0 - 0.42 * temp,
             ];
             let k = bright * (0.35 + 0.65 * t);
             c[0] += star[0] * k;
@@ -511,13 +568,18 @@ fn spawn_atmosphere(
     // cinza-roxo sobre tudo). Aditivo soma luz colorida sem
     // virar parede; deriva lenta p/ nao parecer textura parada.
     // (pos, tamanho (largura, altura), tint sRGB, alpha)
-    let haze: [(Vec3, Vec2, [f32; 3], f32); 6] = [
-        (Vec3::new(0.0, 11.0, -24.0), Vec2::new(95.0, 24.0), [0.75, 0.10, 0.95], 0.060),
-        (Vec3::new(-30.0, 8.0, -16.0), Vec2::new(55.0, 16.0), [0.05, 0.35, 1.00], 0.050),
-        (Vec3::new(30.0, 8.0, -16.0), Vec2::new(55.0, 16.0), [1.00, 0.12, 0.55], 0.050),
-        (Vec3::new(0.0, 18.0, -52.0), Vec2::new(150.0, 38.0), [0.25, 0.08, 0.75], 0.050),
-        (Vec3::new(0.0, 3.2, 6.0), Vec2::new(80.0, 9.0), [0.20, 0.18, 0.85], 0.030),
-        (Vec3::new(0.0, 5.0, -8.0), Vec2::new(70.0, 12.0), [0.55, 0.12, 0.95], 0.035),
+    // Tintes cosmicos: violeta/ciano profundo do show + um
+    // cartao ambar alto e tenue atras do palco (spill do disco
+    // do BH sobre a linha do telhado, alpha baixo p/ nao lavar
+    // nem competir com o disco em si).
+    let haze: [(Vec3, Vec2, [f32; 3], f32); 7] = [
+        (Vec3::new(0.0, 11.0, -24.0), Vec2::new(95.0, 24.0), [0.62, 0.12, 0.95], 0.060),
+        (Vec3::new(-30.0, 8.0, -16.0), Vec2::new(55.0, 16.0), [0.04, 0.28, 0.95], 0.050),
+        (Vec3::new(30.0, 8.0, -16.0), Vec2::new(55.0, 16.0), [0.90, 0.16, 0.62], 0.050),
+        (Vec3::new(0.0, 18.0, -52.0), Vec2::new(150.0, 38.0), [0.28, 0.08, 0.78], 0.050),
+        (Vec3::new(0.0, 3.2, 6.0), Vec2::new(80.0, 9.0), [0.22, 0.14, 0.85], 0.030),
+        (Vec3::new(0.0, 5.0, -8.0), Vec2::new(70.0, 12.0), [0.48, 0.12, 0.95], 0.035),
+        (Vec3::new(0.0, 27.0, -62.0), Vec2::new(135.0, 32.0), [1.00, 0.52, 0.16], 0.026),
     ];
     for (i, (pos, size, tint, alpha)) in haze.into_iter().enumerate() {
         let mat = materials.add(StandardMaterial {
