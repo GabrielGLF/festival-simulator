@@ -5,7 +5,12 @@ entardecer/noite) que, nas próximas fases, reagirá à música do Gabriel
 no VirtualDJ: público chegando, luzes sincronizadas, hype subindo e
 descendo com o set.
 
-**Estado atual: Fase 13.1 — análise não morre sem get_time**:
+**Estado atual: HUD clean (tecla H)**: a tecla **H** (ou o botão
+discreto "HUD" no canto inferior direito) esconde/mostra todo o
+HUD — painel, diagnóstico D e selo de sincronia — para a cena
+ficar limpa; oculto, sobra só o botão quase transparente no
+canto para voltar. A preferência fica salva no navegador.
+Fase anterior: **Fase 13.1 — análise não morre sem get_time**:
 correção do diagnóstico real do Gabriel (análise 'ainda não
 começou' + get_time desligado): get_time com parâmetro entre
 aspas e parser de todos os formatos/erro, capability pausa
