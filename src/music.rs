@@ -357,6 +357,7 @@ pub struct Music {
     pub drop_source: String,
     pub drop_confidence: f32,
     pub analysis_reason: String,
+    pub analysis_path: String,
     pub disabled_verbs: Vec<String>,
     pub audio_device: String,
     pub audio_reason: String,
@@ -464,6 +465,7 @@ impl Default for Music {
             drop_source: String::new(),
             drop_confidence: 0.0,
             analysis_reason: String::new(),
+            analysis_path: String::new(),
             disabled_verbs: Vec::new(),
             audio_device: String::new(),
             audio_reason: String::new(),
@@ -634,6 +636,8 @@ struct TransitionIn {
 struct DiagnosticsIn {
     #[serde(default)]
     analysis_reason: Option<String>,
+    #[serde(default)]
+    analysis_path: Option<String>,
     #[serde(default)]
     disabled_verbs: Option<Vec<String>>,
     #[serde(default)]
@@ -1501,6 +1505,9 @@ fn apply_update(music: &mut Music, upd: MusicUpdate, now: f32) {
         if let Some(v) = non_empty(d.analysis_reason) {
             music.analysis_reason = v;
         }
+        if let Some(v) = non_empty(d.analysis_path) {
+            music.analysis_path = v;
+        }
         if let Some(v) = d.disabled_verbs {
             music.disabled_verbs = v;
         }
@@ -1745,7 +1752,7 @@ fn push_hud(
         "diag_on": music.diag_on,
         "diag": if music.diag_on {
             format!(
-                "DIAGNÓSTICO (D fecha)\nBridge {} · {} · {}\nestado {} — {}\núltima: {}\nenergia {:.0} low {:.2} mid {:.2} high {:.2} trend {}\ndrop: fonte {} conf {:.2} score {:.2} em {:?} beats\nanálise {}: {}\náudio: {} ({})\nverbos desligados: {}\noffset {} ms · auto {:?} conf {:.2}",
+                "DIAGNÓSTICO (D fecha)\nBridge {} · {} · {}\nestado {} — {}\núltima: {}\nenergia {:.0} low {:.2} mid {:.2} high {:.2} trend {}\ndrop: fonte {} conf {:.2} score {:.2} em {:?} beats\ncaminho: {} · análise {}: {}\náudio: {} ({})\nverbos desligados: {}\noffset {} ms · auto {:?} conf {:.2}",
                 if music.bridge_version.is_empty() { "?" } else { &music.bridge_version },
                 music.source, music.signal_quality,
                 music.musical_state, music.state_reason,
@@ -1755,6 +1762,7 @@ fn push_hud(
                 if music.drop_source.is_empty() { "-" } else { &music.drop_source },
                 music.drop_confidence, music.drop_score,
                 music.beats_to_drop.map(|v| (v * 10.0).round() / 10.0),
+                if music.analysis_path.is_empty() { "-" } else { &music.analysis_path },
                 if music.analysis_ready { "pronta" } else { "não" },
                 music.analysis_reason,
                 if music.audio_device.is_empty() { "-" } else { &music.audio_device },
