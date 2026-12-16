@@ -5,7 +5,22 @@ entardecer/noite) que, nas próximas fases, reagirá à música do Gabriel
 no VirtualDJ: público chegando, luzes sincronizadas, hype subindo e
 descendo com o set.
 
-**Estado atual: Fase 11 — Multidão em camadas (profundidade +
+**Estado atual: Fase 12 — Detecção de drop multi-sinal +
+diagnóstico**: o motor parou de depender de limiar absoluto
+(low≥0,60/energia≥58 só no downbeat), que morria em escala
+comprimida do espectro e drop após vocal/2 tempos. Agora cada
+beat é candidato com score relativo à faixa (salto de grave/
+energia vs. compassos anteriores, fluxo, kick, contexto, cue,
+análise), bandas do espectro normalizadas adaptativas, hotcue
+sem nome arma com confiança menor e só dispara com impacto,
+buildup/breakdown relativos, fake drop sai cedo, soundfile
+auto-instalado p/ análise de MP3/FLAC ligar sozinha. **Tecla D**
+abre diagnóstico (fonte, análise e motivo, verbos desligados,
+bandas, motivo da última transição, score/fonte do drop) e o
+Bridge grava `festival-diagnostico.log` ao lado dele (também em
+`http://127.0.0.1:5001/diagnostico`) p/ mandar quando errar.
+Testes sujos em `tools/test_music_engine.py` cenário 15.
+Fase anterior: **Fase 11 — Multidão em camadas (profundidade +
 performance)**: a plateia virou silhueta em planos, como no
 alive2007 — primeiro plano de cabeças/ombros/mãos grandes e quase
 pretos perto das câmeras (rim sutil tingido pelo campo, celulares
