@@ -20,6 +20,15 @@ bandas, motivo da última transição, score/fonte do drop) e o
 Bridge grava `festival-diagnostico.log` ao lado dele (também em
 `http://127.0.0.1:5001/diagnostico`) p/ mandar quando errar.
 Testes sujos em `tools/test_music_engine.py` cenário 15.
+**Fase 12.1 — mapa automático, zero hotcue nomeado**: ao carregar
+a faixa em qualquer deck, o Bridge identifica o arquivo, decodifica
+(soundfile/miniaudio/ffmpeg, instalação automática) e mapeia a
+estrutura inteira (drops, buildups, breakdowns, silêncios,
+segmentos por compasso) em segundo plano, nos dois decks, com
+cache persistente em disco — biblioteca grande fica instantânea na
+segunda vez. Sem arquivo, aprendizado ao vivo antecipa na
+repetição; detecção reativa é a rede de segurança. Tecla D mostra
+o caminho ativo. Hotcue nomeado virou bônus, nunca requisito.
 Fase anterior: **Fase 11 — Multidão em camadas (profundidade +
 performance)**: a plateia virou silhueta em planos, como no
 alive2007 — primeiro plano de cabeças/ombros/mãos grandes e quase
