@@ -79,9 +79,12 @@ def simulate(total_beats, profile, cues=None):
         snap = machine.update({
             "now": t, "playing": True, "bpm": BPM, "beatpos": beatpos,
             "energy": p["energy"], "low": low, "mid": p["mid"],
-            "high": 0.4, "trend": p.get("trend", 0.0),
+            "high": p.get("high", 0.4), "trend": p.get("trend", 0.0),
+            "flux": p.get("flux", 0.7 if phase < 0.1 else 0.1),
+            "kick": p.get("kick", 0.85 if phase < 0.1 else 0.1),
             "filter": p.get("filter", 0.5), "eq_low": p.get("eq_low"),
-            "cues": cues or [], "deck": 1, "track_key": "sim|sim",
+            "cues": cues or [], "deck": p.get("deck", 1),
+            "track_key": p.get("track_key", "sim|sim"),
         })
         states.append((beatpos, snap["musical_state"]))
         if snap["drop_armed"]:
@@ -861,6 +864,116 @@ def test_mock_vdj_integration():
         mock.shutdown()
 
 
+def test_dirty_scenarios():
+    """Mundo real sujo (Fase 12): o que os sintéticos limpos não
+    pegavam. Erro de timing do drop_impact medido por cenário."""
+    cases = []
+
+    def run(name, total, profile, expect_drop=None, cues=None,
+            expect_state=None, no_drop_before=None):
+        machine, states, _ = simulate(total, profile, cues)
+        d = drops(machine)
+        if expect_drop is not None:
+            err = abs(d[0]["beat"] - expect_drop) if d else 99.0
+            ok = bool(d) and err < 0.01 and (
+                no_drop_before is None
+                or all(e["beat"] >= no_drop_before for e in d))
+            detail = "drop@%s esperado %s erro %.3f beats (%.0f ms)" % (
+                d[0]["beat"] if d else None, expect_drop, err,
+                err * BEAT_DUR * 1000)
+        else:
+            ok = not d
+            detail = "drops=%d" % len(d)
+        if expect_state:
+            ok = ok and states[-1][1] == expect_state
+            detail += " final=%s" % states[-1][1]
+        cases.append((name, ok, detail))
+
+    # buildup longo 32 beats com riser, sem cue nomeado
+    def long_build(b):
+        if b < 16:
+            return dict(energy=58, low_base=0.5, mid=0.5)
+        if b < 48:
+            k = (b - 16) / 32.0
+            return dict(energy=42 + 34 * k, low_base=0.22 + 0.1 * k,
+                        mid=0.5, high=0.3 + 0.6 * k, trend=0.35,
+                        filter=0.32 + 0.18 * k, eq_low=0.3)
+        return dict(energy=94, low_base=0.88, mid=0.8, high=0.8)
+    run("buildup32+riser sem cue", 68, long_build, expect_drop=48.0,
+        no_drop_before=48.0)
+
+    # fake drop: 2 beats fortes e colapso p/ breakdown
+    def fake(b):
+        if b < 32:
+            return dict(energy=40, low_base=0.18, mid=0.5, trend=0.3)
+        if b < 34:
+            return dict(energy=92, low_base=0.85, mid=0.8)
+        return dict(energy=30, low_base=0.10, mid=0.45)
+    machine, states, _ = simulate(56, fake)
+    d = drops(machine)
+    fake_ok = bool(d) and abs(d[0]["beat"] - 32.0) < 0.01 and \
+        states[-1][1] == "BREAKDOWN"
+    cases.append(("fake drop sai p/ breakdown", fake_ok,
+                  "drop@%s final=%s" % (d[0]["beat"] if d else None,
+                                        states[-1][1])))
+
+    # drop após vocal sem kick: médio alto, grave zero, entra no 40
+    def vocal(b):
+        if b < 40:
+            return dict(energy=48, low_base=0.05, mid=0.85, high=0.5,
+                        kick=0.05, flux=0.2)
+        return dict(energy=90, low_base=0.82, mid=0.8, high=0.7)
+    run("drop após vocal sem kick", 60, vocal, expect_drop=40.0)
+
+    # breakdown piano: sem drop falso, estado breakdown
+    def piano(b):
+        if b < 16:
+            return dict(energy=88, low_base=0.85, mid=0.7)
+        return dict(energy=34, low_base=0.06, mid=0.62, high=0.4,
+                    kick=0.05, flux=0.15)
+    run("breakdown piano", 56, piano, expect_state="BREAKDOWN")
+
+    # escala comprimida (espectro 0,08..0,30, energia 18..44):
+    # limiar absoluto antigo nunca disparava
+    def compressed(b):
+        if b < 32:
+            return dict(energy=22, low_base=0.10, mid=0.16, trend=0.3)
+        return dict(energy=44, low_base=0.30, mid=0.24)
+    run("escala comprimida", 52, compressed, expect_drop=32.0)
+
+    # drop em 2 tempos (beat 34, não downbeat)
+    def half_bar(b):
+        if b < 34:
+            return dict(energy=38, low_base=0.15, mid=0.5, trend=0.3)
+        return dict(energy=93, low_base=0.87, mid=0.8)
+    run("drop em 2 tempos", 54, half_bar, expect_drop=34.0)
+
+    # hotcue sem nome na frase + impacto confirma
+    def unnamed(b):
+        if b < 32:
+            return dict(energy=44, low_base=0.20, mid=0.55, trend=0.25)
+        return dict(energy=91, low_base=0.84, mid=0.8)
+    run("cue sem nome + impacto", 52, unnamed, expect_drop=32.0,
+        cues=[{"pos": 32.0, "name": ""}])
+    # cue sem nome SEM impacto não dispara sozinho
+    def unnamed_no_hit(b):
+        return dict(energy=52, low_base=0.42, mid=0.5)
+    run("cue sem nome sem impacto", 52, unnamed_no_hit,
+        cues=[{"pos": 32.0, "name": ""}])
+
+    # transição de deck no meio: sem drop fantasma do grid velho
+    def transition(b):
+        if b < 32:
+            return dict(energy=62, low_base=0.55, mid=0.5, deck=1)
+        return dict(energy=64, low_base=0.56, mid=0.5, deck=2,
+                    track_key="outra|faixa")
+    run("transição de deck", 64, transition)
+
+    ok_all = all(ok for _, ok, _ in cases)
+    report("15 cenários sujos de drop (Fase 12)", ok_all,
+           " | ".join("%s: %s" % (n, d) for n, _, d in cases))
+
+
 def main():
     test_cue_drop()
     test_impact_drop()
@@ -876,6 +989,7 @@ def main():
     test_audio_band_stats()
     test_demo_integration()
     test_mock_vdj_integration()
+    test_dirty_scenarios()
     failed = [n for n, ok in RESULTS if not ok]
     print("\n%d/%d cenários PASS%s" % (len(RESULTS) - len(failed),
                                        len(RESULTS),
