@@ -1,4 +1,4 @@
-# Festival Music Engine (Bridge 0.12.0)
+# Festival Music Engine (Bridge 0.12.1)
 
 > Fase 12: detecção de drop multi-sinal com score adaptativo,
 > normalização de bandas, cue sem nome, soundfile automático,
@@ -352,3 +352,15 @@ Exit code 0 só se tudo passar.
 - **Soundfile automático**: o pip do Bridge instala
   pyaudiowpatch+numpy+soundfile, então análise de MP3/FLAC liga
   sozinha; se não ligar, o motivo aparece no overlay D.
+
+## Mapa automático da faixa (Fase 12.1, sem hotcue nomeado)
+
+Caminho principal: arquivo do deck (os dois) -> decoder automático
+(soundfile/miniaudio via pip, ffmpeg do sistema, WAV stdlib) ->
+mapa estrutural completo em segundos, cache persistente
+`.festival_analysis_cache.json` ao lado do Bridge (chave
+caminho+tamanho+mtime+BPM, até 400 faixas). Segmentos por compasso
+alimentam buildup/breakdown; drops do mapa agendam com antecedência.
+Fallbacks: aprendizado ao vivo por compasso (antecipa em loop/
+repetição) e detecção reativa multi-sinal. Tecla D mostra o caminho
+ativo e o motivo quando o mapa não liga.
