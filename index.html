@@ -48,6 +48,20 @@
     padding: 10px 14px; max-width: 430px; white-space: pre-wrap;
     pointer-events: none; user-select: none;
   }
+  /* HUD oculto (tecla H ou botao): some HUD, diagnostico e selo;
+     sobra so o botao minimo, quase transparente, p/ voltar. */
+  body.hud-hidden #hud, body.hud-hidden #diag { display: none !important; }
+  #hud-toggle {
+    position: fixed; right: 12px; bottom: 12px; z-index: 7;
+    font-family: system-ui, sans-serif; font-size: 11px; font-weight: 700;
+    letter-spacing: .1em; color: #e9e4ff; cursor: pointer;
+    background: rgba(10, 4, 32, .45); border: 1px solid rgba(122,43,255,.4);
+    border-radius: 999px; padding: 5px 10px; opacity: .35;
+    transition: opacity .25s ease; user-select: none;
+  }
+  #hud-toggle:hover, #hud-toggle:focus-visible { opacity: .95; }
+  body.hud-hidden #hud-toggle { opacity: .12; }
+  body.hud-hidden #hud-toggle:hover, body.hud-hidden #hud-toggle:focus-visible { opacity: .95; }
 </style>
 </head>
 <body>
@@ -67,9 +81,31 @@
   <div class="auto" id="hud-auto" style="display:none"></div>
   <div class="src" id="hud-extra"></div>
   <div class="src" id="hud-offset"></div>
-  <div class="src" style="opacity:.55">teclas 1-4 preset · <b>5/P</b> modo Pirâmide · C câmera · V ângulo<br>
+  <div class="src" style="opacity:.55">teclas 1-4 preset · <b>5/P</b> modo Pirâmide · C câmera · V ângulo · <b>H</b> esconde/mostra HUD<br>
   <b>D</b> diagnóstico · luz antes do kick? <b>]</b> atrasa · depois? <b>[</b> adianta · <b>0</b> zera · <b>A</b> aplica sincronia automática</div>
 </div>
+<button id="hud-toggle" type="button" aria-pressed="false"
+  title="Mostrar/esconder o HUD (tecla H)">HUD</button>
+<script>
+  // Mostrar/esconder o HUD inteiro (tecla H ou botao no canto),
+  // preferencia persistida. Oculto, sobra so o botao quase
+  // transparente no canto inferior direito p/ voltar.
+  (function () {
+    var btn = document.getElementById('hud-toggle');
+    function apply(hidden) {
+      document.body.classList.toggle('hud-hidden', hidden);
+      btn.setAttribute('aria-pressed', hidden ? 'true' : 'false');
+      try { localStorage.setItem('festivalHudHidden', hidden ? '1' : '0'); } catch (e) {}
+    }
+    function toggle() { apply(!document.body.classList.contains('hud-hidden')); }
+    try { if (localStorage.getItem('festivalHudHidden') === '1') apply(true); } catch (e) {}
+    btn.addEventListener('click', function () { toggle(); btn.blur(); });
+    window.addEventListener('keydown', function (e) {
+      if (e.repeat || e.ctrlKey || e.metaKey || e.altKey) return;
+      if (e.key === 'h' || e.key === 'H') toggle();
+    });
+  })();
+</script>
 <script>
   // Modo visual inicial por URL (?mode=piramide), lido pelo jogo.
   window.__festivalQa = (function () {
