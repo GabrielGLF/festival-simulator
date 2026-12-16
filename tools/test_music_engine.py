@@ -755,12 +755,16 @@ class MockVdj(BaseHTTPRequestHandler):
             return "0.5"
         if s.endswith(" filter"):
             return "0.5"
-        if "get_time elapsed" in s:
+        if "get_time" in s and "elapsed" in s:
             return str(int(elapsed * 1000))
-        if "get_time remain" in s:
+        if "get_time" in s and "remain" in s:
             return "180000"
-        if "get_time total" in s:
+        if "get_time" in s and "total" in s:
             return "240000"
+        if "get_firstbeat" in s:
+            return "0"
+        if "get_songlength" in s:
+            return "240"
         if "song_pos" in s:
             return "0.25"
         if "cue_countdown name" in s:
@@ -1055,6 +1059,71 @@ def test_library_auto_map():
            "aprendido@%s" % (results, cache_ms, cache_err, learned))
 
 
+def test_real_diagnostic_regression():
+    """Foto do overlay D do Gabriel (16/12): get_time desligado,
+    análise 'ainda não começou', caminho reativo. A cadeia era
+    get_time falhando -> position_s None -> request() nunca chamado
+    -> motivo genérico. Cada elo tem teste aqui."""
+    times = [
+        bridge.parse_time_s("125000") == (True, 125.0),
+        bridge.parse_time_s("125.5") == (True, 125.5),
+        bridge.parse_time_s("2:05.500") == (True, 125.5),
+        bridge.parse_time_s("1:02:05") == (True, 3725.0),
+        bridge.parse_time_s("125000ms") == (True, 125.0),
+        bridge.parse_time_s("125s") == (True, 125.0),
+        bridge.parse_time_s("-1:23") == (True, -83.0),
+        bridge.parse_time_s("error:-2147467259")[0] is False,
+        bridge.parse_time_s("fail")[0] is False,
+        bridge.parse_time_s("")[0] is False,
+    ]
+    paths = [
+        bridge.parse_filepath('"C:\\Músicas\\faixa.mp3"')
+        == (True, "C:\\Músicas\\faixa.mp3"),
+        bridge.parse_filepath("file:///C:/M%C3%BAsicas/faixa.mp3")
+        == (True, "C:/Músicas/faixa.mp3"),
+        bridge.parse_filepath("error:-2147467259") == (True, None),
+        bridge.parse_filepath("") == (True, None),
+    ]
+    # capability: pausa 60 s e RETENTA (não morre na sessão)
+    cache = bridge.CapabilityCache(cooldown_s=60.0)
+    script = "deck 1 get_time 'elapsed'"
+    for _ in range(3):
+        cache.record(script, False, now=1000.0)
+    paused = cache.is_disabled("deck 2 get_time elapsed", now=1030.0)
+    retried = not cache.is_disabled(script, now=1061.0)
+    cache.record(script, True, now=1062.0)
+    recovered = not cache.is_disabled(script, now=1062.0) \
+        and cache.disabled_list(now=1062.0) == []
+    # posição derivada sem get_time (song_pos e beatpos/firstbeat)
+    by_pos = bridge.derived_position_s(
+        {"position_s": None, "song_pos": 0.25, "songlength_s": 240.0,
+         "beatpos": None}, now=0.0)
+    by_beat = bridge.derived_position_s(
+        {"position_s": None, "song_pos": None, "songlength_s": None,
+         "beatpos": 436.0, "bpm_absolute": 128.0, "bpm": 130.0,
+         "firstbeat_s": 0.5}, now=0.0)
+    # motivo exato quando o arquivo não existe / caminho não veio
+    tmp = tempfile.mkdtemp(prefix="festival-diag-")
+    analyzer = bridge.TrackAnalyzer(
+        cache_path=os.path.join(tmp, "cache.json"))
+    analyzer.request(None, 128.0, 436.0, 200.0, deck=1)
+    reason_no_path = analyzer.status(deck=1)["reason"]
+    analyzer.request(os.path.join(tmp, "sumiu.mp3"), 128.0, 436.0,
+                     200.0, deck=1)
+    reason_missing = analyzer.status(deck=1)["reason"]
+    ok = all(times) and all(paths) and paused and retried \
+        and recovered and by_pos == 60.0 \
+        and abs(by_beat - (0.5 + 436.0 * 60.0 / 128.0)) < 1e-9 \
+        and "aguardando caminho" in reason_no_path \
+        and "arquivo não encontrado" in reason_missing \
+        and "sumiu.mp3" in reason_missing
+    report("17 regressão diagnóstico real (get_time/análise/motivo)",
+           ok, "tempos=%s caminhos=%s pausa/retenta=%s/%s "
+           "pos=%.1f/%.1f motivos=%r | %r"
+           % (times, paths, paused, retried, by_pos, by_beat,
+              reason_no_path, reason_missing))
+
+
 def main():
     test_cue_drop()
     test_impact_drop()
@@ -1072,6 +1141,7 @@ def main():
     test_mock_vdj_integration()
     test_dirty_scenarios()
     test_library_auto_map()
+    test_real_diagnostic_regression()
     failed = [n for n, ok in RESULTS if not ok]
     print("\n%d/%d cenários PASS%s" % (len(RESULTS) - len(failed),
                                        len(RESULTS),
