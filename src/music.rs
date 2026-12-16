@@ -350,6 +350,17 @@ pub struct Music {
     /// None = Bridge antigo/sem previsão (nada é agendado).
     pub silence_duration_beats: Option<f32>,
     pub analysis_ready: bool,
+    pub diag_on: bool,
+    pub bridge_version: String,
+    pub state_reason: String,
+    pub drop_score: f32,
+    pub drop_source: String,
+    pub drop_confidence: f32,
+    pub analysis_reason: String,
+    pub disabled_verbs: Vec<String>,
+    pub audio_device: String,
+    pub audio_reason: String,
+    pub last_transition_text: String,
     pub auto_offset_ms: Option<f32>,
     pub auto_offset_confidence: f32,
     /// Cues executados NESTE frame pelo scheduler lookahead.
@@ -446,6 +457,17 @@ impl Default for Music {
             beats_to_silence: None,
             silence_duration_beats: None,
             analysis_ready: false,
+            diag_on: false,
+            bridge_version: String::new(),
+            state_reason: String::new(),
+            drop_score: 0.0,
+            drop_source: String::new(),
+            drop_confidence: 0.0,
+            analysis_reason: String::new(),
+            disabled_verbs: Vec::new(),
+            audio_device: String::new(),
+            audio_reason: String::new(),
+            last_transition_text: String::new(),
             auto_offset_ms: None,
             auto_offset_confidence: 0.0,
             fired_cues: Vec::new(),
@@ -597,6 +619,30 @@ struct HandIn {
 }
 
 #[derive(Deserialize, Default)]
+struct TransitionIn {
+    #[serde(default)]
+    from: Option<String>,
+    #[serde(default)]
+    to: Option<String>,
+    #[serde(default)]
+    beat: Option<f32>,
+    #[serde(default)]
+    reason: Option<String>,
+}
+
+#[derive(Deserialize, Default)]
+struct DiagnosticsIn {
+    #[serde(default)]
+    analysis_reason: Option<String>,
+    #[serde(default)]
+    disabled_verbs: Option<Vec<String>>,
+    #[serde(default)]
+    audio_device: Option<String>,
+    #[serde(default)]
+    audio_reason: Option<String>,
+}
+
+#[derive(Deserialize, Default)]
 struct AnalysisIn {
     #[serde(default)]
     ready: Option<bool>,
@@ -696,6 +742,22 @@ struct MusicUpdate {
     analysis: Option<AnalysisIn>,
     #[serde(default)]
     beats_to_silence: Option<f32>,
+    #[serde(default)]
+    bridge_version: Option<String>,
+    #[serde(default)]
+    state_reason: Option<String>,
+    #[serde(default)]
+    last_transition: Option<TransitionIn>,
+    #[serde(default)]
+    drop_score: Option<f32>,
+    #[serde(default)]
+    drop_source: Option<String>,
+    #[serde(default)]
+    drop_confidence: Option<f32>,
+    #[serde(default)]
+    next_drop_beat: Option<f32>,
+    #[serde(default)]
+    diagnostics: Option<DiagnosticsIn>,
 }
 
 pub struct MusicPlugin;
@@ -770,6 +832,13 @@ pub(crate) fn update_music(
         music.sync_offset_ms = 0.0;
         music.applied_auto_ms = 0.0;
         offset_changed = true;
+    }
+    if crate::qa_value("diag").is_some() {
+        music.diag_on = true;
+    }
+    if keys.just_pressed(KeyCode::KeyD) {
+        music.diag_on = !music.diag_on;
+        music.hud_timer = 0.0;
     }
     // tecla A: aplica a sugestão de autocalibração (só com a
     // tecla; o manual [ ] continua soberano depois)
@@ -1039,7 +1108,12 @@ pub(crate) fn update_music(
         }
         // alvo do drop: cue/contagem manda; analysis alimenta.
         // Evento locked já na fila dispensa o provisório.
-        let drop_target = if music.scheduler.has_locked(CueKind::DropImpact) {
+        let drop_target = if music.drop_confidence > 0.0
+            && music.drop_confidence < 0.65
+            && !music.scheduler.has_locked(CueKind::DropImpact)
+        {
+            None // previsão fraca: espera o impacto confirmado
+        } else if music.scheduler.has_locked(CueKind::DropImpact) {
             music.scheduler.peek(CueKind::DropImpact)
         } else if let Some(b) = music.beats_to_drop.filter(|b| b.is_finite()) {
             Some(bt + b)
@@ -1402,7 +1476,46 @@ fn apply_update(music: &mut Music, upd: MusicUpdate, now: f32) {
     if let Some(b) = upd.beats_to_silence.filter(|v| v.is_finite()) {
         music.beats_to_silence = Some(b);
     }
-    let cue_beats = upd.beats_to_drop.filter(|v| v.is_finite());
+    if let Some(v) = non_empty(upd.bridge_version) {
+        music.bridge_version = v;
+    }
+    if let Some(v) = non_empty(upd.state_reason) {
+        music.state_reason = v;
+    }
+    if let Some(t) = upd.last_transition {
+        music.last_transition_text = format!(
+            "{} -> {} @beat {:.0}: {}",
+            t.from.unwrap_or_default(),
+            t.to.unwrap_or_default(),
+            t.beat.unwrap_or(0.0),
+            t.reason.unwrap_or_default()
+        );
+    }
+    if let Some(v) = upd.drop_score.filter(|v| v.is_finite()) {
+        music.drop_score = v;
+    }
+    music.drop_source = non_empty(upd.drop_source).unwrap_or_default();
+    music.drop_confidence = upd.drop_confidence
+        .filter(|v| v.is_finite()).unwrap_or(0.0);
+    if let Some(d) = upd.diagnostics {
+        if let Some(v) = non_empty(d.analysis_reason) {
+            music.analysis_reason = v;
+        }
+        if let Some(v) = d.disabled_verbs {
+            music.disabled_verbs = v;
+        }
+        music.audio_device = non_empty(d.audio_device).unwrap_or_default();
+        if let Some(v) = non_empty(d.audio_reason) {
+            music.audio_reason = v;
+        }
+    }
+    // alvo absoluto do Bridge manda sobre contagem relativa (idade
+    // do payload deslocava o provisório p/ tarde)
+    let abs_beats = upd.next_drop_beat.filter(|v| v.is_finite())
+        .map(|t| t - music.beat_total)
+        .filter(|b| *b > -0.5 && *b < 64.0);
+    let cue_beats = abs_beats.or_else(
+        || upd.beats_to_drop.filter(|v| v.is_finite()));
     let drop_from_analysis = cue_beats.is_none();
     music.beats_to_drop = cue_beats
         .or(music.analysis_beats_to_drop)
@@ -1629,6 +1742,27 @@ fn push_hud(
         "silence": music.silence,
         "silence_stage": music.silence_stage,
         "auto_offset": music.auto_suggestion().map(|v| v.round()),
+        "diag_on": music.diag_on,
+        "diag": if music.diag_on {
+            format!(
+                "DIAGNÓSTICO (D fecha)\nBridge {} · {} · {}\nestado {} — {}\núltima: {}\nenergia {:.0} low {:.2} mid {:.2} high {:.2} trend {}\ndrop: fonte {} conf {:.2} score {:.2} em {:?} beats\nanálise {}: {}\náudio: {} ({})\nverbos desligados: {}\noffset {} ms · auto {:?} conf {:.2}",
+                if music.bridge_version.is_empty() { "?" } else { &music.bridge_version },
+                music.source, music.signal_quality,
+                music.musical_state, music.state_reason,
+                music.last_transition_text,
+                music.festival_energy, music.low, music.mid, music.high,
+                music.energy_trend.map(|v| format!("{:.2}", v)).unwrap_or_else(|| "-".into()),
+                if music.drop_source.is_empty() { "-" } else { &music.drop_source },
+                music.drop_confidence, music.drop_score,
+                music.beats_to_drop.map(|v| (v * 10.0).round() / 10.0),
+                if music.analysis_ready { "pronta" } else { "não" },
+                music.analysis_reason,
+                if music.audio_device.is_empty() { "-" } else { &music.audio_device },
+                music.audio_reason,
+                if music.disabled_verbs.is_empty() { "nenhum".into() } else { music.disabled_verbs.join(", ") },
+                music.sync_offset_ms.round(), music.auto_offset_ms,
+                music.auto_offset_confidence)
+        } else { String::new() },
     })
     .to_string();
     send_hud(&json);
