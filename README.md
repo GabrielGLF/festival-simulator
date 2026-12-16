@@ -5,7 +5,16 @@ entardecer/noite) que, nas próximas fases, reagirá à música do Gabriel
 no VirtualDJ: público chegando, luzes sincronizadas, hype subindo e
 descendo com o set.
 
-**Estado atual: Fase 12 — Detecção de drop multi-sinal +
+**Estado atual: Fase 13 — Bridge invisível + launcher novo**:
+instância única (abrir o .bat de novo não duplica mais o Bridge —
+era causa provável de travamento), prioridade abaixo do normal,
+fusão/SSE sem deepcopy por cliente, ritmos de leitura adaptativos,
+análise uma por vez em streaming e prioridade baixa, pip só do que
+falta, auto-update por ETag. CPU medida na VM: demo+SSE 8,0%→2,7%
+de um núcleo. `Festival Simulator.bat` refeito: detecta Bridge já
+rodando, acha o Python, baixa o Bridge só se faltar, liga minimizado
+em prioridade baixa, espera responder e abre o jogo.
+Fase anterior: **Fase 12 — Detecção de drop multi-sinal +
 diagnóstico**: o motor parou de depender de limiar absoluto
 (low≥0,60/energia≥58 só no downbeat), que morria em escala
 comprimida do espectro e drop após vocal/2 tempos. Agora cada
