@@ -1,57 +1,3 @@
-"""
-Festival Bridge — ponte de dados musicais do Festival Simulator (v3)
-====================================================================
-"Festival Music Engine": lê a música que está tocando no PC e publica um
-retrato dela (JSON + SSE) para o jogo (Bevy) consumir, com detecção de
-BUILDUP/DROP/BREAKDOWN sincronizada ao grid do VirtualDJ — inclusive
-antecipando o drop pelos hot cues nomeados ("Drop", "Chorus", ...).
-A v3 (aditiva sobre a v2) soma: silêncio estrutural em dois estágios
-(silence_stage 0/1 respiro/2 blackout + eventos silence_breath/
-silence_start/silence_end; silence bool = estágio 2), envelopes de instrumentos
-(kick/snare/hat/bass/vocal), objeto `hand` (filter/EQ/crossfader/volume
-do deck audível), autocalibração de offset pelo onset de kick no áudio
-real (auto_offset_ms) e análise da faixa inteira quando o arquivo local
-é decodificável (analysis: beats até drop/silêncio previstos).
-    VirtualDJ (NetworkControlPlugin :8080) --+
-    Áudio do sistema (WASAPI loopback) -------+--> festival_bridge.py
-    Modo demo (beat sintético) ---------------+         |
-                                      GET http://127.0.0.1:5001/music
-                                      GET http://127.0.0.1:5001/events (SSE)
-                                                          |
-                                                   jogo no navegador
-Fontes (fallback automático):
-  1. VirtualDJ — grid (get_beatpos/get_bpm), volumes, crossfader, VU,
-     espectro do master, EQ/filter, posição, cues e eventos da música,
-     via /query do NetworkControlPlugin. Verbos confirmados na doc
-     oficial da Atomix; formatos incertos têm parse tolerante +
-     capability cache (verbo que falha 3x seguidas é desligado na
-     sessão e o campo vira null — nunca quebra o Bridge).
-  2. Áudio do sistema — WASAPI loopback (Windows): FFT, bandas, fluxo
-     espectral e onset de kick. Pacotes pyaudiowpatch+numpy são
-     instalados automaticamente 1x/dia se faltarem (só no Windows;
-     FESTIVAL_NO_PIP=1 desliga). Sem áudio, segue com espectro do VDJ.
-  3. Demo — ciclo musical sintético coerente (drop no downbeat do
-     ciclo), rotulado source="demo"/signal_quality="demo".
-O Bridge NUNCA trava por ausência de VirtualDJ ou de áudio.
-Como rodar:  python festival_bridge.py
-Ambiente (tudo opcional):
-    FESTIVAL_BRIDGE_PORT  porta deste servidor (padrão 5001)
-    VDJ_HOST / VDJ_PORT   NetworkControlPlugin (padrão 127.0.0.1:8080)
-    VDJ_PASSWORD          senha do plugin, se configurada
-    FESTIVAL_FORCE_DEMO   "1" força demo
-    FESTIVAL_NO_AUDIO     "1" desliga captura de áudio
-    FESTIVAL_NO_PIP       "1" desliga auto-instalação dos pacotes
-    FESTIVAL_NO_UPDATE    "1" desliga auto-atualização pelo GitHub
-Endpoints:
-    GET /music   JSON protocolo v3 (aditivo sobre a v1/v2)
-    GET /events  SSE: mesmo JSON ~30 Hz + imediato em evento novo
-    GET /health  {ok, source, signal_quality, vdj_connected, ...}
-    GET /        página simples de status
-Só a biblioteca padrão é obrigatória. Detalhes em docs/MUSIC_ENGINE.md.
-Auto-atualização: ao iniciar, confere se há versão nova no GitHub
-(GabrielGLF/festival-simulator); valida o arquivo, substitui e
-reinicia. Qualquer falha = roda a versão atual.
-"""
 import array
 import collections
 import copy
@@ -79,7 +25,7 @@ FORCE_DEMO = os.environ.get("FESTIVAL_FORCE_DEMO", "") == "1"
 NO_AUDIO = os.environ.get("FESTIVAL_NO_AUDIO", "") == "1"
 NO_PIP = os.environ.get("FESTIVAL_NO_PIP", "") == "1"
 PROTOCOL_VERSION = 3
-BRIDGE_VERSION = "0.12.0"
+BRIDGE_VERSION = "0.12.1"
 UPDATE_URL = ("https://raw.githubusercontent.com/GabrielGLF/"
               "festival-simulator/main/bridge/festival_bridge.py")
 DEMO_BPM = 126.0
@@ -96,10 +42,6 @@ def _diag_log_path():
                      "festival-diagnostico.log"))
 _DIAG_LOCK = threading.Lock()
 def diag_log(kind, data):
-    """Log exportável (JSONL) de transições/eventos e sinais que os
-    causaram, ao lado do Bridge: festival-diagnostico.log. É o arquivo
-    p/ o Gabriel mandar quando um drop cair no momento errado.
-    Nunca levanta; rotaciona em ~2 MB (guarda um .1)."""
     try:
         rec = {"ts": round(time.time(), 3),
                "hora": time.strftime("%Y-%m-%d %H:%M:%S"),
@@ -118,12 +60,6 @@ def diag_log(kind, data):
     except Exception:
         pass
 class AdaptiveNormalizer:
-    """Normaliza bandas cuja escala real é desconhecida (espectro/VU
-    do VirtualDJ pode vir comprimido, ex. 0,08..0,32): pico lento
-    (tau ~30 s) vira ~1 e piso lento vira ~0. Sem isto, limiar
-    absoluto tipo low>=0,60 nunca dispara em escala comprimida e o
-    drop por impacto morre em silêncio. Pico LENTO de propósito:
-    breakdown de 16 beats não vira 'alto' só porque o pico caiu."""
     def __init__(self, tau_s=30.0):
         self.tau_s = tau_s
         self.peak = {}
@@ -182,8 +118,6 @@ def parse_int(text):
     ok, v = parse_float(text)
     return (ok, int(v) if ok else None)
 def parse_normalized(text):
-    """Valor 0..1 tolerante: aceita 0..1, porcentagem 0..100 e dB
-    negativo (-60..0 -> 0..1), conforme o verbo devolver."""
     ok, v = parse_float(text)
     if not ok:
         return (False, None)
@@ -193,8 +127,6 @@ def parse_normalized(text):
         v = v / 100.0
     return (True, _clamp(v, 0.0, 1.0))
 def parse_time_s(text):
-    """get_time devolve ms (doc Atomix); aceita também 'mm:ss' e
-    segundos puros pequenos demais para serem ms de uma música."""
     if text is None:
         return (False, None)
     t = str(text).strip()
@@ -232,7 +164,6 @@ class CapabilityCache:
         with self._lock:
             return self.key_for(script) in self._disabled
     def record(self, script, ok):
-        """Registra sucesso/falha; devolve True se acabou de desativar."""
         key = self.key_for(script)
         with self._lock:
             if ok:
@@ -306,8 +237,6 @@ class SilenceDetector:
         self._soft_since_beat = None
         self._soft_since_ts = None
     def note_jump(self):
-        """Seek/troca de grid: cronômetros recomeçam (o estágio em si
-        só sai por nível/onset/playing, como antes)."""
         self._below_beat = None
         self._below_ts = None
         self._last_audible_beat = None
@@ -321,8 +250,6 @@ class SilenceDetector:
     def _exit_event(self):
         return "silence_end" if self.stage >= 2 else "silence_breath_end"
     def update(self, now, beatpos, playing, level, onset=0.0, bpm=0.0):
-        """-> (silence, silence_stage, event_type|None, event_beat,
-        event_ts). silence (bool, compat) == (silence_stage == 2)."""
         grid_ok = bool(bpm and bpm > 20)
         beat_dur = 60.0 / bpm if grid_ok else 0.5
         if self._last_now is not None and now > self._last_now:
@@ -417,10 +344,6 @@ class SilenceDetector:
             return (False, 1, "silence_breath", beatpos, now)
         return (self.silence, self.stage, None, beatpos, now)
 def combine_silence_level(candidates):
-    """MÁXIMO das fontes reais presentes (None = sem evidência):
-    silêncio exige consenso — se qualquer fonte real ouve música,
-    não é silêncio. (Era o mínimo: uma fonte mergulhando entre kicks
-    declarava blackout com a música tocando.)"""
     vals = [_clamp(float(v), 0.0, 1.0) for v in candidates
             if v is not None]
     return max(vals) if vals else None
@@ -489,17 +412,12 @@ class InstrumentEnvelopes:
             self._vocal_smooth * (1.0 - 0.45 * self.env["kick"]), 0.0, 1.0)
         return dict(self.env)
 def instrument_levels_from_spectrum(bands):
-    """8 bandas do VDJ (índices 1,4,7,10,14,18,23,28 de 32) -> níveis
-    aproximados por instrumento. Bandas ausentes valem 0."""
     b = [_clamp(float(v), 0.0, 1.0) if v is not None else 0.0
          for v in (list(bands) + [None] * 8)[:8]]
     return {"low": (b[0] + b[1]) / 2.0, "bass": (b[0] + b[1]) / 2.0,
             "mid": (b[2] + b[3]) / 2.0, "snare": (b[3] + b[4]) / 2.0,
             "hat": (b[5] + b[6] + b[7]) / 3.0}
 def instrument_levels_from_bands(low, mid, high):
-    """Estimativa honesta a partir de low/mid/high: sem onset fino —
-    snare/hat saem do nível médio/agudo com confiança reduzida na
-    fusão (snare_hat_scale < 1)."""
     return {"low": low, "bass": low, "mid": mid, "snare": mid,
             "hat": high}
 class AutoCalibrator:
@@ -520,7 +438,6 @@ class AutoCalibrator:
         err_ms = err_beats * 60000.0 / float(bpm)
         self._samples.append((float(kick_ts), err_ms))
     def snapshot(self, now):
-        """-> (auto_offset_ms|None, confidence 0..1)"""
         while self._samples and now - self._samples[0][0] > 45.0:
             self._samples.popleft()
         n = len(self._samples)
@@ -556,8 +473,6 @@ class AudibleDeckSelector:
             score += 0.03
         return score
     def update(self, now, decks, active_hint=None):
-        """decks: {1: {playing, volume}, 2: {...}} -> deck audível ou
-        o último conhecido (se nada toca) ou None."""
         scores = {d: self._score(decks.get(d), active_hint, d)
                   for d in (1, 2)}
         playing = [d for d in (1, 2) if scores[d] > 0.0]
@@ -636,7 +551,6 @@ class MusicStateMachine:
         self.drop_score = 0.0
         self.drop_reasons = []
     def reset(self):
-        """Troca de fonte: volta p/ IDLE sem zerar seq/eventos."""
         self.state = "IDLE"
         self.silence = False
         self.silence_stage = 0
@@ -703,9 +617,6 @@ class MusicStateMachine:
         return None
     def _drop_candidate_score(self, cand, energy_now, trend,
                               analysis_drop_beat):
-        """Score 0..1 de 'isto é um drop' no beat candidato.
-        Relativo à própria faixa (compassos anteriores), nunca
-        limiar absoluto de escala desconhecida."""
         b = cand["beat"]
         cur = self._beat_samples.get(b, {})
         prev = [self._beat_samples[k] for k in range(b - 4, b)
@@ -850,7 +761,6 @@ class MusicStateMachine:
             if self.state == "DROP":
                 self._set_state("GROOVE", beatpos, now, "seek/troca de grid")
         def ts_at(beat):
-            """Timestamp interpolado de quando o grid cruzou `beat`."""
             if prev_bp is None or prev_now is None or beatpos <= prev_bp:
                 return now
             frac = (beat - prev_bp) / (beatpos - prev_bp)
@@ -905,6 +815,7 @@ class MusicStateMachine:
             self.beats_to_drop = float(countdown)
             self.drop_source, self.drop_confidence = "cue_nomeado", 0.9
         analysis_drop_beat = s.get("analysis_next_drop_beat")
+        self._analysis_segment = s.get("analysis_segment")
         has_drop_cue = bool(drop_cues) or (
             countdown is not None
             and self._cue_kind(countdown_name) == "drop") or any(
@@ -1102,6 +1013,12 @@ class MusicStateMachine:
             score += 0.30; why.append("drop armado à frente")
         if low_gone and energy >= 30.0:
             score += 0.10; why.append("tensão sem grave")
+        if getattr(self, "_analysis_segment", None) == "BUILDUP":
+            score += 0.35; why.append("mapa da faixa: buildup")
+        if getattr(self, "_analysis_segment", None) == "BREAKDOWN"\
+                and energy < max(62.0, 0.75 * e_p90):
+            self._desired_reason = "mapa da faixa: breakdown"
+            return "BREAKDOWN"
         self._buildup_score = round(score, 3)
         if energy >= 26.0 and energy < max(88.0, 0.95 * e_p90)\
                 and score >= 0.45:
@@ -1159,8 +1076,6 @@ def _percentile(sorted_vals, frac):
               max(0, int(round(frac * (len(sorted_vals) - 1)))))
     return sorted_vals[idx]
 def _downsample_mono(samples, rate, target_rate=11025):
-    """Média por blocos até ~11 kHz: basta p/ RMS e grave (20-180 Hz)
-    e mantém a análise leve. samples: array('f') mono em -1..1."""
     factor = max(1, int(round(rate / float(target_rate))))
     if factor == 1:
         return samples, rate
@@ -1226,8 +1141,6 @@ def _decode_wav(path):
     samples, rate = _downsample_mono(mono, rate)
     return (samples, rate, "wave (stdlib)")
 def decode_audio_file(path):
-    """-> (samples array('f') mono ~11 kHz, rate, decoder) ou
-    (None, None, motivo). Nunca levanta."""
     if not path or not os.path.isfile(path):
         return (None, None, "arquivo não encontrado")
     ext = os.path.splitext(path)[1].lower()
@@ -1260,16 +1173,27 @@ def decode_audio_file(path):
         samples, rate = _downsample_mono(raw, int(decoded.sample_rate))
         return (samples, rate, "miniaudio")
     except ImportError:
-        return (None, None,
-                "sem decoder para %s — instalando soundfile automaticamente; "
-                "se não ligar, confira a internet do PC" % (ext or "formato"))
+        pass
     except Exception as exc:
         return (None, None, "miniaudio falhou: %s" % exc)
+    try:
+        import shutil
+        ffmpeg = shutil.which("ffmpeg")
+        if ffmpeg:
+            proc = subprocess.run(
+                [ffmpeg, "-v", "error", "-i", path, "-t", "1200",
+                 "-ac", "1", "-ar", "11025", "-f", "f32le", "-"],
+                timeout=120, capture_output=True)
+            if proc.returncode == 0 and proc.stdout:
+                raw = array.array("f")
+                raw.frombytes(proc.stdout[:len(proc.stdout) // 4 * 4])
+                return (raw, 11025, "ffmpeg")
+    except Exception:
+        pass
+    return (None, None,
+            "sem decoder para %s — instalando soundfile automaticamente; "
+            "se não ligar, confira a internet do PC" % (ext or "formato"))
 def analyze_samples(samples, rate, bpm, anchor_beat, anchor_time_s):
-    """Energia por compasso no grid conhecido -> drops/silêncios
-    prováveis em beats do grid. Função pura (samples mono -1..1).
-    Grave (20-180 Hz) via FFT quando numpy existe; sem numpy, o
-    "grave" é o RMS total (documentado, menos preciso)."""
     result = {"ready": False, "drops": [], "silences": [],
               "duration_s": 0.0, "low_estimated": True}
     if not samples or not rate or not bpm or bpm <= 20:
@@ -1380,14 +1304,53 @@ def analyze_samples(samples, rate, bpm, anchor_beat, anchor_time_s):
         else:
             merged.append(d)
     result["drops"] = merged
+    for d in merged:
+        d["time_s"] = round(anchor_time_s
+                            + (d["beat"] - anchor_beat) * beat_dur, 3)
+    for seg in silences:
+        seg["start_s"] = round(anchor_time_s
+                               + (seg["start_beat"] - anchor_beat)
+                               * beat_dur, 3)
+        seg["end_s"] = round(anchor_time_s
+                             + (seg["end_beat"] - anchor_beat)
+                             * beat_dur, 3)
+    drop_bars = {int(d["beat"] // 4) for d in merged}
+    segments = []
+    for bar in sorted(bar_low):
+        e = bar_rms[bar] / max(p90_rms, 1e-9)
+        lo = bar_low[bar] / max(p90_low, 1e-9)
+        if bar in drop_bars:
+            kind = "DROP"
+        elif any(1 <= (db - bar) <= 8 for db in drop_bars) and lo < 0.75:
+            kind = "BUILDUP"
+        elif lo < 0.32 and e < 0.62:
+            kind = "BREAKDOWN"
+        elif e >= 0.78 and lo >= 0.55:
+            kind = "HIGH_ENERGY"
+        elif e >= 0.45:
+            kind = "GROOVE"
+        else:
+            kind = "LOW_ENERGY"
+        start_beat = float(bar * 4)
+        seg = {"kind": kind, "start_beat": start_beat,
+               "end_beat": start_beat + 4.0,
+               "start_s": round(anchor_time_s
+                                + (start_beat - anchor_beat)
+                                * beat_dur, 3),
+               "energy": round(float(e), 3), "low": round(float(lo), 3)}
+        if segments and segments[-1]["kind"] == kind and\
+                abs(segments[-1]["end_beat"] - start_beat) < 0.01:
+            segments[-1]["end_beat"] = seg["end_beat"]
+        else:
+            segments.append(seg)
+    result["segments"] = segments
     result["ready"] = True
     return result
 def analysis_payload(result, beatpos):
-    """Resultado da análise + beat atual -> bloco `analysis` do
-    payload v3 (+ força do próximo drop, uso interno da fusão)."""
     empty = {"ready": False, "beats_to_drop": None,
              "beats_to_silence": None, "next_drop_beat": None,
-             "next_silence_duration_beats": None}
+             "next_silence_duration_beats": None,
+             "segment_now": None, "segment_next": None}
     if not result or not result.get("ready"):
         return empty, None
     next_drop = None
@@ -1410,8 +1373,17 @@ def analysis_payload(result, beatpos):
             beats_to_silence = 0.0
             silence_duration = seg["end_beat"] - beatpos
             break
+    seg_now = seg_next = None
+    for seg in result.get("segments") or []:
+        if seg["start_beat"] <= beatpos < seg["end_beat"]:
+            seg_now = seg["kind"]
+        elif seg["start_beat"] > beatpos and seg_next is None:
+            seg_next = {"kind": seg["kind"],
+                        "beats": round(seg["start_beat"] - beatpos, 3)}
     payload = {
         "ready": True,
+        "segment_now": seg_now,
+        "segment_next": seg_next,
         "beats_to_drop": (round(max(0.0, next_drop - beatpos), 3)
                           if next_drop is not None else None),
         "beats_to_silence": (round(beats_to_silence, 3)
@@ -1422,43 +1394,107 @@ def analysis_payload(result, beatpos):
             if silence_duration is not None else None),
     }
     return payload, strength
+def _analysis_cache_path():
+    return os.environ.get(
+        "FESTIVAL_ANALYSIS_CACHE",
+        os.path.join(os.path.dirname(os.path.abspath(__file__)),
+                     ".festival_analysis_cache.json"))
 class TrackAnalyzer:
-    """Cache + thread de fundo. request() nunca bloqueia; o resultado
-    só vale p/ a chave (arquivo+grid) mais recente pedida."""
-    def __init__(self):
+    def __init__(self, cache_path=None):
         self._lock = threading.Lock()
         self._cache = {}
         self._pending = set()
+        self._by_deck = {}
         self._current_key = None
         self._result = None
         self.last_reason = None
-    def request(self, path, bpm, anchor_beat, anchor_time_s):
+        self._cache_path = cache_path or _analysis_cache_path()
+        try:
+            with io.open(self._cache_path, encoding="utf-8") as fh:
+                stored = json.load(fh)
+            if isinstance(stored, dict):
+                self._cache = {tuple(k.split("|")): v
+                               for k, v in stored.items()
+                               if isinstance(v, dict)}
+        except Exception:
+            self._cache = {}
+    @staticmethod
+    def _key(path, st, bpm):
+        return (path, str(int(st.st_mtime)), str(st.st_size),
+                "%.1f" % float(bpm))
+    def _save_cache_locked(self):
+        try:
+            data = {"|".join(k): v for k, v in list(self._cache.items())[-400:]}
+            tmp = self._cache_path + ".tmp"
+            with io.open(tmp, "w", encoding="utf-8") as fh:
+                json.dump(data, fh)
+            os.replace(tmp, self._cache_path)
+        except Exception:
+            pass
+    def request(self, path, bpm, anchor_beat, anchor_time_s, deck=None):
         if not path or not bpm or bpm <= 20:
             return
         try:
             st = os.stat(path)
         except OSError:
+            self.last_reason = "arquivo da faixa não encontrado no disco"
             return
+        key = self._key(path, st, bpm)
         grid_offset = anchor_beat - anchor_time_s * bpm / 60.0
-        key = (path, int(st.st_mtime), st.st_size, round(float(bpm), 1),
-               round(grid_offset * 4) / 4.0)
         with self._lock:
-            if key == self._current_key and\
-                    (self._result is not None or key in self._pending):
-                return
             self._current_key = key
             if key in self._cache:
-                self._result = self._cache[key]
+                result = self._reanchor(self._cache[key], bpm, grid_offset)
+                self._result = result
+                if deck is not None:
+                    self._by_deck[deck] = (key, result)
                 return
-            self._result = None
+            if deck is not None:
+                self._by_deck[deck] = (key, None)
             if key in self._pending:
                 return
             self._pending.add(key)
         threading.Thread(
             target=self._run, name="track-analysis", daemon=True,
             args=(key, path, float(bpm), float(anchor_beat),
-                  float(anchor_time_s))).start()
-    def _run(self, key, path, bpm, anchor_beat, anchor_time_s):
+                  float(anchor_time_s), deck)).start()
+    @staticmethod
+    def _reanchor(result, bpm, grid_offset):
+        if not result or not result.get("ready"):
+            return result
+        beat_dur = 60.0 / float(bpm)
+        out = dict(result)
+        drops = []
+        for d in result.get("drops") or []:
+            beat = grid_offset + d.get("time_s", 0.0) / beat_dur
+            beat = round(beat / 4.0) * 4.0
+            drops.append(dict(d, beat=float(beat)))
+        out["drops"] = drops
+        silences = []
+        for seg in result.get("silences") or []:
+            sb = grid_offset + seg.get("start_s", 0.0) / beat_dur
+            eb = grid_offset + seg.get("end_s", 0.0) / beat_dur
+            silences.append(dict(seg, start_beat=round(sb, 3),
+                                 end_beat=round(eb, 3),
+                                 duration_beats=round(eb - sb, 3)))
+        out["silences"] = silences
+        segments = []
+        for seg in result.get("segments") or []:
+            sb = grid_offset + seg.get("start_s", 0.0) / beat_dur
+            sb = round(sb / 4.0) * 4.0
+            segments.append(dict(seg, start_beat=float(sb),
+                                 end_beat=float(sb + 4.0)))
+        merged = []
+        for seg in segments:
+            if merged and merged[-1]["kind"] == seg["kind"] and\
+                    abs(merged[-1]["end_beat"] - seg["start_beat"]) < 4.01:
+                merged[-1]["end_beat"] = seg["end_beat"]
+            else:
+                merged.append(seg)
+        out["segments"] = merged
+        out["from_cache"] = True
+        return out
+    def _run(self, key, path, bpm, anchor_beat, anchor_time_s, deck=None):
         result = {"ready": False, "drops": [], "silences": []}
         try:
             samples, rate, decoder = decode_audio_file(path)
@@ -1470,31 +1506,40 @@ class TrackAnalyzer:
                                          anchor_beat, anchor_time_s)
                 result["decoder"] = decoder
                 if result.get("ready"):
-                    log("Análise da faixa pronta (%s): %d drop(s) e "
-                        "%d silêncio(s) prováveis."
+                    log("Mapa da faixa pronto (%s): %d drop(s), "
+                        "%d silêncio(s), %d segmento(s)."
                         % (decoder, len(result["drops"]),
-                           len(result["silences"])))
+                           len(result["silences"]),
+                           len(result.get("segments") or [])))
         except Exception as exc:
             self.last_reason = str(exc)
             log("Análise da faixa falhou (%s); seguindo sem ela." % exc)
+        grid_offset = anchor_beat - anchor_time_s * bpm / 60.0
         with self._lock:
             self._pending.discard(key)
-            self._cache[key] = result
-            while len(self._cache) > 8:
-                self._cache.pop(next(iter(self._cache)))
+            if result.get("ready"):
+                self._cache[key] = result
+                self._save_cache_locked()
             if key == self._current_key:
                 self._result = result
-    def current_result(self):
+            if deck is not None:
+                self._by_deck[deck] = (key, result)
+    def current_result(self, deck=None):
         with self._lock:
+            if deck is not None and deck in self._by_deck:
+                return self._by_deck[deck][1]
             return self._result
-    def status(self):
+    def status(self, deck=None):
         with self._lock:
-            result = self._result
-            pending = self._current_key in self._pending
+            result = self._by_deck.get(deck, (None, self._result))[1]\
+                if deck is not None else self._result
+            pending = bool(self._pending)
             reason = self.last_reason
         if result and result.get("ready"):
-            return {"ready": True, "reason": "análise pronta (%s)"
-                    % result.get("decoder", "decoder"),
+            return {"ready": True,
+                    "reason": "mapa da faixa pronto (%s%s)" % (
+                        result.get("decoder", "decoder"),
+                        ", cache" if result.get("from_cache") else ""),
                     "drops": len(result.get("drops") or []),
                     "silences": len(result.get("silences") or [])}
         if pending:
@@ -1503,6 +1548,44 @@ class TrackAnalyzer:
         return {"ready": False,
                 "reason": reason or "análise ainda não começou",
                 "drops": 0, "silences": 0}
+class LiveLearner:
+    def __init__(self):
+        self._lock = threading.Lock()
+        self._tracks = {}
+        self._cur_bar = None
+        self._cur_track = None
+    def observe(self, track_key, beatpos, energy, low):
+        if not track_key:
+            return
+        bar = int(math.floor(beatpos / 4.0))
+        with self._lock:
+            bars = self._tracks.setdefault(track_key, {})
+            acc = bars.setdefault(bar, [0.0, 0.0, 0])
+            acc[0] = max(acc[0], energy)
+            acc[1] = max(acc[1], low)
+            acc[2] += 1
+            if len(self._tracks) > 64:
+                self._tracks.pop(next(iter(self._tracks)))
+    def next_drop_beat(self, track_key, beatpos):
+        if not track_key:
+            return None
+        with self._lock:
+            bars = dict(self._tracks.get(track_key) or {})
+        cur_bar = int(math.floor(beatpos / 4.0))
+        for bar in sorted(bars):
+            if bar <= cur_bar:
+                continue
+            prev = bars.get(bar - 1)
+            if not prev:
+                continue
+            e, lo, _ = bars[bar]
+            pe, plo, _ = prev
+            if lo - plo >= 0.25 and e - pe >= 12.0:
+                return float(bar * 4)
+        return None
+    def learned_bars(self, track_key):
+        with self._lock:
+            return len(self._tracks.get(track_key) or {})
 def _deck_defaults():
     return {
         "beatpos": None, "beat_ts": 0.0, "playing": False,
@@ -1618,8 +1701,6 @@ class VdjClient:
                 pass
             self._conn = None
     def query_raw(self, script):
-        """Devolve (texto, ts_ponto_médio). Levanta VdjUnavailable em
-        falha de conexão; status HTTP ruim devolve (None, ts)."""
         path = "/query?" + urllib.parse.urlencode({"script": script})
         headers = {"Connection": "keep-alive"}
         if VDJ_PASSWORD:
@@ -1647,8 +1728,6 @@ class VdjClient:
             return (None, read_ts)
         return (body, read_ts)
     def query(self, script, parser):
-        """Query com capability cache. Devolve (valor|None, read_ts).
-        Levanta VdjUnavailable só em falha de conexão."""
         if CAPABILITIES.is_disabled(script):
             return (None, time.time())
         body, read_ts = self.query_raw(script)
@@ -1799,12 +1878,13 @@ def vdj_slow_thread():
                     with STATE.lock:
                         STATE.vdj["decks"][d]["play_query"] = value
             if is_due("time_elapsed", 3.0):
-                value, read_ts = client.query(
-                    "deck %d get_time elapsed" % deck, parse_time_s)
-                with STATE.lock:
-                    STATE.vdj["decks"][deck]["position_s"] = value
-                    if value is not None:
-                        STATE.vdj["decks"][deck]["position_ts"] = read_ts
+                for d in (deck, 2 if deck == 1 else 1):
+                    value, read_ts = client.query(
+                        "deck %d get_time elapsed" % d, parse_time_s)
+                    with STATE.lock:
+                        STATE.vdj["decks"][d]["position_s"] = value
+                        if value is not None:
+                            STATE.vdj["decks"][d]["position_ts"] = read_ts
             if is_due("time_remain", 3.0):
                 value, _ = client.query(
                     "deck %d get_time remain" % deck, parse_time_s)
@@ -1866,16 +1946,20 @@ def vdj_metadata_thread():
                                      parse_text)
             other_title, _ = client.query("deck %d get_title" % other,
                                           parse_text)
-            filepath, _ = client.query("deck %d get_filepath" % deck,
-                                       parse_text)
-            if not filepath:
-                filepath, _ = client.query(
-                    "deck %d get_loaded_song 'fullpath'" % deck,
-                    parse_text)
+            filepaths = {}
+            for d in (deck, other):
+                fp, _ = client.query("deck %d get_filepath" % d,
+                                     parse_text)
+                if not fp:
+                    fp, _ = client.query(
+                        "deck %d get_loaded_song 'fullpath'" % d,
+                        parse_text)
+                filepaths[d] = fp
             with STATE.lock:
                 STATE.vdj["decks"][deck]["title"] = title
                 STATE.vdj["decks"][deck]["artist"] = artist
-                STATE.vdj["decks"][deck]["filepath"] = filepath
+                for d in (deck, other):
+                    STATE.vdj["decks"][d]["filepath"] = filepaths[d]
                 STATE.vdj["decks"][other]["title"] = other_title
             cues = []
             for n in range(1, 9):
@@ -1896,8 +1980,6 @@ def _pip_marker_path():
     return os.path.join(os.path.dirname(os.path.abspath(__file__)),
                         ".festival_pip_attempt_v2")
 def _try_pip_install():
-    """Tenta instalar pyaudiowpatch+numpy UMA vez por dia (marcador ao
-    lado do script), em thread separada, sem travar o Bridge."""
     if NO_PIP or not sys.platform.startswith("win"):
         return False
     marker = _pip_marker_path()
@@ -1916,7 +1998,7 @@ def _try_pip_install():
     try:
         proc = subprocess.run(
             [sys.executable, "-m", "pip", "install", "--quiet",
-             "pyaudiowpatch", "numpy", "soundfile"],
+             "pyaudiowpatch", "numpy", "soundfile", "miniaudio"],
             timeout=240, capture_output=True, text=True)
         if proc.returncode == 0:
             log("Áudio: pacotes instalados; ligando a captura.")
@@ -1927,8 +2009,6 @@ def _try_pip_install():
         log("Áudio: instalação não rolou (%s); seguindo sem áudio." % exc)
     return False
 def _spectrum_band_stats(spectrum, prev_spectrum, mask):
-    """(nível RMS, fluxo positivo médio) de uma banda do espectro FFT.
-    Duck-typing numpy; testável com arrays sintéticos."""
     seg = spectrum[mask]
     if seg.size == 0:
         return (0.0, 0.0)
@@ -2154,6 +2234,7 @@ def fusion_thread():
     instruments = InstrumentEnvelopes()
     calibrator = AutoCalibrator()
     analyzer = TrackAnalyzer()
+    learner = LiveLearner()
     band_norm = AdaptiveNormalizer()
     last_logged_transition = None
     last_logged_source = None
@@ -2374,22 +2455,45 @@ def fusion_thread():
             auto_offset_ms, auto_conf = None, 0.0
         analysis = {"ready": False, "beats_to_drop": None,
                     "beats_to_silence": None, "next_drop_beat": None,
-                    "next_silence_duration_beats": None}
+                    "next_silence_duration_beats": None,
+                    "segment_now": None, "segment_next": None}
         analysis_reason = "sem VirtualDJ/faixa"
-        if source.startswith("virtualdj") and deck_info\
-                and deck_info.get("filepath") and bpm > 20.0\
-                and position_s is not None\
-                and position_s <= (total_s + 5.0 if total_s else 7200.0):
+        analysis_path = "reativo multi-sinal"
+        if source.startswith("virtualdj"):
             if now - last_analysis_request >= 2.0:
                 last_analysis_request = now
-                anchor_time = position_s
-                if playing and deck_info.get("position_ts"):
-                    anchor_time += now - deck_info["position_ts"]
-                analyzer.request(deck_info["filepath"], bpm, beatpos,
-                                 anchor_time)
+                for d in (1, 2):
+                    info = vdj["decks"].get(d) or {}
+                    if info.get("filepath") and info.get("bpm", 0) > 20\
+                            and info.get("position_s") is not None\
+                            and info.get("beatpos") is not None:
+                        anchor_time = info["position_s"]
+                        if info.get("position_ts"):
+                            anchor_time += now - info["position_ts"]
+                        anchor_beat = info["beatpos"]
+                        if info.get("playing") and info.get("beat_ts"):
+                            anchor_beat += (now - info["beat_ts"])\
+                                * info["bpm"] / 60.0
+                        analyzer.request(info["filepath"], info["bpm"],
+                                         anchor_beat, anchor_time,
+                                         deck=d)
             analysis, _strength = analysis_payload(
-                analyzer.current_result(), beatpos)
-            analysis_reason = analyzer.status()["reason"]
+                analyzer.current_result(deck=audible), beatpos)
+            analysis_reason = analyzer.status(deck=audible)["reason"]
+            if analysis["ready"]:
+                analysis_path = "mapa automático da faixa"
+        if playing and track_key:
+            learner.observe(track_key, beatpos, energy_smooth, low)
+        learned_drop = learner.next_drop_beat(track_key, beatpos)\
+            if playing else None
+        if not analysis["ready"] and learned_drop is not None:
+            analysis = dict(analysis, ready=True,
+                            next_drop_beat=learned_drop,
+                            beats_to_drop=round(
+                                max(0.0, learned_drop - beatpos), 3))
+            analysis_path = "aprendizado ao vivo (repetição)"
+            analysis_reason = ("sem mapa do arquivo; antecipando pelo "
+                               "que já tocou nesta faixa")
         if source.startswith("virtualdj") and not analysis["ready"]\
                 and analysis_reason == "sem VirtualDJ/faixa":
             if not deck_info or not deck_info.get("filepath"):
@@ -2413,6 +2517,7 @@ def fusion_thread():
             "silence_onset": max(inst["kick"], 0.85 * inst["snare"],
                                  0.70 * inst["hat"]),
             "analysis_next_drop_beat": analysis["next_drop_beat"],
+            "analysis_segment": analysis.get("segment_now"),
             "high": high,
             "flux": max(inst["kick"], inst["snare"]),
             "kick": inst["kick"],
@@ -2484,6 +2589,7 @@ def fusion_thread():
                     "bridge_version": BRIDGE_VERSION,
                     "analysis_ready": analysis["ready"],
                     "analysis_reason": analysis_reason,
+                    "analysis_path": analysis_path,
                     "disabled_verbs": CAPABILITIES.disabled_list(),
                     "audio_available": bool(audio["available"]),
                     "audio_signal": bool(audio["signal"]),
@@ -2523,8 +2629,6 @@ class Handler(BaseHTTPRequestHandler):
         self.end_headers()
         self.wfile.write(data)
     def _send_sse(self):
-        """GET /events: push ~30 Hz + imediato quando surge evento
-        novo (drop_impact etc.), heartbeat comentário a cada 10 s."""
         self.send_response(200)
         self.send_header("Content-Type", "text/event-stream; charset=utf-8")
         self._cors_headers()
