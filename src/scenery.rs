@@ -760,7 +760,6 @@ sharp: true,
 let waterfall = materials.add(StandardMaterial {
 base_color: Color::srgba(0.30, 0.42, 0.68, 0.55),
 base_color_texture: Some(fall_tex.clone()),
-emissive_texture: Some(fall_tex),
 emissive: LinearRgba::new(0.06, 0.14, 0.36, 1.0),
 unlit: true,
 alpha_mode: AlphaMode::Blend,
@@ -1032,7 +1031,6 @@ for (i, (pos, size, tex, alpha)) in nebulas.into_iter().enumerate() {
 let mat = materials.add(StandardMaterial {
 base_color: Color::srgba(1.0, 1.0, 1.0, alpha),
 base_color_texture: Some(nebula_tex[tex].clone()),
-emissive_texture: Some(nebula_tex[tex].clone()),
 emissive: LinearRgba::new(0.13, 0.10, 0.18, 1.0),
 unlit: true,
 alpha_mode: AlphaMode::Blend,
@@ -1096,7 +1094,6 @@ for (points, width, emis, phase, scroll) in ribbons {
 let mat = materials.add(StandardMaterial {
 base_color: Color::srgba(1.0, 1.0, 1.0, 0.24),
 base_color_texture: Some(aurora_tex.clone()),
-emissive_texture: Some(aurora_tex.clone()),
 emissive: LinearRgba::new(emis[0], emis[1], emis[2], 1.0),
 unlit: true,
 alpha_mode: AlphaMode::Blend,
@@ -1190,7 +1187,6 @@ let ring_tex = images.add(ring_texture());
 let ring_mat = materials.add(StandardMaterial {
 base_color: Color::srgba(1.0, 1.0, 1.0, 0.96),
 base_color_texture: Some(ring_tex.clone()),
-emissive_texture: Some(ring_tex.clone()),
 emissive: LinearRgba::new(0.42, 0.36, 0.50, 1.0),
 unlit: true,
 alpha_mode: AlphaMode::Blend,
@@ -1214,7 +1210,6 @@ Transform::from_translation(PLANET_POS)
 let veil_mat = materials.add(StandardMaterial {
 base_color: Color::srgba(0.55, 0.60, 1.0, 0.08),
 base_color_texture: Some(ring_tex.clone()),
-emissive_texture: Some(ring_tex),
 emissive: LinearRgba::new(0.14, 0.16, 0.34, 1.0),
 unlit: true,
 alpha_mode: AlphaMode::Blend,
@@ -1333,7 +1328,6 @@ let mist_tex = images.add(mist_texture());
 let mist_mat = materials.add(StandardMaterial {
 base_color: Color::srgba(1.0, 1.0, 1.0, 0.30),
 base_color_texture: Some(mist_tex.clone()),
-emissive_texture: Some(mist_tex.clone()),
 emissive: LinearRgba::new(0.050, 0.035, 0.13, 1.0),
 unlit: true,
 alpha_mode: AlphaMode::Blend,
@@ -1344,7 +1338,6 @@ double_sided: true,
 let mist_amber = materials.add(StandardMaterial {
 base_color: Color::srgba(1.0, 0.85, 0.70, 0.24),
 base_color_texture: Some(mist_tex.clone()),
-emissive_texture: Some(mist_tex),
 emissive: LinearRgba::new(0.090, 0.045, 0.012, 1.0),
 unlit: true,
 alpha_mode: AlphaMode::Blend,
