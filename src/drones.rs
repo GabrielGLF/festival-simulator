@@ -447,7 +447,7 @@ struct DroneMats {
 }
 
 #[derive(Resource)]
-struct DroneShow {
+pub(crate) struct DroneShow {
     phase: Phase,
     manual: bool,
     side: f32,
@@ -504,6 +504,15 @@ impl Default for DroneShow {
 }
 
 impl DroneShow {
+    /// Estado p/ o diretor de câmera enquadrar o enxame sem
+    /// acoplar light.rs aos internos do show: (ativo, lado, centro).
+    pub(crate) fn camera_status(&self) -> (bool, f32, Vec3) {
+        (
+            matches!(self.phase, Phase::Rising | Phase::Hold) && self.brightness > 0.03,
+            self.side,
+            self.center,
+        )
+    }
     fn rand(&mut self) -> f32 {
         let mut x = self.rng;
         x ^= x >> 12;
