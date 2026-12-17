@@ -27,12 +27,16 @@ QA.as_string().unwrap_or_default()
 }
 #[cfg(not(target_arch = "wasm32"))]
 fn qa_raw() -> String { String::new() }
+fn qa_cached() -> &'static str {
+static QA: std::sync::OnceLock<String> = std::sync::OnceLock::new();
+QA.get_or_init(qa_raw)
+}
 pub fn qa_light() -> bool {
-qa_raw().split(',').next() == Some("1")
+qa_cached().split(',').next() == Some("1")
 }
 pub fn qa_value(key: &str) -> Option<String> {
 if !qa_light() { return None; }
-qa_raw().split(',').skip(1).find_map(|part| {
+qa_cached().split(',').skip(1).find_map(|part| {
 let (k, v) = part.split_once('=')?;
 if k == key { Some(v.to_string()) } else { None }
 })
@@ -1928,10 +1932,10 @@ let led: Vec<(f32, Handle<StandardMaterial>)> = led_orders
 (
 order,
 materials.add(StandardMaterial {
-base_color: Color::BLACK,
-emissive: LinearRgba::new(2.4, 0.18, 1.35, 1.0),
+base_color: Color::linear_rgba(2.4, 0.18, 1.35, 1.0),
 reflectance: 0.0,
 perceptual_roughness: 1.0,
+unlit: true,
 ..default()
 }),
 )
@@ -1942,11 +1946,11 @@ let petal: Vec<(f32, Handle<StandardMaterial>)> = (0..5)
 (
 i as f32,
 materials.add(StandardMaterial {
-base_color: Color::BLACK,
-emissive: LinearRgba::new(2.4, 0.35, 1.7, 1.0),
-emissive_texture: Some(petal_tex.clone()),
+base_color: Color::linear_rgba(2.4, 0.35, 1.7, 1.0),
+base_color_texture: Some(petal_tex.clone()),
 reflectance: 0.0,
 perceptual_roughness: 1.0,
+unlit: true,
 ..default()
 }),
 )
@@ -1954,10 +1958,10 @@ perceptual_roughness: 1.0,
 .collect();
 let blinder = [0, 1].map(|_| {
 materials.add(StandardMaterial {
-base_color: Color::BLACK,
-emissive: LinearRgba::new(4.2, 4.0, 3.7, 1.0),
+base_color: Color::linear_rgba(4.2, 4.0, 3.7, 1.0),
 reflectance: 0.0,
 perceptual_roughness: 1.0,
+unlit: true,
 ..default()
 })
 });
@@ -2078,24 +2082,24 @@ uv_transform: bevy::math::Affine2::from_scale(Vec2::new(3.0, 1.0)),
 ..default()
 });
 let warm_bulb = materials.add(StandardMaterial {
-base_color: Color::BLACK,
-emissive: LinearRgba::new(4.4, 2.8, 1.15, 1.0),
+base_color: Color::linear_rgba(4.4, 2.8, 1.15, 1.0),
 reflectance: 0.0,
 perceptual_roughness: 1.0,
+unlit: true,
 ..default()
 });
 let window_warm = materials.add(StandardMaterial {
-base_color: Color::BLACK,
-emissive: LinearRgba::new(3.2, 1.9, 0.7, 1.0),
+base_color: Color::linear_rgba(3.2, 1.9, 0.7, 1.0),
 reflectance: 0.0,
 perceptual_roughness: 1.0,
+unlit: true,
 ..default()
 });
 let lens_mat = materials.add(StandardMaterial {
-base_color: Color::BLACK,
-emissive: LinearRgba::new(4.5, 4.7, 5.2, 1.0),
+base_color: Color::linear_rgba(4.5, 4.7, 5.2, 1.0),
 reflectance: 0.0,
 perceptual_roughness: 1.0,
+unlit: true,
 ..default()
 });
 let sky_mat = materials.add(StandardMaterial {
@@ -2140,10 +2144,10 @@ bx(&mut commands, &k, Vec3::new(0.0, 2.46, stage_z), Vec3::new(94.4, 0.12, 17.4)
 bx(&mut commands, &k, Vec3::new(0.0, 1.22, stage_z + 8.56), Vec3::new(94.2, 2.36, 0.10), &fascia_mat);
 bx(&mut commands, &k, Vec3::new(0.0, 2.50, stage_z + 8.64), Vec3::new(94.4, 0.07, 0.07), &k.alu);
 let edge_mat = materials.add(StandardMaterial {
-base_color: Color::BLACK,
-emissive: LinearRgba::new(0.0, 3.4, 4.4, 1.0),
+base_color: Color::linear_rgba(0.0, 3.4, 4.4, 1.0),
 reflectance: 0.0,
 perceptual_roughness: 1.0,
+unlit: true,
 ..default()
 });
 commands.spawn((
@@ -2177,12 +2181,12 @@ bx(&mut commands, &k, Vec3::new(0.0, 16.0, stage_z - 9.2), Vec3::new(104.0, 32.0
 bar(&mut commands, &k, Vec3::new(-52.0, 32.2, stage_z - 8.9), Vec3::new(52.0, 32.2, stage_z - 8.9), 0.07, &k.alu_dark);
 let screen_image = images.add(screen_texture());
 let screen_mat = materials.add(StandardMaterial {
-base_color: Color::BLACK,
-emissive_texture: Some(screen_image.clone()),
-emissive: LinearRgba::new(1.7, 1.7, 1.7, 1.0),
+base_color: Color::linear_rgba(1.7, 1.7, 1.7, 1.0),
+base_color_texture: Some(screen_image.clone()),
 reflectance: 0.0,
 perceptual_roughness: 1.0,
 fog_enabled: false,
+unlit: true,
 ..default()
 });
 for sx in [-20.0f32, -10.0, 0.0, 10.0, 20.0] {
@@ -2509,12 +2513,12 @@ bar(&mut commands, &k, Vec3::new(sx, 31.2, stage_z - 1.6), Vec3::new(sx, 34.9, s
 }
 let sign_tex = images.add(sign_texture());
 let sign_mat = materials.add(StandardMaterial {
-base_color: Color::BLACK,
-emissive_texture: Some(sign_tex),
-emissive: LinearRgba::new(2.1, 1.9, 1.5, 1.0),
+base_color: Color::linear_rgba(2.1, 1.9, 1.5, 1.0),
+base_color_texture: Some(sign_tex),
 reflectance: 0.0,
 perceptual_roughness: 1.0,
 fog_enabled: false,
+unlit: true,
 ..default()
 });
 bx(&mut commands, &k, Vec3::new(0.0, 35.9, stage_z + 1.62), Vec3::new(33.0, 4.0, 0.35), &k.alu_dark);
@@ -2551,11 +2555,11 @@ for (dist, w, h, order) in layers {
 let rot = Quat::from_rotation_y(side * -0.38);
 let center = Vec3::new(side * dist, h / 2.0 + 1.2, stage_z + 1.0);
 let wing_mat = materials.add(StandardMaterial {
-base_color: Color::BLACK,
-emissive_texture: Some(wing_tex.clone()),
-emissive: LinearRgba::new(2.6, 0.22, 1.45, 1.0),
+base_color: Color::linear_rgba(2.6, 0.22, 1.45, 1.0),
+base_color_texture: Some(wing_tex.clone()),
 reflectance: 0.0,
 perceptual_roughness: 1.0,
+unlit: true,
 ..default()
 });
 bxr(&mut commands, &k, center - rot * Vec3::new(0.0, 0.0, 0.16), Vec3::new(w + 0.35, h + 0.35, 0.4), &k.alu_dark, rot);
@@ -2747,11 +2751,11 @@ bx(&mut commands, &k, Vec3::new(0.0, 2.82, stage_z + 5.1), Vec3::new(7.8, 0.14, 
 bx(&mut commands, &k, Vec3::new(0.0, 3.31, stage_z + 5.94), Vec3::new(7.3, 1.02, 0.10), &k.alu_dark);
 let booth_sign_image = images.add(make_image(1024, 128, |_, _| [0, 0, 0, 255]));
 let booth_front_mat = materials.add(StandardMaterial {
-base_color: Color::BLACK,
-emissive_texture: Some(booth_sign_image.clone()),
-emissive: LinearRgba::new(1.6, 1.6, 1.6, 1.0),
+base_color: Color::linear_rgba(1.6, 1.6, 1.6, 1.0),
+base_color_texture: Some(booth_sign_image.clone()),
 reflectance: 0.0,
 perceptual_roughness: 1.0,
+unlit: true,
 ..default()
 });
 commands.spawn((
@@ -2764,28 +2768,28 @@ let pad_mats: Vec<Handle<StandardMaterial>> = [(0.15, 3.2, 4.0), (4.2, 0.7, 2.6)
 .iter()
 .map(|&(r, g, b)| {
 materials.add(StandardMaterial {
-base_color: Color::BLACK,
-emissive: LinearRgba::new(r, g, b, 1.0),
+base_color: Color::linear_rgba(r, g, b, 1.0),
 reflectance: 0.0,
 perceptual_roughness: 1.0,
+unlit: true,
 ..default()
 })
 })
 .collect();
 let display_a = materials.add(StandardMaterial {
-base_color: Color::BLACK,
-emissive_texture: Some(images.add(display_texture(1, false))),
-emissive: LinearRgba::new(2.6, 2.6, 2.6, 1.0),
+base_color: Color::linear_rgba(2.6, 2.6, 2.6, 1.0),
+base_color_texture: Some(images.add(display_texture(1, false))),
 reflectance: 0.0,
 perceptual_roughness: 1.0,
+unlit: true,
 ..default()
 });
 let display_b = materials.add(StandardMaterial {
-base_color: Color::BLACK,
-emissive_texture: Some(images.add(display_texture(7, true))),
-emissive: LinearRgba::new(2.6, 2.6, 2.6, 1.0),
+base_color: Color::linear_rgba(2.6, 2.6, 2.6, 1.0),
+base_color_texture: Some(images.add(display_texture(7, true))),
 reflectance: 0.0,
 perceptual_roughness: 1.0,
+unlit: true,
 ..default()
 });
 let jog_profile: [(f32, f32); 7] = [
@@ -3367,10 +3371,10 @@ Transform::from_xyz(px - side * 1.35, 8.6, pz).with_scale(Vec3::new(3.1, 1.9, 0.
 let bulb_mats: Vec<Handle<StandardMaterial>> = (0..8)
 .map(|_| {
 materials.add(StandardMaterial {
-base_color: Color::BLACK,
-emissive: LinearRgba::new(4.2, 2.9, 1.1, 1.0),
+base_color: Color::linear_rgba(4.2, 2.9, 1.1, 1.0),
 reflectance: 0.0,
 perceptual_roughness: 1.0,
+unlit: true,
 ..default()
 })
 })
@@ -3411,10 +3415,10 @@ Transform::from_xyz(x, y - 0.08, z).with_scale(Vec3::splat(0.27)),
 }
 let wheel_center = Vec3::new(58.0, 17.0, -78.0);
 let rim_mat = materials.add(StandardMaterial {
-base_color: Color::BLACK,
-emissive: LinearRgba::new(2.6, 0.9, 3.8, 1.0),
+base_color: Color::linear_rgba(2.6, 0.9, 3.8, 1.0),
 reflectance: 0.0,
 perceptual_roughness: 1.0,
+unlit: true,
 ..default()
 });
 for side in [-1.0f32, 1.0] {
@@ -3544,7 +3548,7 @@ mat: &Handle<StandardMaterial>,
 e: LinearRgba,
 ) {
 if let Some(m) = materials.get(mat) {
-let c = m.emissive;
+let c = m.base_color.to_linear();
 if (c.red - e.red).abs() <= 0.002
 && (c.green - e.green).abs() <= 0.002
 && (c.blue - e.blue).abs() <= 0.002
@@ -3554,7 +3558,7 @@ return;
 }
 }
 if let Some(mut m) = materials.get_mut(mat) {
-m.emissive = e;
+m.base_color = Color::linear_rgba(e.red, e.green, e.blue, e.alpha);
 }
 }
 fn dedupe_pulse_mats(
@@ -3708,7 +3712,7 @@ let floor = floor
 * match music.silence_stage { 2 => 0.06, 1 => 0.35, _ => 1.0 }
 * (0.30 + 0.70 * music.hand.deck_k());
 if let Some(m) = materials.get(&led.mat) {
-let e = m.emissive;
+let e = m.base_color.to_linear();
 let peak = e.red.max(e.green).max(e.blue);
 if peak > 0.001 {
 let target = floor + peak * scale;
