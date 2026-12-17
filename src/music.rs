@@ -253,6 +253,9 @@ last_blackout_for: f32,
 last_silence_for: f32,
 analysis_beats_to_drop: Option<f32>,
 analysis_next_drop_beat: Option<f32>,
+frame_ms: [f32; 600],
+frame_ms_len: usize,
+frame_ms_pos: usize,
 }
 impl Default for Music {
 fn default() -> Self {
@@ -339,6 +342,9 @@ last_blackout_for: -1000.0,
 last_silence_for: -1000.0,
 analysis_beats_to_drop: None,
 analysis_next_drop_beat: None,
+frame_ms: [0.0; 600],
+frame_ms_len: 0,
+frame_ms_pos: 0,
 }
 }
 }
@@ -1344,12 +1350,48 @@ match quality {
 _ => "demo",
 }
 }
+fn fps_stats(music: &Music) -> (f32, f32, f32, f32) {
+let n = music.frame_ms_len;
+if n == 0 {
+return (0.0, 0.0, 0.0, 0.0);
+}
+let frames = &music.frame_ms[..n];
+let avg_ms = frames.iter().sum::<f32>() / n as f32;
+let worst = frames.iter().copied().fold(0.0f32, f32::max);
+let k = ((n as f32 * 0.01).ceil() as usize).max(1);
+let mut slow_sum = 0.0f32;
+let mut slow_n = 0usize;
+let mut threshold = 100.0f32;
+while slow_n < k && threshold > 0.0 {
+for &ms in frames {
+if ms >= threshold && ms < threshold + 0.5 && slow_n < k {
+slow_sum += ms;
+slow_n += 1;
+}
+}
+threshold -= 0.5;
+}
+let low_ms = if slow_n > 0 { slow_sum / slow_n as f32 } else { avg_ms };
+(
+if avg_ms > 0.0 { 1000.0 / avg_ms } else { 0.0 },
+if low_ms > 0.0 { 1000.0 / low_ms } else { 0.0 },
+avg_ms,
+worst,
+)
+}
 fn push_hud(
 time: Res<Time>,
 mut music: ResMut<Music>,
 mut last_state: Local<String>,
 mut last_silence: Local<u8>,
 ) {
+let dt_ms = time.delta_secs() * 1000.0;
+if dt_ms > 0.0 && dt_ms < 250.0 {
+let pos = music.frame_ms_pos;
+music.frame_ms[pos] = dt_ms;
+music.frame_ms_pos = (pos + 1) % music.frame_ms.len();
+music.frame_ms_len = (music.frame_ms_len + 1).min(music.frame_ms.len());
+}
 music.hud_timer -= time.delta_secs();
 let state_changed = *last_state != music.musical_state
 || *last_silence != music.silence_stage;
@@ -1380,8 +1422,10 @@ let json = serde_json::json!({
 "auto_offset": music.auto_suggestion().map(|v| v.round()),
 "diag_on": music.diag_on,
 "diag": if music.diag_on {
+let (fps, fps_low, avg_ms, worst_ms) = fps_stats(&music);
 format!(
-"DIAGNÓSTICO (D fecha)\nBridge {} · {} · {}\nestado {} — {}\núltima: {}\nenergia {:.0} low {:.2} mid {:.2} high {:.2} trend {}\ndrop: fonte {} conf {:.2} score {:.2} em {:?} beats\ncaminho: {} · análise {}: {}\náudio: {} ({})\nverbos desligados: {}\noffset {} ms · auto {:?} conf {:.2}",
+"DIAGNÓSTICO (D fecha)\nFPS {:.0} · 1% low {:.0} · frame {:.1} ms · pior {:.0} ms (últimos ~10 s)\nBridge {} · {} · {}\nestado {} — {}\núltima: {}\nenergia {:.0} low {:.2} mid {:.2} high {:.2} trend {}\ndrop: fonte {} conf {:.2} score {:.2} em {:?} beats\ncaminho: {} · análise {}: {}\náudio: {} ({})\nverbos desligados: {}\noffset {} ms · auto {:?} conf {:.2}",
+fps, fps_low, avg_ms, worst_ms,
 if music.bridge_version.is_empty() { "?" } else { &music.bridge_version },
 music.source, music.signal_quality,
 music.musical_state, music.state_reason,
