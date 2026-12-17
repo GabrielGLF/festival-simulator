@@ -5,7 +5,21 @@ entardecer/noite) que, nas próximas fases, reagirá à música do Gabriel
 no VirtualDJ: público chegando, luzes sincronizadas, hype subindo e
 descendo com o set.
 
-**Estado atual: Fase 19 — multidão impostora, zero NPC 3D**
+**Estado atual: Fase 20 — fusão até o orçamento de performance**
+(docs/PERFORMANCE.md; Gabriel mediu FPS 16/63,2 ms a 1920x945
+após a Fase 19, provando que multidão/resolução não eram o
+gargalo): transparente aditivo não faz batching no Bevy, então
+tudo que brilhava em massa virou mesh dinâmico fundido — buraco
+negro 2.640 entidades/2.638 draws -> 24/22 (5 meshes de
+partículas + poeira fundida), drones+sparks 880 -> 7 draws,
+rig de luz 1.619 entidades/383 materiais/~290-480 draws ->
+100/60/~68 (motes, halos, confete e faíscas fundidos, cor de
+vértice exata), estático de cenário/mainstage fundido por
+material com cull de verso nas camadas planas. Mesma imagem,
+mesmas contagens visuais. Diagnóstico **D** agora mostra
+entidades visíveis, draws estimados (transparentes separados)
+e CPU do update. Luzes reais mantidas em 16: reduzir mudaria a
+imagem. Fase anterior: **Fase 19 — multidão impostora, zero NPC 3D**
 (o Gabriel mediu 13 FPS no demo e pediu eliminar 100% dos
 modelos de pessoa sem esvaziar a pista): ~2.600 silhuetas
 procedurais em atlas (8 variantes de corpo, braços erguidos,
