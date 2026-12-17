@@ -575,8 +575,8 @@ ScreenFamily::Idle => &["FESTIVAL", "GABRIEL", "NOITE"],
 ScreenFamily::Groove => &["GABRIEL", "FESTIVAL", "GROOVE", "NOITE"],
 };
 let word = words[ctx.slot.rem_euclid(words.len() as i64) as usize];
-let sx = cols as f32 * 0.92 / (word.len() * 6 - 1) as f32;
-let sy = (sx * 1.3).min(rows as f32 / 8.5);
+let sx = cols as f32 * 0.985 / (word.len() * 6 - 1) as f32;
+let sy = (sx * 1.45).min(rows as f32 / 7.35);
 let text_w = ((word.len() * 6 - 1) as f32 * sx) as usize;
 let text_h = (7.0 * sy) as usize;
 let x0 = cols.saturating_sub(text_w) / 2;
@@ -626,12 +626,22 @@ let u = (cx as f32 + 0.5) / cols as f32;
 let dx = (u - 0.5) * aspect;
 let p = pcol[cx];
 let a = accent;
-let bg = mul3(p, 0.07);
+let lattice = ((dx * 1.35 + dy * 2.1) * 2.6 - ctx.beat * 0.12).fract();
+let mut bg = mix3(mul3(p, 0.13), mul3(a, 0.10), v);
+if lattice < 0.10 {
+bg = mul3(a, 0.20 + 0.10 * ctx.kick);
+}
+if cx % 5 == 2 && cy % 5 == 2 {
+bg = mul3(a, 0.24 + 0.22 * inst.hat);
+}
+if cx == 0 || cy == 0 || cx + 1 == cols || cy + 1 == rows {
+bg = mul3(a, 0.34 + 0.30 * ctx.kick);
+}
 let r = (dx * dx + dy * dy).sqrt();
 let c: [f32; 3] = match program {
 usize::MAX => {
-let d = dx.abs() * 1.05 + (dy + 0.02).abs();
-if (d - 0.42).abs() < 0.016 {
+let d = dx.abs() * 0.58 + (dy + 0.02).abs();
+if (d - 0.46).abs() < 0.018 {
 mul3(p, 0.30)
 } else if cx % 3 == 0 && cy % 3 == 0 {
 mul3(a, 0.05)
@@ -648,13 +658,13 @@ _ => 0.0,
 let radius = (0.40 + 0.045 * ctx.kick + 0.04 * ctx.low
 + 0.03 * inst.bass + state_k
 + if ctx.fam == ScreenFamily::Drop { 0.05 } else { 0.0 })
-.min(0.48);
-let d = dx.abs() * 1.05 + (dy + 0.02).abs();
+.min(0.54);
+let d = dx.abs() * 0.58 + (dy + 0.02).abs();
 let mut c = bg;
 if cx % 4 == 2 && cy % 4 == 2 {
 c = mul3(a, 0.12 + 0.25 * ctx.high + 0.35 * inst.hat);
 }
-if d > radius + 0.04 && d < 0.78 {
+if d > radius + 0.04 && d < 1.08 {
 let ring = (d * 7.0 - ctx.beat * 0.5).fract();
 if ring < 0.10 {
 c = mul3(a, 0.16 + 0.20 * ctx.kick);
@@ -696,8 +706,8 @@ c
 1 => {
 let bi = ((u * 24.0).floor() as usize).min(23);
 let frac = (u * 24.0).fract();
-let base = 0.94;
-let top = base - bars[bi] * 0.84;
+let base = 0.985;
+let top = base - bars[bi] * 0.955;
 let mut c = bg;
 if frac < 0.08 {
 c = mul3(p, 0.14);
@@ -723,8 +733,8 @@ c = mul3(a, 0.45 + 0.55 * ctx.kick);
 c
 }
 2 => {
-let amp = 0.09 + 0.15 * ctx.low + 0.09 * inst.kick
-+ 0.05 * ctx.energy;
+let amp = 0.24 + 0.20 * ctx.low + 0.10 * inst.kick
++ 0.08 * ctx.energy;
 let wave = |uu: f32, ph: f32| {
 0.5 + amp * (uu * 12.57 - ctx.beat * PI + ph).sin()
 + amp * 0.45 * ctx.mid
@@ -754,14 +764,26 @@ c = a;
 } else if (v - wy).abs() < 0.065 {
 c = p;
 }
+let top_wave = wy - 0.46;
+let bot_wave = wy + 0.46;
+if (v - top_wave).abs() < 0.026 || (v - bot_wave).abs() < 0.026 {
+c = mul3(a, 0.72);
+} else if (v - top_wave).abs() < 0.050
+|| (v - bot_wave).abs() < 0.050
+{
+c = mul3(p, 0.72);
+}
+if v < 0.035 || v > 0.965 {
+c = mul3(a, 0.55 + 0.35 * ctx.kick);
+}
 c
 }
 3 => {
 let rect = ctx.slot.rem_euclid(2) == 1;
 let m = if rect {
-(dx.abs() * 0.55).max(dy.abs())
+(dx.abs() * 0.34).max(dy.abs())
 } else {
-r
+((dx * 0.58).powi(2) + dy.powi(2)).sqrt()
 };
 let dir = if ctx.fam == ScreenFamily::Build { 1.0 } else { -1.0 };
 let phase = m * 6.5 + dir * ctx.beat * 0.55 * ctx.speed;
@@ -776,7 +798,7 @@ match idx.rem_euclid(3) {
 _ => mul3(a, 0.88),
 }
 };
-if m > 0.66 {
+if m > 0.78 {
 c = mul3(c, 0.72);
 }
 if m < 0.065 + 0.035 * ctx.kick {
@@ -786,8 +808,8 @@ c
 }
 4 => {
 let beat_i = ctx.beat.floor() as i64;
-let bx = (u * 8.0).floor() as i64;
-let by = (v * 4.0).floor() as i64;
+let bx = (u * 12.0).floor() as i64;
+let by = (v * 5.0).floor() as i64;
 let snare_flip = if inst.snare > 0.6 { 1 } else { 0 };
 let parity = (bx + by + beat_i + snare_flip).rem_euclid(2);
 let mut c = if parity == 0 {
@@ -798,7 +820,7 @@ mul3(p, 0.10)
 if (bx + 2 * by + beat_i / 2).rem_euclid(7) == 0 && parity == 0 {
 c = a;
 }
-if (u * 8.0).fract() < 0.055 || (v * 4.0).fract() < 0.09 {
+if (u * 12.0).fract() < 0.045 || (v * 5.0).fract() < 0.075 {
 c = [0.0, 0.0, 0.0];
 }
 if r < 0.15 + 0.03 * ctx.kick {
@@ -824,14 +846,14 @@ bg
 }
 }
 6 => {
-let sun_r = 0.27 + 0.04 * ctx.low + 0.03 * ctx.kick;
-let sd = (dx * dx + (dy - 0.02) * (dy - 0.02)).sqrt();
+let sun_r = 0.40 + 0.05 * ctx.low + 0.03 * ctx.kick;
+let sd = ((dx * 0.58).powi(2) + (dy - 0.02).powi(2)).sqrt();
 let mut c = bg;
-if v < 0.55 && hash2(cx as i32, cy as i32, 91) > 0.965 {
+if v < 0.72 && hash2(cx as i32, cy as i32, 91) > 0.955 {
 c = mul3(a, 0.25 + 0.45 * inst.hat);
 }
-if v > 0.76 {
-let gy = v - 0.76;
+if v > 0.72 {
+let gy = v - 0.72;
 let hline = (gy.sqrt() * 7.0 - ctx.beat * 0.5)
 .fract()
 < 0.30;
@@ -854,7 +876,7 @@ p
 a
 };
 }
-if (v - 0.76).abs() < 0.010 {
+if (v - 0.72).abs() < 0.010 {
 c = a; // linha do horizonte
 }
 c
@@ -862,9 +884,10 @@ c
 7 => {
 let ang = dy.atan2(dx) / (2.0 * PI) + 0.5;
 let idx = (ang * 16.0).floor() as i64 + ctx.beat.floor() as i64;
-let reach = 0.48 + 0.22 * ctx.energy + 0.10 * ctx.kick;
+let reach = 0.72 + 0.28 * ctx.energy + 0.12 * ctx.kick;
+let er = ((dx * 0.58).powi(2) + dy.powi(2)).sqrt();
 let mut c = bg;
-if r < reach {
+if er < reach {
 c = if idx.rem_euclid(4) == 0 {
 a
 } else if idx.rem_euclid(2) == 0 {
@@ -873,7 +896,7 @@ p
 mul3(p, 0.12)
 };
 }
-if (r - reach).abs() < 0.018 {
+if (er - reach).abs() < 0.018 {
 c = a;
 }
 if r < 0.10 + 0.04 * ctx.kick {
@@ -884,10 +907,10 @@ c = [0.0, 0.0, 0.0];
 c
 }
 8 => {
-let mut c = mul3(p, 0.045);
+let mut c = bg;
 for line in [CONST_A.as_slice(), CONST_B.as_slice()] {
 for w in line.windows(2) {
-if seg_dist(dx, dy, w[0].0, w[0].1, w[1].0, w[1].1)
+if seg_dist(dx * 0.62, dy, w[0].0, w[0].1, w[1].0, w[1].1)
 < 0.011
 {
 c = mul3(p, 0.50);
@@ -902,13 +925,13 @@ let star = mix3(a, [1.0, 1.0, 1.0], 0.30);
 c = mul3(star, (0.25 + 0.75 * tw) * (0.55 + 0.45 * inst.hat));
 }
 for (nx, ny) in CONST_A.iter().chain(CONST_B.iter()) {
-if (dx - nx).abs() < 0.016 && (dy - ny).abs() < 0.055
-|| (dy - ny).abs() < 0.016 && (dx - nx).abs() < 0.055
+if (dx * 0.62 - nx).abs() < 0.016 && (dy - ny).abs() < 0.055
+|| (dy - ny).abs() < 0.016 && (dx * 0.62 - nx).abs() < 0.055
 {
 c = a;
 }
 }
-let moon = ((dx - 0.74) * (dx - 0.74)
+let moon = ((dx * 0.62 - 0.82) * (dx * 0.62 - 0.82)
 + (dy + 0.33) * (dy + 0.33))
 .sqrt();
 if (moon - 0.085).abs() < 0.015 {
@@ -957,16 +980,17 @@ let level = if music.playing {
 } else {
 0.35 + 0.25 * (sector as f32 * 0.7 + ctx.beat).sin().abs()
 };
-let inner = 0.15;
-let outer = inner + level * 0.43;
+let inner = 0.13;
+let outer = inner + level * 0.66;
+let er = ((dx * 0.58).powi(2) + dy.powi(2)).sqrt();
 let mut c = bg;
 if cx % 6 == 3 && cy % 6 == 3 {
 c = mul3(a, 0.10 + 0.20 * inst.hat);
 }
-if frac > 0.22 && r >= inner && r <= outer {
-c = if r > outer - 0.05 { a } else { p };
+if frac > 0.22 && er >= inner && er <= outer {
+c = if er > outer - 0.05 { a } else { p };
 }
-if (r - inner).abs() < 0.014 {
+if (er - inner).abs() < 0.014 {
 c = mul3(a, 0.70);
 }
 if r < 0.105 + 0.04 * ctx.kick {
@@ -980,13 +1004,13 @@ let mut c = bg;
 if cx % 6 == 3 && cy % 6 == 3 {
 c = mul3(a, 0.08 + 0.18 * inst.hat);
 }
-let d = dx.abs() * 1.05 + dy.abs();
-if (d - (0.27 + 0.04 * ctx.kick)).abs() < 0.020 {
+let d = dx.abs() * 0.58 + dy.abs();
+if (d - (0.40 + 0.04 * ctx.kick)).abs() < 0.022 {
 c = a;
-} else if d < 0.27 {
+} else if d < 0.40 {
 c = mul3(p, 0.16 + 0.20 * ctx.kick);
 }
-if e == 1 || e == 4 || e == 7 {
+if e == 0 || e == 3 || e == 6 || e == 10 {
 let head = (ctx.beat * 0.25 * ctx.speed
 + if inst.snare > 0.6 { 0.125 } else { 0.0 })
 .fract();
@@ -2207,14 +2231,14 @@ ScreenMat {
 mat: screen_mat,
 image: screen_image,
 },
-Transform::from_xyz(0.0, 15.2, stage_z - 1.72).with_scale(Vec3::new(40.4, 17.4, 0.18)),
+Transform::from_xyz(0.0, 15.2, stage_z - 1.72).with_scale(Vec3::new(41.2, 18.2, 0.18)),
 ));
-let screen_overlay = overlay_mat(&mut materials, &overlay_tex, Vec2::new(10.1, 4.35));
-bx(&mut commands, &k, Vec3::new(0.0, 15.2, stage_z - 1.60), Vec3::new(40.4, 17.4, 0.03), &screen_overlay);
-led_bx(&mut commands, &k, Vec3::new(0.0, 24.62, stage_z - 1.55), Vec3::new(41.8, 0.20, 0.08), 2.0, Quat::IDENTITY);
-led_bx(&mut commands, &k, Vec3::new(0.0, 5.78, stage_z - 1.55), Vec3::new(41.8, 0.20, 0.08), 2.0, Quat::IDENTITY);
-led_bx(&mut commands, &k, Vec3::new(-20.92, 15.2, stage_z - 1.55), Vec3::new(0.20, 18.8, 0.08), 2.0, Quat::IDENTITY);
-led_bx(&mut commands, &k, Vec3::new(20.92, 15.2, stage_z - 1.55), Vec3::new(0.20, 18.8, 0.08), 2.0, Quat::IDENTITY);
+let screen_overlay = overlay_mat(&mut materials, &overlay_tex, Vec2::new(10.3, 4.55));
+bx(&mut commands, &k, Vec3::new(0.0, 15.2, stage_z - 1.60), Vec3::new(41.2, 18.2, 0.03), &screen_overlay);
+led_bx(&mut commands, &k, Vec3::new(0.0, 24.38, stage_z - 1.55), Vec3::new(41.5, 0.26, 0.08), 2.0, Quat::IDENTITY);
+led_bx(&mut commands, &k, Vec3::new(0.0, 6.02, stage_z - 1.55), Vec3::new(41.5, 0.26, 0.08), 2.0, Quat::IDENTITY);
+led_bx(&mut commands, &k, Vec3::new(-20.68, 15.2, stage_z - 1.55), Vec3::new(0.26, 18.6, 0.08), 2.0, Quat::IDENTITY);
+led_bx(&mut commands, &k, Vec3::new(20.68, 15.2, stage_z - 1.55), Vec3::new(0.26, 18.6, 0.08), 2.0, Quat::IDENTITY);
 for side in [-1.0f32, 1.0] {
 bx(&mut commands, &k, Vec3::new(side * 21.6, 15.0, stage_z - 1.9), Vec3::new(1.8, 20.4, 0.35), &k.fabric);
 }
@@ -2525,7 +2549,7 @@ bx(&mut commands, &k, Vec3::new(0.0, 35.9, stage_z + 1.62), Vec3::new(33.0, 4.0,
 commands.spawn((
 Mesh3d(k.bx.clone()),
 MeshMaterial3d(sign_mat),
-Transform::from_xyz(0.0, 35.9, stage_z + 1.86).with_scale(Vec3::new(32.2, 3.65, 0.12)),
+Transform::from_xyz(0.0, 35.9, stage_z + 1.86).with_scale(Vec3::new(32.8, 3.86, 0.12)),
 ));
 led_bx(&mut commands, &k, Vec3::new(0.0, 37.98, stage_z + 1.92), Vec3::new(33.0, 0.18, 0.08), 2.0, Quat::IDENTITY);
 led_bx(&mut commands, &k, Vec3::new(0.0, 33.82, stage_z + 1.92), Vec3::new(33.0, 0.18, 0.08), 2.0, Quat::IDENTITY);
@@ -2545,7 +2569,7 @@ bar(&mut commands, &k, Vec3::new(x, 31.4, stage_z - 4.6), Vec3::new(x, 30.65, st
 ball(&mut commands, &k, Vec3::new(x, 30.5, stage_z - 4.6), 0.16, &warm_bulb);
 }
 let wing_tex = images.add(wing_texture());
-let wing_overlay = overlay_mat(&mut materials, &overlay_tex, Vec2::new(2.0, 4.0));
+let wing_overlay = overlay_mat(&mut materials, &overlay_tex, Vec2::new(2.4, 6.2));
 for side in [-1.0f32, 1.0] {
 let layers = [
 (41.0f32, 9.5f32, 25.0f32, if side < 0.0 { 0.5 } else { 3.5 }),
@@ -2762,7 +2786,7 @@ commands.spawn((
 Mesh3d(k.bx.clone()),
 MeshMaterial3d(booth_front_mat.clone()),
 BoothSign { mat: booth_front_mat, image: booth_sign_image },
-Transform::from_xyz(0.0, 3.31, stage_z + 6.02).with_scale(Vec3::new(7.05, 0.88, 0.06)),
+Transform::from_xyz(0.0, 3.31, stage_z + 6.02).with_scale(Vec3::new(7.24, 0.96, 0.06)),
 ));
 let pad_mats: Vec<Handle<StandardMaterial>> = [(0.15, 3.2, 4.0), (4.2, 0.7, 2.6), (4.2, 2.4, 0.4), (0.6, 3.8, 1.4)]
 .iter()
