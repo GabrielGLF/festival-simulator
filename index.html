@@ -81,7 +81,7 @@
   <div class="auto" id="hud-auto" style="display:none"></div>
   <div class="src" id="hud-extra"></div>
   <div class="src" id="hud-offset"></div>
-  <div class="src" style="opacity:.55">teclas 1-4 preset · <b>5/P</b> modo Pirâmide · C câmera · V ângulo · <b>H</b> esconde/mostra HUD<br>
+  <div class="src" style="opacity:.55">teclas 1-4 preset · C câmera · V ângulo · <b>H</b> esconde/mostra HUD<br>
   <b>D</b> diagnóstico · luz antes do kick? <b>]</b> atrasa · depois? <b>[</b> adianta · <b>0</b> zera · <b>A</b> aplica sincronia automática</div>
 </div>
 <button id="hud-toggle" type="button" aria-pressed="false"
@@ -107,13 +107,9 @@
   })();
 </script>
 <script>
-  // Modo visual inicial por URL (?mode=piramide), lido pelo jogo.
+  // Parametro ?qa= da URL, lido pelo jogo.
   window.__festivalQa = (function () {
     try { return new URLSearchParams(location.search).get('qa') || ''; }
-    catch (e) { return ''; }
-  })();
-  window.__festivalStartMode = (function () {
-    try { return new URLSearchParams(location.search).get('mode') || ''; }
     catch (e) { return ''; }
   })();
   // Calibracao fina de sincronia (teclas [ ] 0 no jogo), persistida.
