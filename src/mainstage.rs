@@ -207,10 +207,10 @@ gold: pbr(&mut materials, 0.62, 0.44, 0.16, 0.95, 0.34),
 brass: pbr(&mut materials, 0.45, 0.32, 0.14, 0.9, 0.42),
 alu: pbr(&mut materials, 0.36, 0.38, 0.44, 0.9, 0.42),
 warm: materials.add(StandardMaterial {
-base_color: Color::BLACK,
-emissive: LinearRgba::new(4.2, 2.7, 1.1, 1.0),
+base_color: Color::linear_rgba(4.2, 2.7, 1.1, 1.0),
 reflectance: 0.0,
 perceptual_roughness: 1.0,
+unlit: true,
 ..default()
 }),
 led: led_orders
@@ -219,10 +219,10 @@ led: led_orders
 (
 order,
 materials.add(StandardMaterial {
-base_color: Color::BLACK,
-emissive: LinearRgba::new(2.4, 0.18, 1.35, 1.0),
+base_color: Color::linear_rgba(2.4, 0.18, 1.35, 1.0),
 reflectance: 0.0,
 perceptual_roughness: 1.0,
+unlit: true,
 ..default()
 }),
 )
@@ -346,11 +346,11 @@ bx(&mut commands, &k, Vec3::new(tx, y, stage_z + 1.42), Vec3::new(4.9, 0.34, 0.1
 ball(&mut commands, &k, Vec3::new(tx, y, stage_z + 1.62), 0.20, &k.warm);
 }
 let neb_mat = materials.add(StandardMaterial {
-base_color: Color::BLACK,
-emissive_texture: Some(if side < 0.0 { nebula_a.clone() } else { nebula_b.clone() }),
-emissive: LinearRgba::new(2.2, 0.55, 1.9, 1.0),
+base_color: Color::linear_rgba(2.2, 0.55, 1.9, 1.0),
+base_color_texture: Some(if side < 0.0 { nebula_a.clone() } else { nebula_b.clone() }),
 reflectance: 0.0,
 perceptual_roughness: 1.0,
+unlit: true,
 ..default()
 });
 commands.spawn((
