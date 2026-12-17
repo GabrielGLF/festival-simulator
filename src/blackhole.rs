@@ -496,12 +496,9 @@ mesh_from(positions, uvs, indices)
 }
 fn additive(tex: Option<Handle<Image>>) -> StandardMaterial {
 StandardMaterial {
-base_color: Color::srgba(0.0, 0.0, 0.0, 1.0),
-base_color_texture: tex.clone(),
-emissive_texture: tex,
-emissive: LinearRgba::new(1.0, 1.0, 1.0, 1.0),
-perceptual_roughness: 1.0,
-reflectance: 0.0,
+base_color: Color::linear_rgba(1.0, 1.0, 1.0, 1.0),
+base_color_texture: tex,
+unlit: true,
 alpha_mode: AlphaMode::Add,
 cull_mode: None,
 double_sided: true,
@@ -525,12 +522,9 @@ let jet_tex = images.add(jet_texture());
 let backdrop_tex = images.add(backdrop_texture());
 let mats = BhMats {
 backdrop: materials.add(StandardMaterial {
-base_color: Color::srgba(0.0, 0.0, 0.0, 1.0),
-base_color_texture: Some(backdrop_tex.clone()),
-emissive_texture: Some(backdrop_tex),
-emissive: LinearRgba::new(0.52, 0.52, 0.58, 1.0),
-perceptual_roughness: 1.0,
-reflectance: 0.0,
+base_color: Color::linear_rgba(0.52, 0.52, 0.58, 1.0),
+base_color_texture: Some(backdrop_tex),
+unlit: true,
 alpha_mode: AlphaMode::Blend,
 cull_mode: None,
 double_sided: true,
@@ -823,8 +817,17 @@ let set = |materials: &mut Assets<StandardMaterial>,
 h: &Handle<StandardMaterial>,
 c: [f32; 3],
 k: f32| {
+let target = [c[0] * k, c[1] * k, c[2] * k];
+let changed = materials.get(h).map(|m| {
+let cur = m.base_color.to_linear();
+(target[0] - cur.red).abs() > 0.0015
+|| (target[1] - cur.green).abs() > 0.0015
+|| (target[2] - cur.blue).abs() > 0.0015
+}).unwrap_or(false);
+if changed {
 if let Some(mut m) = materials.get_mut(h) {
-m.emissive = LinearRgba::new(c[0] * k, c[1] * k, c[2] * k, 1.0);
+m.base_color = Color::linear_rgba(target[0], target[1], target[2], 1.0);
+}
 }
 };
 set(
@@ -879,7 +882,7 @@ tr.scale = bp.base * (1.0 + bp.amp * pulse_s * bright_k.min(1.4));
 for (mut pt, mut tr) in &mut particles {
 match pt.kind {
 0 => {
-let om = 52.0 / pt.r.powf(1.5) * speed_k;
+let om = 52.0 / (pt.r * pt.r.sqrt()) * speed_k;
 pt.ang -= om * dt;
 pt.r -= dt * speed_k * (0.16 + 8.5 / pt.r);
 if pt.r < DISK_IN + 0.35 {
@@ -889,8 +892,8 @@ pt.ang = pt.seed * TAU + t * 0.11;
 let heat = 1.0 + (DISK_OUT - pt.r) / DISK_OUT * 0.85;
 let stretch = 1.6 + 110.0 / pt.r;
 let bob = (t * (0.6 + pt.seed) + pt.seed * 40.0).sin() * 0.12;
-tr.translation =
-Vec3::new(pt.ang.cos() * pt.r, pt.y + bob, pt.ang.sin() * pt.r);
+let (sa, ca) = pt.ang.sin_cos();
+tr.translation = Vec3::new(ca * pt.r, pt.y + bob, sa * pt.r);
 tr.rotation = Quat::from_rotation_y(FRAC_PI_2 - pt.ang);
 tr.scale = Vec3::new(
 pt.size * stretch * heat * (1.0 + 0.22 * kick_env),
@@ -899,11 +902,11 @@ pt.size * 0.52 * heat,
 );
 }
 1 => {
-let om = 13.0 / pt.r.powf(1.5) * (0.35 + 0.65 * speed_k);
+let om = 13.0 / (pt.r * pt.r.sqrt()) * (0.35 + 0.65 * speed_k);
 pt.ang -= om * dt;
 let bob = (t * 0.35 + pt.seed * 31.0).sin() * 0.5;
-tr.translation =
-Vec3::new(pt.ang.cos() * pt.r, pt.y + bob, pt.ang.sin() * pt.r);
+let (sa, ca) = pt.ang.sin_cos();
+tr.translation = Vec3::new(ca * pt.r, pt.y + bob, sa * pt.r);
 tr.rotation = Quat::from_rotation_y(FRAC_PI_2 - pt.ang);
 tr.scale = Vec3::new(pt.size * 2.6, pt.size * 0.6, pt.size * 0.6);
 }
@@ -915,10 +918,11 @@ pt.ang = pt.seed * TAU + t * 0.7;
 }
 let spread = 1.2 + pt.r * 0.10;
 let fade = (1.0 - (pt.r - 13.0) / 67.0).clamp(0.15, 1.0);
+let (sa, ca) = pt.ang.sin_cos();
 tr.translation = Vec3::new(
-pt.ang.cos() * spread * pt.seed,
+ca * spread * pt.seed,
 pt.y * pt.r,
-pt.ang.sin() * spread * pt.seed,
+sa * spread * pt.seed,
 );
 tr.rotation = Quat::from_rotation_z(FRAC_PI_2);
 tr.scale = Vec3::new(
