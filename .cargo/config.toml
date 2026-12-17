@@ -1,0 +1,4 @@
+# Fase 17: SIMD + bulk-memory do wasm (Chrome/Edge/Firefox atuais
+# suportam; ganho de CPU no caminho quente sem mudar a imagem).
+[target.wasm32-unknown-unknown]
+rustflags = ["-C", "target-feature=+simd128,+bulk-memory,+mutable-globals,+sign-ext,+nontrapping-fptoint"]
