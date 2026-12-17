@@ -33,10 +33,17 @@ imagem de forma visível, ela não entra sem decisão dele.
     dezenas de superfícies grandes sobrepostas já dominam o frame
     da GPU, mesmo numa RTX 5060 — o caminho é ANGLE/WebGL2, não
     Vulkan/D3D12 nativo.
-- **Batching automático do Bevy**: entidades com o mesmo
-  `Handle<Mesh>` **e** o mesmo `Handle<Material>` viram um draw
-  instanciado. Mesh ou material diferente = draw separado. Criar
-  material por objeto destrói o batching silenciosamente.
+- **Batching automático do Bevy — só para opaco/alpha-mask**:
+  entidades `Opaque3d`/`AlphaMask3d` com o mesmo `Handle<Mesh>`
+  **e** o mesmo `Handle<Material>` viram um draw instanciado.
+  **`Transparent3d` (`AlphaMode::Add`/`Blend`) NÃO faz batching**:
+  é fase ordenada por distância, **1 draw por entidade**, mesmo
+  com mesh/material compartilhados (verificado na fonte do
+  bevy_pbr 0.20.1). Como quase todo o brilho da cena é aditivo,
+  partícula/drone/mote transparente é draw individual + sort por
+  frame. Comentário no código dizendo "batching instanciado"
+  para aditivo está errado. Criar material por objeto também
+  destrói o batching opaco silenciosamente.
 - Post atual (`src/post.rs`): HDR, AgX, bloom aditivo com
   `max_mip_dimension` 1024, MSAA4, fog, **sem shadow maps**
   (blob shadows falsas). Isso é a imagem aprovada; não é o
@@ -76,16 +83,21 @@ Frame de 77,7 ms é ~4,7× o orçamento de 16,7 ms. Nenhuma causa
 única pequena explica isso; é soma de custos estruturais.
 Hipóteses, da mais para a menos provável, com como confirmar:
 
-1. **CPU single-thread com ~11 mil entidades** (multidão antiga
-   ~5,5 mil, partículas do buraco negro ~2,6 mil, drones+sparks
-   880, rig de luz ~1,9 mil, cenário/palco o resto), cada uma
-   com transform/extração/fila por frame, sem GPU preprocessing
-   no WebGL2. *Confirmar:* FPS sobe muito com a multidão
-   impostora (Fase 19, frente paralela: ~63 entidades/draws e
-   ~20 mil triângulos no lugar de ~5,5 mil entidades/~0,76 M).
+1. **Draws transparentes sem batching + CPU single-thread**:
+   auditoria do código (17/12) contou ~3.200–3.600 draws/frame
+   sem drones (~3.900–4.400 com), dos quais ~2.640 só das
+   partículas aditivas do buraco negro, cada uma draw individual
+   ordenado por distância. Entidades ~11 mil na v0.18 (multidão
+   ~5,5 mil; após a multidão impostora da Fase 19, ~9,1 mil,
+   com ~3,9 mil estáticas de palco/cenário). Sem GPU
+   preprocessing no WebGL2, extração/culling/sort são CPU em uma
+   thread: a RTX espera. *Confirmar:* toggles `?qa=` desligando
+   partículas do BH / MSAA / metade das luzes, medindo ms no D.
 2. **Fill transparente aditivo em HDR+MSAA4** no pico (drop):
    36 feixes × 3 camadas de cone + 18 lasers + halos + véus +
-   bloom 1024 sobre canvas de até 3,7 Mpx. *Confirmar:* FPS
+   bloom 1024 sobre canvas de até 3,7 Mpx, com overdraw estimado
+   de 8–15× na região palco/céu (camadas gigantes double-sided
+   rasterizam frente e verso). *Confirmar:* FPS
    melhora muito ao reduzir a janela do navegador pela metade
    (fill cai ~4×) sem mudar a cena.
 3. **GPU errada ou sem aceleração no Chrome** (integrada,
@@ -119,11 +131,12 @@ com medição no D.
 |---|---|---|
 | Entidades vivas totais | **≤ 4.000** | Hoje ~11 mil (pré-Fase 19). Entidade é o recurso escasso no WebGL2. |
 | Entidades animadas por frame | **≤ 1.500** | O resto: estático, chunk, shader ou atualização escalonada. |
-| Draw calls visíveis | **≤ 800** | Contando batches, não objetos. Mesmo mesh+material = 1 draw. |
+| Draw calls visíveis | **≤ 800** | Contando batches, não objetos. Opaco mesmo mesh+material = 1 draw; **transparente = 1 draw por entidade, sempre**. |
+| Draws transparentes | **≤ 300** | Hoje ~3,5 mil. Partícula aditiva individual é proibida acima de ~100 unidades: fundir em mesh dinâmico/bandas ou testar opaco unlit HDR. |
 | Triângulos visíveis | **≤ 1,5 M** | Raramente é o gargalo aqui; não gastar à toa mesmo assim. |
 | Superfícies transparentes grandes | **≤ 40 simultâneas** e overdraw total **≤ 3× a tela** | Cone/véu/halo apagado sai do raster (gating, §5). |
 | Luzes reais (PBR) | **≤ 16**, sem shadow maps | Luz nova só trocando por outra ou provando custo no D. |
-| Materiais únicos | **≤ 250** | Material por objeto quebra batching; compartilhar sempre. |
+| Materiais únicos | **≤ 250** | Hoje ~550–650 (só a luz ~383, um por entidade animada; 250–400 updates/frame). Compartilhar por grupo. |
 | Meshes únicos | **≤ 250** | Primitiva repetida reusa handle; variação vai no transform/atlas. |
 | Alocação no caminho quente | **0 por frame** | Sem `format!`, `clone` de coleção, `String` nova em sistema de frame. |
 | Upload de textura | **≤ 1 redraw pequeno/frame** | Telão/letreiro com buffer reusado e frame idêntico sem re-upload. |
@@ -137,10 +150,10 @@ Orçamento por sistema (alvo após a Fase 19):
 |---|---|---|---|
 | Multidão impostora | ~63 | ~63 | 2.600 silhuetas em chunks; zero entidade por pessoa. |
 | Drones + sparks | 880 | ≤ 12 | Próximo alvo de instancing customizado (§8). |
-| Buraco negro | ≤ 800 | ≤ 40 | Partículas são o segundo maior bloco; fundir em poucos meshes. |
-| Rig de luz (feixes/lasers/blinders) | ≤ 700 | ≤ 200 | Gating de apagado obrigatório; motes só em feixe aceso. |
-| Palco + esculturas | ≤ 600 | ≤ 250 | Estático funde; animação celeste é transform barato. |
-| Cenário/parque | ≤ 600 | ≤ 200 | Longe e lento: atualização escalonada, batching agressivo. |
+| Buraco negro | ≤ 800 | ≤ 40 | Hoje 2.645 entidades/~2.640 draws transparentes: fundir partículas em bandas/meshes dinâmicos é a correção nº 1. |
+| Rig de luz (feixes/lasers/blinders) | ≤ 700 | ≤ 200 | Hoje ~1.619 entidades, 150–350 draws, ~383 materiais: compartilhar material por grupo, fundir motes por feixe. |
+| Palco + esculturas | ≤ 600 | ≤ 250 | Hoje parte das ~3,9 mil estáticas: fundir por material; animação celeste é transform barato. |
+| Cenário/parque | ≤ 600 | ≤ 200 | Longe e lento: atualização escalonada, batching agressivo, cull de verso nas camadas planas. |
 | Telão/letreiros/post | ~10 | ~15 | Custo é fill e upload, não entidade. |
 | **Total** | **≤ 4.000** | **≤ 800** | Margem para crescer sem renegociar tudo. |
 
@@ -151,7 +164,10 @@ Orçamento por sistema (alvo após a Fase 19):
    de ~200 unidades sem justificativa escrita e medição.
 2. **Mesmo mesh + mesmo material** para tudo que repete. Variação
    por instância vai em transform, atlas, cor de vértice ou
-   shader — não em material novo.
+   shader — não em material novo. E lembre: isso só batcha
+   opaco/alpha-mask; **transparente nunca batcha** — brilho em
+   massa se funde em poucos meshes dinâmicos ou vira opaco
+   unlit HDR quando a acumulação aditiva não é o efeito.
 3. **Gating de invisível:** efeito com contribuição <1/255 sai do
    raster (`Visibility::Hidden`), com ataque instantâneo no
    mesmo frame em que acende. Apagado não desenha, não anima,
@@ -213,13 +229,19 @@ otimiza no escuro.
 
 1. **Multidão impostora (Fase 19, em curso):** maior bloco de
    entidades some; pré-requisito para qualquer leitura de FPS.
-2. **Instancing customizado de drones/sparks e partículas do
-   buraco negro:** 880 + ~2,6 mil entidades viram poucos draws
-   com buffer de instâncias; animação continua na CPU em lote
-   ou migra para shader. Maior ganho estrutural restante no
-   WebGL2.
-3. **Fundir estático do palco/cenário** por material e revisar
-   superfícies transparentes grandes contra o teto de overdraw.
+2. **Fundir partículas aditivas (maior ROI, correção barata):**
+   buraco negro em bandas radiais/meshes dinâmicos (−2.600
+   draws), drones fundidos ou opaco unlit HDR (640→~4 draws),
+   motes fundidos por feixe (288→36), materiais da luz
+   compartilhados por grupo (~383→~80), `cull_mode` de verso nas
+   camadas planas gigantes (metade do fill delas), luzes
+   16→7–9 com ranges curtos, telão/letreiro adaptativos quando
+   frame >33 ms. Validar com toggles `?qa=` medindo ms no D
+   antes de refatorar no escuro.
+3. **Instancing customizado** onde fundir não basta (drones com
+   morph, sparks): buffer de instâncias, animação em lote na
+   CPU ou shader. E **fundir estático do palco/cenário** por
+   material (ganho é CPU de extração).
 4. **WebGPU dual-build** (a alavanca grande): dois wasms, loader
    JS sonda `navigator.gpu?.requestAdapter()` e carrega o build
    WebGPU só com adapter válido, senão o WebGL2 atual. Exige
@@ -246,11 +268,17 @@ otimiza no escuro.
   (`src/post.rs`).
 - Luzes reais: 16 no caminho PBR; emissivos principais já
   convertidos para `unlit` na Fase 17.
-- Entidades estimadas pré-Fase 19: ~11 mil (multidão ~5,5 mil;
-  buraco negro ~2,6 mil partículas; drones+sparks 880; rig de
-  luz ~1,9 mil; palco/cenário o resto). São estimativas de
-  código, não contagem de runtime — a instrumentação do §7
-  fecha essa lacuna.
+- Auditoria de código em 17/12 (snapshot já com Fase 19 local):
+  ~9,1 mil entidades, ~3.200–3.600 draws/frame sem drones
+  (~3.900–4.400 com), ~0,55–0,85 M triângulos (triângulo não é
+  o gargalo), ~550–650 materiais, ~200–260 meshes, 16 luzes
+  reais sem sombras, overdraw estimado de 8–15× no palco/céu.
+  Buraco negro: 2.645 entidades/~2.640 draws transparentes.
+  Luz: ~1.619 entidades, ~383 materiais. Estático
+  palco/cenário: ~3,9 mil entidades. Estimativas de código,
+  não contagem de runtime — a instrumentação do §7 fecha a
+  lacuna. A Fase 19 local também já baixou o teto de canvas
+  para ~2,35 Mpx e o bloom para mip 512 (frente paralela).
 - Multidão impostora local (Fase 19, frente paralela): 2.600
   silhuetas, ~63 entidades/draws, ~20 mil triângulos.
 
