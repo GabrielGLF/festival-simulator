@@ -5,6 +5,7 @@ use bevy::render::render_resource::{Extent3d, TextureDimension, TextureFormat};
 use std::f32::consts::PI;
 mod blackhole;
 mod crowd;
+mod drones;
 mod light;
 mod mainstage;
 #[allow(dead_code)]
@@ -56,7 +57,7 @@ meta_check: bevy::asset::AssetMetaCheck::Never,
 }),
 )
 .insert_resource(ClearColor(post::clear_color()))
-.add_plugins((MusicPlugin, CrowdPlugin, LightPlugin, scenery::SceneryPlugin, blackhole::BlackHolePlugin, post::PostPlugin, mainstage::MainstagePlugin))
+.add_plugins((MusicPlugin, CrowdPlugin, LightPlugin, scenery::SceneryPlugin, blackhole::BlackHolePlugin, post::PostPlugin, mainstage::MainstagePlugin, drones::DronesPlugin))
 .add_systems(Startup, setup)
 .add_systems(PostStartup, dedupe_pulse_mats)
 .add_systems(Update, (rotate_ferris, sway_flags, twinkle_bulbs, bob_dj, rotate_gears))
