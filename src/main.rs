@@ -6,11 +6,11 @@ use std::f32::consts::PI;
 mod blackhole;
 mod crowd;
 mod light;
+mod mainstage;
 #[allow(dead_code)]
 mod meshkit;
 mod music;
 mod post;
-mod pyramid;
 mod scenery;
 use crowd::CrowdPlugin;
 use light::LightPlugin;
@@ -56,8 +56,9 @@ meta_check: bevy::asset::AssetMetaCheck::Never,
 }),
 )
 .insert_resource(ClearColor(post::clear_color()))
-.add_plugins((MusicPlugin, CrowdPlugin, LightPlugin, scenery::SceneryPlugin, blackhole::BlackHolePlugin, post::PostPlugin, pyramid::PyramidPlugin))
+.add_plugins((MusicPlugin, CrowdPlugin, LightPlugin, scenery::SceneryPlugin, blackhole::BlackHolePlugin, post::PostPlugin, mainstage::MainstagePlugin))
 .add_systems(Startup, setup)
+.add_systems(PostStartup, dedupe_pulse_mats)
 .add_systems(Update, (rotate_ferris, sway_flags, twinkle_bulbs, bob_dj, rotate_gears))
 .add_systems(
 PostUpdate,
@@ -463,6 +464,14 @@ speed,
 }
 }
 }
+#[derive(Default)]
+pub(crate) struct ScreenScratch {
+grid: Vec<[f32; 3]>,
+prev: Vec<[f32; 3]>,
+pcol: Vec<[f32; 3]>,
+mask: Vec<bool>,
+frame: Vec<u8>,
+}
 pub(crate) fn screen_grid(
 music: &Music,
 t: f32,
@@ -470,7 +479,8 @@ primary: [f32; 3],
 accent: [f32; 3],
 cols: usize,
 rows: usize,
-) -> Vec<[f32; 3]> {
+scratch: &mut ScreenScratch,
+) {
 let fam = screen_family(music);
 let (_, _, period) = screen_family_table(fam);
 let (slot, wipe) = if fam == ScreenFamily::Idle {
@@ -481,36 +491,38 @@ let pos = music.beat_total.rem_euclid(period);
 (slot, pos.min(1.0)) // wipe de 1 beat a partir da fronteira
 };
 let ctx = ScreenCtx::new(music, t, fam, slot);
+let ScreenScratch { grid, prev, pcol, mask, .. } = scratch;
 if music.silence {
-return render_screen_program(usize::MAX, &ctx, primary, accent, cols, rows);
+render_screen_program(usize::MAX, &ctx, primary, accent, cols, rows, grid, pcol, mask);
+return;
 }
 if let Some(program) = qa_program() {
-return render_screen_program(program, &ctx, primary, accent, cols, rows);
+render_screen_program(program, &ctx, primary, accent, cols, rows, grid, pcol, mask);
+return;
 }
-let cur = render_screen_program(
-screen_program_at(fam, slot), &ctx, primary, accent, cols, rows,
+render_screen_program(
+screen_program_at(fam, slot), &ctx, primary, accent, cols, rows, grid, pcol, mask,
 );
 if wipe >= 1.0 || !music.playing && fam != ScreenFamily::Idle {
-return cur;
+return;
 }
-let prev = render_screen_program(
-screen_program_at(fam, slot - 1), &ctx, primary, accent, cols, rows,
+render_screen_program(
+screen_program_at(fam, slot - 1), &ctx, primary, accent, cols, rows, prev, pcol, mask,
 );
 let front = wipe * 1.15 - 0.075;
-let mut out = cur;
 for cy in 0..rows {
 for cx in 0..cols {
 let diag = (cx as f32 / cols as f32) * 0.7 + (cy as f32 / rows as f32) * 0.3;
 let i = cy * cols + cx;
 if diag > front {
-out[i] = prev[i];
+grid[i] = prev[i];
 } else if (diag - front).abs() < 0.02 {
-out[i] = accent;
+grid[i] = accent;
 }
 }
 }
-out
 }
+#[allow(clippy::too_many_arguments)]
 fn render_screen_program(
 program: usize,
 ctx: &ScreenCtx,
@@ -518,16 +530,18 @@ primary: [f32; 3],
 accent: [f32; 3],
 cols: usize,
 rows: usize,
-) -> Vec<[f32; 3]> {
+out: &mut Vec<[f32; 3]>,
+pcol: &mut Vec<[f32; 3]>,
+mask: &mut Vec<bool>,
+) {
 let music = ctx.music;
 let inst = &music.instruments;
 let aspect = cols as f32 / rows as f32;
-let pcol: Vec<[f32; 3]> = (0..cols)
-.map(|cx| {
+pcol.clear();
+pcol.extend((0..cols).map(|cx| {
 let g = music.hand.gradient(cx as f32 / cols as f32 * 2.0 - 1.0);
 mix3(primary, accent, g)
-})
-.collect();
+}));
 let mut bars = [0.0f32; 24];
 for (i, bar) in bars.iter_mut().enumerate() {
 let (band, ins) = match i {
@@ -546,7 +560,7 @@ idle
 *bar = level.clamp(0.04, 1.0);
 }
 let mut word_geom = (0usize, cols, rows);
-let word_mask: Vec<bool> = if program == 9 {
+if program == 9 {
 let words: &[&str] = match ctx.fam {
 ScreenFamily::Drop => &["DROP", "GABRIEL", "DROP", "FESTIVAL"],
 ScreenFamily::High => &["ENERGY", "FESTIVAL", "GABRIEL", "NOITE"],
@@ -564,7 +578,8 @@ let x0 = cols.saturating_sub(text_w) / 2;
 let bounce = if ctx.kick > 0.72 { 1usize } else { 0 };
 let y0 = (rows.saturating_sub(text_h) / 2).saturating_sub(bounce);
 word_geom = (x0, text_w, y0 + text_h + 1);
-let mut mask = vec![false; cols * rows];
+mask.clear();
+mask.resize(cols * rows, false);
 for cy in 0..rows {
 for cx in 0..cols {
 if cx < x0 || cy < y0 {
@@ -586,10 +601,9 @@ mask[cy * cols + cx] = true;
 }
 }
 }
-mask
 } else {
-Vec::new()
-};
+mask.clear();
+}
 const CONST_A: [(f32, f32); 7] = [
 (-0.72, -0.26), (-0.46, -0.04), (-0.20, -0.31), (0.05, -0.10),
 (0.30, -0.33), (0.56, -0.08), (0.80, -0.29),
@@ -597,7 +611,8 @@ const CONST_A: [(f32, f32); 7] = [
 const CONST_B: [(f32, f32); 5] = [
 (-0.62, 0.30), (-0.30, 0.14), (0.02, 0.32), (0.36, 0.16), (0.68, 0.34),
 ];
-let mut out = vec![[0.0f32; 3]; cols * rows];
+out.clear();
+out.resize(cols * rows, [0.0f32; 3]);
 for cy in 0..rows {
 let v = (cy as f32 + 0.5) / rows as f32;
 let dy = v - 0.5;
@@ -905,7 +920,7 @@ mul3(p, 0.11)
 let i = cy * cols + cx;
 let at = |x: i64, y: i64| -> bool {
 x >= 0 && y >= 0 && x < cols as i64 && y < rows as i64
-&& word_mask[y as usize * cols + x as usize]
+&& mask[y as usize * cols + x as usize]
 };
 if at(cx as i64 - 1, cy as i64 - 1) {
 c = p; // sombra deslocada
@@ -913,7 +928,7 @@ c = p; // sombra deslocada
 let thick = ctx.vocal > 0.55
 && (at(cx as i64 - 1, cy as i64)
 || at(cx as i64 + 1, cy as i64));
-if word_mask[i] || thick {
+if mask[i] || thick {
 c = a;
 }
 c
@@ -1008,34 +1023,39 @@ out[y * cols + cx] = if chase < 0.18 { accent } else { pcol[cx] };
 }
 }
 }
-out
 }
 fn draw_screen_graphic(
 music: &Music,
 t: f32,
 primary: [f32; 3],
 accent: [f32; 3],
-) -> Vec<u8> {
-let (w, h) = (512u32, 256u32);
+scratch: &mut ScreenScratch,
+) {
+const MASKS: [u8; 6] = [0b001100, 0b011110, 0b111111, 0b111111, 0b011110, 0b001100];
+const BLACK: [u8; 4] = [0, 0, 0, 255];
 let (cols, rows) = (86usize, 43usize); // células de 6 px
-let grid = screen_grid(music, t, primary, accent, cols, rows);
-let mut data = Vec::with_capacity((w * h * 4) as usize);
-for y in 0..h {
-let cy = ((h - 1 - y) / 6) as usize;
-for x in 0..w {
-let cx = (x / 6) as usize;
-let c = grid[cy.min(rows - 1) * cols + cx.min(cols - 1)];
-let (px, py) = ((x % 6) as f32 - 2.5, (y % 6) as f32 - 2.5);
-let k = if px * px + py * py > 7.5 { 0.0 } else { 1.0 };
-data.extend_from_slice(&[
-(c[0].clamp(0.0, 1.0) * k * 255.0) as u8,
-(c[1].clamp(0.0, 1.0) * k * 255.0) as u8,
-(c[2].clamp(0.0, 1.0) * k * 255.0) as u8,
+screen_grid(music, t, primary, accent, cols, rows, scratch);
+let grid = &scratch.grid;
+let data = &mut scratch.frame;
+data.clear();
+data.reserve(512 * 256 * 4);
+for y in 0..256usize {
+let cy = ((255 - y) / 6).min(rows - 1);
+let mask = MASKS[y % 6];
+for cx in 0..cols {
+let c = grid[cy * cols + cx];
+let px = [
+(c[0].clamp(0.0, 1.0) * 255.0) as u8,
+(c[1].clamp(0.0, 1.0) * 255.0) as u8,
+(c[2].clamp(0.0, 1.0) * 255.0) as u8,
 255,
-]);
+];
+let seg: [[u8; 4]; 6] =
+std::array::from_fn(|i| if mask >> i & 1 == 1 { px } else { BLACK });
+let width = (512 - cx * 6).min(6);
+data.extend_from_slice(&seg.as_flattened()[..width * 4]);
 }
 }
-data
 }
 fn led_overlay_texture() -> Image {
 repeat_sampler(
@@ -1447,11 +1467,12 @@ field: [f32; 3],
 accent: [f32; 3],
 t: f32,
 hand: music::Hand,
-) -> Vec<u8> {
-let (w, h) = (1024u32, 128u32);
-let (cols, rows, cell) = (128i32, 16i32, 8u32);
+data: &mut Vec<u8>,
+) {
+let (cols, rows) = (128i32, 16i32);
 let scale = 2i32; // glifo 5x7 -> 10x14 pontos
-let text_w = text.chars().count() as i32 * 6 * scale;
+let chars: Vec<char> = text.chars().collect();
+let text_w = chars.len() as i32 * 6 * scale;
 let scroll = if text_w > cols - 4 {
 ((t * 16.0) as i32).rem_euclid(text_w + 32)
 } else { 0 };
@@ -1464,35 +1485,56 @@ if lx < 0 || cy < 1 || cy >= 1 + 7 * scale { return false; }
 let (ci, gx) = (lx / (6 * scale), (lx % (6 * scale)) / scale);
 let gy = (cy - 1) / scale;
 if gx >= 5 { return false; }
-match text.chars().nth(ci as usize) {
-Some(ch) => glyph(ch)[gy as usize].as_bytes()[gx as usize] == b'#',
+match chars.get(ci as usize) {
+Some(ch) => glyph(*ch)[gy as usize].as_bytes()[gx as usize] == b'#',
 None => false,
 }
 };
 let to_u8 = |c: [f32; 3], k: f32| [(c[0]*k*255.0) as u8, (c[1]*k*255.0) as u8, (c[2]*k*255.0) as u8, 255];
-let mut data = Vec::with_capacity((w * h * 4) as usize);
-for y in 0..h {
-for x in 0..w {
-let (cx, cy) = ((x / cell) as i32, rows - 1 - (y / cell) as i32);
-let (dx, dy) = ((x % cell) as f32 - 3.5, (y % cell) as f32 - 3.5);
-let dot = dx * dx + dy * dy;
+let mut col_u8 = [[0u8; 4]; 128];
+let mut ghost_u8 = [[0u8; 4]; 128];
+for cx in 0..128usize {
 let g = hand.gradient(cx as f32 / cols as f32 * 2.0 - 1.0);
 let col = [
 field[0] + (accent[0] - field[0]) * g,
 field[1] + (accent[1] - field[1]) * g,
 field[2] + (accent[2] - field[2]) * g,
 ];
-let c = if dot > 11.0 {
-[0, 0, 0, 255]
-} else if on(cx, cy) {
-if dot < 3.0 { to_u8(accent, 1.0) } else { to_u8(col, 1.0) }
-} else {
-to_u8(col, 0.05) // ponto apagado, fantasma da matriz
-};
-data.extend_from_slice(&c);
+col_u8[cx] = to_u8(col, 1.0);
+ghost_u8[cx] = to_u8(col, 0.05); // ponto apagado, fantasma da matriz
+}
+let accent_u8 = to_u8(accent, 1.0);
+let mut on_grid = [[false; 128]; 16];
+for (cy, row) in on_grid.iter_mut().enumerate() {
+for (cx, cell) in row.iter_mut().enumerate() {
+*cell = on(cx as i32, cy as i32);
 }
 }
-data
+let mut zone = [[0u8; 8]; 8];
+for (dy, row) in zone.iter_mut().enumerate() {
+for (dx, z) in row.iter_mut().enumerate() {
+let (fx, fy) = (dx as f32 - 3.5, dy as f32 - 3.5);
+let d = fx * fx + fy * fy;
+*z = if d > 11.0 { 0 } else if d < 3.0 { 1 } else { 2 };
+}
+}
+const BLACK: [u8; 4] = [0, 0, 0, 255];
+data.clear();
+data.reserve(1024 * 128 * 4);
+for y in 0..128usize {
+let cy = rows as usize - 1 - y / 8;
+let zrow = &zone[y % 8];
+for cx in 0..128usize {
+let lit = on_grid[cy][cx];
+let seg: [[u8; 4]; 8] = std::array::from_fn(|dx| match zrow[dx] {
+0 => BLACK,
+1 if lit => accent_u8,
+_ if lit => col_u8[cx],
+_ => ghost_u8[cx],
+});
+data.extend_from_slice(seg.as_flattened());
+}
+}
 }
 fn display_texture(seed: u32, warm: bool) -> Image {
 make_image(256, 128, |x, y| {
@@ -1743,6 +1785,20 @@ uv_transform: bevy::math::Affine2::from_scale(repeat),
 ..default()
 })
 }
+fn torus_mesh(
+cache: &mut Vec<((u32, u32), Handle<Mesh>)>,
+meshes: &mut Assets<Mesh>,
+minor: f32,
+major: f32,
+) -> Handle<Mesh> {
+let key = (minor.to_bits(), major.to_bits());
+if let Some((_, h)) = cache.iter().find(|(k, _)| *k == key) {
+return h.clone();
+}
+let h = meshes.add(Torus { minor_radius: minor, major_radius: major });
+cache.push((key, h.clone()));
+h
+}
 fn setup(
 mut commands: Commands,
 mut meshes: ResMut<Assets<Mesh>>,
@@ -1750,23 +1806,24 @@ mut materials: ResMut<Assets<StandardMaterial>>,
 mut images: ResMut<Assets<Image>>,
 ) {
 let stage_z = -30.0f32;
+let mut torus_cache: Vec<((u32, u32), Handle<Mesh>)> = Vec::new();
 commands.spawn((
 Camera3d::default(),
 Projection::Perspective(PerspectiveProjection {
-fov: 50.0_f32.to_radians(),
+fov: 56.0_f32.to_radians(),
 ..default()
 }),
 post::cinematic_camera(),
-Transform::from_xyz(0.0, 7.0, 36.0).looking_at(Vec3::new(0.0, 12.5, -30.0), Vec3::Y),
+Transform::from_xyz(0.0, 8.0, 47.0).looking_at(Vec3::new(0.0, 17.0, -30.0), Vec3::Y),
 ));
 commands.spawn((
 post::moonlight(),
 Transform::from_xyz(-40.0, 60.0, 20.0).looking_at(Vec3::ZERO, Vec3::Y),
 ));
 for (idx, (x, color)) in [
-(-20.0, Color::srgb(1.0, 0.06, 0.52)),
+(-30.0, Color::srgb(1.0, 0.06, 0.52)),
 (0.0, Color::srgb(0.40, 0.10, 1.0)),
-(20.0, Color::srgb(0.0, 0.62, 1.0)),
+(30.0, Color::srgb(0.0, 0.62, 1.0)),
 ]
 .into_iter()
 .enumerate()
@@ -1782,10 +1839,10 @@ WashLight {
 base_intensity: 900_000.0,
 idx,
 },
-Transform::from_xyz(x, 24.0, -20.0),
+Transform::from_xyz(x, 30.0, -18.0),
 ));
 }
-for sx in [-13.0f32, 13.0] {
+for sx in [-18.0f32, 18.0] {
 commands.spawn((
 SpotLight {
 color: Color::srgb(1.0, 0.86, 0.70),
@@ -1795,20 +1852,20 @@ outer_angle: 0.46,
 inner_angle: 0.24,
 ..default()
 },
-Transform::from_xyz(sx, 25.6, stage_z + 2.2)
+Transform::from_xyz(sx, 30.6, stage_z + 2.2)
 .looking_at(Vec3::new(0.0, 3.6, stage_z + 5.0), Vec3::Y),
 ));
 }
 for (x, color) in [
-(-24.0, Color::srgb(1.0, 0.30, 0.72)),
-(24.0, Color::srgb(0.20, 0.58, 1.0)),
+(-38.0, Color::srgb(1.0, 0.30, 0.72)),
+(38.0, Color::srgb(0.20, 0.58, 1.0)),
 ] {
 commands.spawn((
 PointLight { color, intensity: 500_000.0, range: 95.0, ..default() },
 Transform::from_xyz(x, 16.0, stage_z + 16.0),
 ));
 }
-for sx in [-18.0f32, 18.0] {
+for sx in [-28.0f32, 28.0] {
 commands.spawn((
 SpotLight {
 color: Color::srgb(0.52, 0.46, 1.0),
@@ -1818,7 +1875,7 @@ outer_angle: 0.62,
 inner_angle: 0.34,
 ..default()
 },
-Transform::from_xyz(sx, 27.0, stage_z + 4.0)
+Transform::from_xyz(sx, 33.0, stage_z + 4.0)
 .looking_at(Vec3::new(sx * 0.35, 1.6, 14.0), Vec3::Y),
 ));
 }
@@ -1830,7 +1887,7 @@ range: 42.0,
 ..default()
 },
 StageGlowLight { base_intensity: 45_000.0, kind: 0 },
-Transform::from_xyz(0.0, 13.0, stage_z + 1.0),
+Transform::from_xyz(0.0, 16.0, stage_z + 1.0),
 ));
 commands.spawn((
 PointLight {
@@ -1848,6 +1905,8 @@ let mr_galv = images.add(mr_texture(0.38, 0.70, 0.60, 0.95, 45));
 let mr_paint = images.add(mr_texture(0.42, 0.80, 0.04, 0.34, 49));
 let mr_gold = images.add(mr_texture(0.24, 0.46, 0.90, 1.0, 53));
 let overlay_tex = images.add(led_overlay_texture());
+let scenography_tex = images.add(scenography_texture());
+let drape_tex = images.add(drape_texture());
 let petal_tex = images.add(petal_glow_texture());
 macro_rules! pbr {
 ($r:expr, $g:expr, $b:expr, $mr:expr) => {
@@ -1944,7 +2003,7 @@ perceptual_roughness: 0.72,
 }),
 scenography: materials.add(StandardMaterial {
 base_color: Color::srgb(0.16, 0.15, 0.22),
-base_color_texture: Some(images.add(scenography_texture())),
+base_color_texture: Some(scenography_tex.clone()),
 metallic_roughness_texture: Some(mr_paint.clone()),
 metallic: 1.0,
 perceptual_roughness: 1.0,
@@ -1954,7 +2013,7 @@ reflectance: 0.35,
 gold: pbr!(0.62, 0.44, 0.16, mr_gold),
 brass: pbr!(0.45, 0.32, 0.14, mr_gold),
 fabric: materials.add(StandardMaterial {
-base_color_texture: Some(images.add(drape_texture())),
+base_color_texture: Some(drape_tex.clone()),
 metallic: 0.0,
 perceptual_roughness: 0.96,
 ..default()
@@ -1996,7 +2055,7 @@ uv_transform: bevy::math::Affine2::from_scale(Vec2::new(15.0, 4.2)),
 ..default()
 });
 let fascia_mat = materials.add(StandardMaterial {
-base_color_texture: Some(images.add(drape_texture())),
+base_color_texture: Some(drape_tex),
 metallic: 0.0,
 perceptual_roughness: 0.95,
 uv_transform: bevy::math::Affine2::from_scale(Vec2::new(26.0, 1.0)),
@@ -2045,9 +2104,9 @@ fog_enabled: false,
 ..default()
 });
 commands.spawn((
-Mesh3d(meshes.add(Cuboid::new(580.0, 210.0, 1.0))),
+Mesh3d(meshes.add(Cuboid::new(700.0, 260.0, 1.0))),
 MeshMaterial3d(sky_mat),
-Transform::from_xyz(0.0, 66.0, -178.0),
+Transform::from_xyz(0.0, 82.0, -205.0),
 ));
 let grass_mat = materials.add(StandardMaterial {
 base_color_texture: Some(images.add(grass_texture())),
@@ -2071,14 +2130,14 @@ uv_transform: bevy::math::Affine2::from_scale(Vec2::new(9.0, 7.0)),
 ..default()
 });
 commands.spawn((
-Mesh3d(meshes.add(Cuboid::new(72.0, 0.06, 56.0))),
+Mesh3d(meshes.add(Cuboid::new(96.0, 0.06, 58.0))),
 MeshMaterial3d(dancefloor),
 Transform::from_xyz(0.0, 0.03, 0.0),
 ));
-bx(&mut commands, &k, Vec3::new(0.0, 1.2, stage_z), Vec3::new(58.0, 2.4, 16.0), &k.black_paint);
-bx(&mut commands, &k, Vec3::new(0.0, 2.46, stage_z), Vec3::new(58.4, 0.12, 16.4), &deck_mat);
-bx(&mut commands, &k, Vec3::new(0.0, 1.22, stage_z + 8.06), Vec3::new(58.2, 2.36, 0.10), &fascia_mat);
-bx(&mut commands, &k, Vec3::new(0.0, 2.50, stage_z + 8.14), Vec3::new(58.4, 0.07, 0.07), &k.alu);
+bx(&mut commands, &k, Vec3::new(0.0, 1.2, stage_z), Vec3::new(94.0, 2.4, 17.0), &k.black_paint);
+bx(&mut commands, &k, Vec3::new(0.0, 2.46, stage_z), Vec3::new(94.4, 0.12, 17.4), &deck_mat);
+bx(&mut commands, &k, Vec3::new(0.0, 1.22, stage_z + 8.56), Vec3::new(94.2, 2.36, 0.10), &fascia_mat);
+bx(&mut commands, &k, Vec3::new(0.0, 2.50, stage_z + 8.64), Vec3::new(94.4, 0.07, 0.07), &k.alu);
 let edge_mat = materials.add(StandardMaterial {
 base_color: Color::BLACK,
 emissive: LinearRgba::new(0.0, 3.4, 4.4, 1.0),
@@ -2095,26 +2154,26 @@ base: LinearRgba::new(0.0, 3.4, 4.4, 1.0),
 order: 2.0,
 kind: 2,
 },
-Transform::from_xyz(0.0, 2.34, stage_z + 8.16).with_scale(Vec3::new(58.0, 0.13, 0.06)),
+Transform::from_xyz(0.0, 2.34, stage_z + 8.66).with_scale(Vec3::new(94.0, 0.13, 0.06)),
 ));
 for side in [-1.0f32, 1.0] {
 for i in 0..6 {
 let z = stage_z - 7.0 + i as f32 * 2.8;
-bar(&mut commands, &k, Vec3::new(side * 28.7, 0.0, z), Vec3::new(side * 28.7, 2.4, z), 0.06, &k.galv);
-bx(&mut commands, &k, Vec3::new(side * 28.7, 0.05, z), Vec3::new(0.5, 0.1, 0.5), &k.galv);
+bar(&mut commands, &k, Vec3::new(side * 46.7, 0.0, z), Vec3::new(side * 46.7, 2.4, z), 0.06, &k.galv);
+bx(&mut commands, &k, Vec3::new(side * 46.7, 0.05, z), Vec3::new(0.5, 0.1, 0.5), &k.galv);
 if i < 5 {
 bar(
 &mut commands, &k,
-Vec3::new(side * 28.7, 0.15, z),
-Vec3::new(side * 28.7, 2.3, z + 2.8),
+Vec3::new(side * 46.7, 0.15, z),
+Vec3::new(side * 46.7, 2.3, z + 2.8),
 0.035, &k.galv,
 );
 }
 }
-blob(&mut commands, &k, Vec3::new(side * 29.6, 0.03, stage_z), 3.2, 17.0);
+blob(&mut commands, &k, Vec3::new(side * 47.6, 0.03, stage_z), 3.2, 17.0);
 }
-bx(&mut commands, &k, Vec3::new(0.0, 13.0, stage_z - 8.8), Vec3::new(62.0, 26.0, 0.4), &k.fabric);
-bar(&mut commands, &k, Vec3::new(-31.0, 26.2, stage_z - 8.5), Vec3::new(31.0, 26.2, stage_z - 8.5), 0.07, &k.alu_dark);
+bx(&mut commands, &k, Vec3::new(0.0, 16.0, stage_z - 9.2), Vec3::new(104.0, 32.0, 0.4), &k.fabric);
+bar(&mut commands, &k, Vec3::new(-52.0, 32.2, stage_z - 8.9), Vec3::new(52.0, 32.2, stage_z - 8.9), 0.07, &k.alu_dark);
 let screen_image = images.add(screen_texture());
 let screen_mat = materials.add(StandardMaterial {
 base_color: Color::BLACK,
@@ -2125,17 +2184,17 @@ perceptual_roughness: 1.0,
 fog_enabled: false,
 ..default()
 });
-for sx in [-14.0f32, -7.0, 0.0, 7.0, 14.0] {
-bar(&mut commands, &k, Vec3::new(sx, 2.5, stage_z - 3.1), Vec3::new(sx, 20.6, stage_z - 3.1), 0.07, &k.galv);
+for sx in [-20.0f32, -10.0, 0.0, 10.0, 20.0] {
+bar(&mut commands, &k, Vec3::new(sx, 2.5, stage_z - 3.1), Vec3::new(sx, 24.6, stage_z - 3.1), 0.07, &k.galv);
 }
-for y in [5.0f32, 10.0, 15.0, 20.4] {
-bar(&mut commands, &k, Vec3::new(-15.2, y, stage_z - 3.1), Vec3::new(15.2, y, stage_z - 3.1), 0.055, &k.galv);
+for y in [6.0f32, 12.0, 18.0, 24.4] {
+bar(&mut commands, &k, Vec3::new(-21.2, y, stage_z - 3.1), Vec3::new(21.2, y, stage_z - 3.1), 0.055, &k.galv);
 }
-for sx in [-14.0f32, -7.0, 0.0, 7.0] {
-bar(&mut commands, &k, Vec3::new(sx, 2.6, stage_z - 3.15), Vec3::new(sx + 7.0, 10.0, stage_z - 3.15), 0.04, &k.galv);
-bar(&mut commands, &k, Vec3::new(sx, 10.0, stage_z - 3.15), Vec3::new(sx + 7.0, 17.4, stage_z - 3.15), 0.04, &k.galv);
+for sx in [-20.0f32, -10.0, 0.0, 10.0] {
+bar(&mut commands, &k, Vec3::new(sx, 2.6, stage_z - 3.15), Vec3::new(sx + 10.0, 12.0, stage_z - 3.15), 0.04, &k.galv);
+bar(&mut commands, &k, Vec3::new(sx, 12.0, stage_z - 3.15), Vec3::new(sx + 10.0, 21.4, stage_z - 3.15), 0.04, &k.galv);
 }
-bx(&mut commands, &k, Vec3::new(0.0, 13.2, stage_z - 2.05), Vec3::new(30.6, 15.1, 0.55), &k.alu_dark);
+bx(&mut commands, &k, Vec3::new(0.0, 15.2, stage_z - 2.05), Vec3::new(41.8, 18.8, 0.55), &k.alu_dark);
 commands.spawn((
 Mesh3d(k.bx.clone()),
 MeshMaterial3d(screen_mat.clone()),
@@ -2143,18 +2202,18 @@ ScreenMat {
 mat: screen_mat,
 image: screen_image,
 },
-Transform::from_xyz(0.0, 13.2, stage_z - 1.72).with_scale(Vec3::new(29.4, 13.9, 0.18)),
+Transform::from_xyz(0.0, 15.2, stage_z - 1.72).with_scale(Vec3::new(40.4, 17.4, 0.18)),
 ));
-let screen_overlay = overlay_mat(&mut materials, &overlay_tex, Vec2::new(7.35, 3.48));
-bx(&mut commands, &k, Vec3::new(0.0, 13.2, stage_z - 1.60), Vec3::new(29.4, 13.9, 0.03), &screen_overlay);
-led_bx(&mut commands, &k, Vec3::new(0.0, 20.62, stage_z - 1.55), Vec3::new(30.6, 0.18, 0.08), 2.0, Quat::IDENTITY);
-led_bx(&mut commands, &k, Vec3::new(0.0, 5.78, stage_z - 1.55), Vec3::new(30.6, 0.18, 0.08), 2.0, Quat::IDENTITY);
-led_bx(&mut commands, &k, Vec3::new(-15.32, 13.2, stage_z - 1.55), Vec3::new(0.18, 15.0, 0.08), 2.0, Quat::IDENTITY);
-led_bx(&mut commands, &k, Vec3::new(15.32, 13.2, stage_z - 1.55), Vec3::new(0.18, 15.0, 0.08), 2.0, Quat::IDENTITY);
+let screen_overlay = overlay_mat(&mut materials, &overlay_tex, Vec2::new(10.1, 4.35));
+bx(&mut commands, &k, Vec3::new(0.0, 15.2, stage_z - 1.60), Vec3::new(40.4, 17.4, 0.03), &screen_overlay);
+led_bx(&mut commands, &k, Vec3::new(0.0, 24.62, stage_z - 1.55), Vec3::new(41.8, 0.20, 0.08), 2.0, Quat::IDENTITY);
+led_bx(&mut commands, &k, Vec3::new(0.0, 5.78, stage_z - 1.55), Vec3::new(41.8, 0.20, 0.08), 2.0, Quat::IDENTITY);
+led_bx(&mut commands, &k, Vec3::new(-20.92, 15.2, stage_z - 1.55), Vec3::new(0.20, 18.8, 0.08), 2.0, Quat::IDENTITY);
+led_bx(&mut commands, &k, Vec3::new(20.92, 15.2, stage_z - 1.55), Vec3::new(0.20, 18.8, 0.08), 2.0, Quat::IDENTITY);
 for side in [-1.0f32, 1.0] {
-bx(&mut commands, &k, Vec3::new(side * 15.9, 12.6, stage_z - 1.9), Vec3::new(1.6, 16.4, 0.35), &k.fabric);
+bx(&mut commands, &k, Vec3::new(side * 21.6, 15.0, stage_z - 1.9), Vec3::new(1.8, 20.4, 0.35), &k.fabric);
 }
-bx(&mut commands, &k, Vec3::new(0.0, 21.15, stage_z - 1.9), Vec3::new(33.4, 1.1, 0.35), &k.fabric);
+bx(&mut commands, &k, Vec3::new(0.0, 25.15, stage_z - 1.9), Vec3::new(45.0, 1.2, 0.35), &k.fabric);
 let pillar_profile = vec![
 Vec2::new(-1.45, 0.0),
 Vec2::new(1.45, 0.0),
@@ -2163,19 +2222,19 @@ Vec2::new(-1.12, 24.6),
 ];
 let pillar_mesh = meshes.add(meshkit::extrude_profile(&pillar_profile, 2.7, meshkit::Normals::Flat));
 for side in [-1.0f32, 1.0] {
-let px = side * 16.8;
+let px = side * 22.6;
 let order = if side < 0.0 { 1.0 } else { 3.0 };
 commands.spawn((
 Mesh3d(pillar_mesh.clone()),
 MeshMaterial3d(k.scenography.clone()),
-Transform::from_xyz(px, 2.5, stage_z - 0.6),
+Transform::from_xyz(px, 2.5, stage_z - 0.6).with_scale(Vec3::new(1.18, 1.20, 1.12)),
 ));
 bx(&mut commands, &k, Vec3::new(px, 2.85, stage_z - 0.6), Vec3::new(3.5, 0.75, 3.4), &k.alu_dark);
-bx(&mut commands, &k, Vec3::new(px, 27.45, stage_z - 0.6), Vec3::new(3.1, 0.7, 3.2), &k.alu_dark);
-bx(&mut commands, &k, Vec3::new(px, 26.95, stage_z - 0.6), Vec3::new(2.7, 0.32, 2.9), &k.gold);
-bx(&mut commands, &k, Vec3::new(px - side * 1.28, 14.6, stage_z + 0.85), Vec3::new(0.30, 23.6, 0.16), &k.alu_dark);
-led_bx(&mut commands, &k, Vec3::new(px - side * 1.28, 14.6, stage_z + 0.96), Vec3::new(0.17, 23.2, 0.06), order, Quat::IDENTITY);
-for y in [8.0f32, 15.0, 22.0] {
+bx(&mut commands, &k, Vec3::new(px, 32.35, stage_z - 0.6), Vec3::new(3.5, 0.7, 3.5), &k.alu_dark);
+bx(&mut commands, &k, Vec3::new(px, 31.85, stage_z - 0.6), Vec3::new(3.1, 0.32, 3.2), &k.gold);
+bx(&mut commands, &k, Vec3::new(px - side * 1.52, 17.2, stage_z + 0.95), Vec3::new(0.32, 28.6, 0.16), &k.alu_dark);
+led_bx(&mut commands, &k, Vec3::new(px - side * 1.52, 17.2, stage_z + 1.06), Vec3::new(0.19, 28.2, 0.06), order, Quat::IDENTITY);
+for y in [9.0f32, 17.0, 25.0] {
 bx(&mut commands, &k, Vec3::new(px, y, stage_z + 0.85), Vec3::new(0.34, 0.5, 0.22), &k.alu_dark);
 ball(&mut commands, &k, Vec3::new(px, y, stage_z + 1.02), 0.13, &warm_bulb);
 }
@@ -2196,7 +2255,7 @@ let spire_profile: [(f32, f32); 11] = [
 ];
 let spire_mesh = meshes.add(meshkit::lathe(&spire_profile, 28, meshkit::Normals::Smooth));
 let spire_mat = materials.add(StandardMaterial {
-base_color_texture: Some(images.add(scenography_texture())),
+base_color_texture: Some(scenography_tex),
 metallic_roughness_texture: Some(mr_paint.clone()),
 metallic: 1.0,
 perceptual_roughness: 1.0,
@@ -2205,16 +2264,16 @@ uv_transform: bevy::math::Affine2::from_scale(Vec2::new(4.0, 7.0)),
 ..default()
 });
 for side in [-1.0f32, 1.0] {
-let (sx, sz) = (side * 20.5, stage_z - 4.5);
+let (sx, sz) = (side * 27.5, stage_z - 4.8);
 let order = if side < 0.0 { 1.0 } else { 3.0 };
 commands.spawn((
 Mesh3d(spire_mesh.clone()),
 MeshMaterial3d(spire_mat.clone()),
-Transform::from_xyz(sx, 0.0, sz),
+Transform::from_xyz(sx, 0.0, sz).with_scale(Vec3::new(1.12, 1.10, 1.12)),
 ));
 for (ry, rr) in [(11.0f32, 1.95f32), (20.5, 1.65), (28.5, 1.2)] {
 commands.spawn((
-Mesh3d(meshes.add(Torus { minor_radius: 0.09, major_radius: rr })),
+Mesh3d(torus_mesh(&mut torus_cache, &mut meshes, 0.09, rr)),
 MeshMaterial3d(k.gold.clone()),
 Transform::from_xyz(sx, ry, sz).with_rotation(Quat::from_rotation_x(PI / 2.0)),
 ));
@@ -2226,7 +2285,7 @@ let (gx, gz) = (sx + a.cos() * 1.95, sz + a.sin() * 1.95);
 bar(&mut commands, &k, Vec3::new(gx, 16.18, gz), Vec3::new(gx, 17.15, gz), 0.03, &k.alu);
 }
 commands.spawn((
-Mesh3d(meshes.add(Torus { minor_radius: 0.035, major_radius: 1.95 })),
+Mesh3d(torus_mesh(&mut torus_cache, &mut meshes, 0.035, 1.95)),
 MeshMaterial3d(k.alu.clone()),
 Transform::from_xyz(sx, 17.15, sz).with_rotation(Quat::from_rotation_x(PI / 2.0)),
 ));
@@ -2260,9 +2319,9 @@ Vec2::new(-0.40, -0.15),
 ];
 let cab_mesh = meshes.add(meshkit::extrude_profile(&cab_profile, 1.55, meshkit::Normals::Flat));
 for side in [-1.0f32, 1.0] {
-let tx = side * 25.0;
+let tx = side * 34.0;
 let order = if side < 0.0 { 1.0 } else { 3.0 };
-truss(&mut commands, &k, Vec3::new(tx, 0.4, stage_z), Vec3::Y, 27.6, 1.15, 1.15, 2.3, &k.alu);
+truss(&mut commands, &k, Vec3::new(tx, 0.4, stage_z), Vec3::Y, 31.6, 1.25, 1.25, 2.5, &k.alu);
 bx(&mut commands, &k, Vec3::new(tx, 0.2, stage_z), Vec3::new(3.4, 0.4, 3.4), &k.alu_dark);
 for (ox, oz) in [(-1.9f32, -1.9f32), (1.9, -1.9), (-1.9, 1.9), (1.9, 1.9)] {
 bx(&mut commands, &k, Vec3::new(tx + ox, 0.45, stage_z + oz), Vec3::new(1.15, 0.9, 1.15), &k.black_paint);
@@ -2277,56 +2336,56 @@ for (ax, az) in [(side * 38.0, stage_z - 16.0), (side * 14.0, stage_z - 17.0)] {
 bar(&mut commands, &k, Vec3::new(tx, 27.4, stage_z), Vec3::new(ax, 0.3, az), 0.028, &k.alu_dark);
 bx(&mut commands, &k, Vec3::new(ax, 0.35, az), Vec3::new(1.3, 0.7, 1.3), &k.black_paint);
 }
-bx(&mut commands, &k, Vec3::new(tx, 13.0, stage_z + 1.62), Vec3::new(2.5, 22.4, 0.34), &k.alu_dark);
-led_bx(&mut commands, &k, Vec3::new(tx, 13.0, stage_z + 1.84), Vec3::new(2.2, 22.0, 0.10), order, Quat::IDENTITY);
-bx(&mut commands, &k, Vec3::new(tx, 13.0, stage_z + 1.93), Vec3::new(2.2, 22.0, 0.03), &panel_overlay);
+bx(&mut commands, &k, Vec3::new(tx, 15.5, stage_z + 1.72), Vec3::new(2.9, 27.0, 0.34), &k.alu_dark);
+led_bx(&mut commands, &k, Vec3::new(tx, 15.5, stage_z + 1.94), Vec3::new(2.6, 26.6, 0.10), order, Quat::IDENTITY);
+bx(&mut commands, &k, Vec3::new(tx, 15.5, stage_z + 2.03), Vec3::new(2.6, 26.6, 0.03), &panel_overlay);
 for a in [0.6f32, 2.5, 4.4] {
 bar(
 &mut commands, &k,
-Vec3::new(tx + a.cos() * 1.1, 28.0, stage_z + a.sin() * 1.1),
-Vec3::new(tx + a.cos() * 2.55, 29.15, stage_z + a.sin() * 2.55),
+Vec3::new(tx + a.cos() * 1.1, 32.0, stage_z + a.sin() * 1.1),
+Vec3::new(tx + a.cos() * 2.55, 33.15, stage_z + a.sin() * 2.55),
 0.05, &k.gold,
 );
 }
 commands.spawn((
-Mesh3d(meshes.add(Torus { minor_radius: 0.24, major_radius: 2.6 })),
+Mesh3d(torus_mesh(&mut torus_cache, &mut meshes, 0.24, 2.6)),
 MeshMaterial3d(k.gold.clone()),
-Transform::from_xyz(tx, 29.2, stage_z).with_rotation(Quat::from_rotation_x(PI / 2.0)),
+Transform::from_xyz(tx, 33.2, stage_z).with_rotation(Quat::from_rotation_x(PI / 2.0)),
 ));
 let crown_trim = k.led_mat(order);
 commands.spawn((
-Mesh3d(meshes.add(Torus { minor_radius: 0.09, major_radius: 2.6 })),
+Mesh3d(torus_mesh(&mut torus_cache, &mut meshes, 0.09, 2.6)),
 MeshMaterial3d(crown_trim.clone()),
 LedPulseMat { mat: crown_trim, base: LinearRgba::WHITE, order, kind: 0 },
-Transform::from_xyz(tx, 28.88, stage_z).with_rotation(Quat::from_rotation_x(PI / 2.0)),
+Transform::from_xyz(tx, 32.88, stage_z).with_rotation(Quat::from_rotation_x(PI / 2.0)),
 ));
 for i in 0..9 {
 let a = i as f32 / 9.0 * PI * 2.0;
 commands.spawn((
 Mesh3d(k.cone.clone()),
 MeshMaterial3d(k.gold.clone()),
-Transform::from_xyz(tx + a.cos() * 2.6, 30.35, stage_z + a.sin() * 2.6)
+Transform::from_xyz(tx + a.cos() * 2.6, 34.35, stage_z + a.sin() * 2.6)
 .with_scale(Vec3::new(0.8, 2.5, 0.8)),
 ));
-ball(&mut commands, &k, Vec3::new(tx + a.cos() * 2.6, 31.65, stage_z + a.sin() * 2.6), 0.17, &warm_bulb);
+ball(&mut commands, &k, Vec3::new(tx + a.cos() * 2.6, 35.65, stage_z + a.sin() * 2.6), 0.17, &warm_bulb);
 }
 let orb_mat = k.led_mat(order);
 commands.spawn((
 Mesh3d(k.sph.clone()),
 MeshMaterial3d(orb_mat.clone()),
 LedPulseMat { mat: orb_mat, base: LinearRgba::WHITE, order, kind: 0 },
-Transform::from_xyz(tx, 30.4, stage_z).with_scale(Vec3::splat(1.65)),
+Transform::from_xyz(tx, 34.4, stage_z).with_scale(Vec3::splat(1.65)),
 ));
-bar(&mut commands, &k, Vec3::new(tx, 23.5, stage_z + 1.2), Vec3::new(tx, 23.5, stage_z + 2.3), 0.16, &k.alu_dark);
+bar(&mut commands, &k, Vec3::new(tx, 27.5, stage_z + 1.2), Vec3::new(tx, 27.5, stage_z + 2.3), 0.16, &k.alu_dark);
 commands
 .spawn((
 GearDecor { dir: side },
-Transform::from_xyz(tx, 23.5, stage_z + 2.35),
+Transform::from_xyz(tx, 27.5, stage_z + 2.35),
 Visibility::default(),
 ))
 .with_children(|p| {
 p.spawn((
-Mesh3d(meshes.add(Torus { minor_radius: 0.5, major_radius: 2.25 })),
+Mesh3d(torus_mesh(&mut torus_cache, &mut meshes, 0.5, 2.25)),
 MeshMaterial3d(k.brass.clone()),
 Transform::default(),
 ));
@@ -2420,8 +2479,8 @@ let front = Vec3::new(side * fx, 2.95, stage_z + 7.3) + rot * Vec3::new(0.0, 0.0
 bxr(&mut commands, &k, front, Vec3::new(1.02, 0.6, 0.05), &k.grille, rot);
 }
 }
-truss(&mut commands, &k, Vec3::new(-26.0, 26.9, stage_z + 1.6), Vec3::X, 52.0, 0.85, 0.85, 2.6, &k.alu);
-truss(&mut commands, &k, Vec3::new(-26.0, 27.6, stage_z - 5.6), Vec3::X, 52.0, 0.7, 0.7, 2.6, &k.alu);
+truss(&mut commands, &k, Vec3::new(-39.0, 30.4, stage_z + 1.6), Vec3::X, 78.0, 0.85, 0.85, 2.6, &k.alu);
+truss(&mut commands, &k, Vec3::new(-39.0, 31.2, stage_z - 5.6), Vec3::X, 78.0, 0.7, 0.7, 2.6, &k.alu);
 for side in [-1.0f32, 1.0] {
 truss(
 &mut commands, &k,
@@ -2437,15 +2496,15 @@ Vec3::new(56.0, 0.14, 10.6),
 &k.roof,
 Quat::from_rotation_x(0.085),
 );
-for i in 0..9 {
-let x = -24.0 + i as f32 * 6.0;
-bar(&mut commands, &k, Vec3::new(x, 27.55, stage_z + 2.6), Vec3::new(x, 28.35, stage_z - 6.6), 0.06, &k.alu_dark);
+for i in 0..13 {
+let x = -36.0 + i as f32 * 6.0;
+bar(&mut commands, &k, Vec3::new(x, 31.05, stage_z + 2.6), Vec3::new(x, 31.85, stage_z - 6.6), 0.06, &k.alu_dark);
 }
-bx(&mut commands, &k, Vec3::new(0.0, 27.35, stage_z + 3.05), Vec3::new(56.0, 1.15, 0.12), &k.fabric);
-led_bx(&mut commands, &k, Vec3::new(0.0, 27.98, stage_z + 3.10), Vec3::new(56.0, 0.14, 0.08), 2.0, Quat::IDENTITY);
-for sx in [-9.0f32, 9.0] {
-bar(&mut commands, &k, Vec3::new(sx, 27.7, stage_z + 1.2), Vec3::new(sx, 30.1, stage_z + 1.7), 0.07, &k.alu);
-bar(&mut commands, &k, Vec3::new(sx, 27.7, stage_z - 1.6), Vec3::new(sx, 30.6, stage_z + 1.55), 0.05, &k.alu);
+bx(&mut commands, &k, Vec3::new(0.0, 30.85, stage_z + 3.05), Vec3::new(80.0, 1.25, 0.12), &k.fabric);
+led_bx(&mut commands, &k, Vec3::new(0.0, 31.52, stage_z + 3.10), Vec3::new(80.0, 0.16, 0.08), 2.0, Quat::IDENTITY);
+for sx in [-13.0f32, 13.0] {
+bar(&mut commands, &k, Vec3::new(sx, 31.2, stage_z + 1.2), Vec3::new(sx, 34.4, stage_z + 1.7), 0.07, &k.alu);
+bar(&mut commands, &k, Vec3::new(sx, 31.2, stage_z - 1.6), Vec3::new(sx, 34.9, stage_z + 1.55), 0.05, &k.alu);
 }
 let sign_tex = images.add(sign_texture());
 let sign_mat = materials.add(StandardMaterial {
@@ -2457,35 +2516,35 @@ perceptual_roughness: 1.0,
 fog_enabled: false,
 ..default()
 });
-bx(&mut commands, &k, Vec3::new(0.0, 31.55, stage_z + 1.62), Vec3::new(24.6, 3.3, 0.35), &k.alu_dark);
+bx(&mut commands, &k, Vec3::new(0.0, 35.9, stage_z + 1.62), Vec3::new(33.0, 4.0, 0.35), &k.alu_dark);
 commands.spawn((
 Mesh3d(k.bx.clone()),
 MeshMaterial3d(sign_mat),
-Transform::from_xyz(0.0, 31.55, stage_z + 1.86).with_scale(Vec3::new(24.0, 3.0, 0.12)),
+Transform::from_xyz(0.0, 35.9, stage_z + 1.86).with_scale(Vec3::new(32.2, 3.65, 0.12)),
 ));
-led_bx(&mut commands, &k, Vec3::new(0.0, 33.28, stage_z + 1.92), Vec3::new(24.6, 0.16, 0.08), 2.0, Quat::IDENTITY);
-led_bx(&mut commands, &k, Vec3::new(0.0, 29.82, stage_z + 1.92), Vec3::new(24.6, 0.16, 0.08), 2.0, Quat::IDENTITY);
-truss(&mut commands, &k, Vec3::new(-24.0, 22.15, stage_z + 1.2), Vec3::X, 48.0, 0.55, 0.55, 2.4, &k.alu);
+led_bx(&mut commands, &k, Vec3::new(0.0, 37.98, stage_z + 1.92), Vec3::new(33.0, 0.18, 0.08), 2.0, Quat::IDENTITY);
+led_bx(&mut commands, &k, Vec3::new(0.0, 33.82, stage_z + 1.92), Vec3::new(33.0, 0.18, 0.08), 2.0, Quat::IDENTITY);
+truss(&mut commands, &k, Vec3::new(-34.0, 25.65, stage_z + 1.2), Vec3::X, 68.0, 0.55, 0.55, 2.4, &k.alu);
 for side in [-1.0f32, 1.0] {
-bar(&mut commands, &k, Vec3::new(side * 23.6, 22.15, stage_z + 1.2), Vec3::new(side * 24.6, 26.4, stage_z + 1.4), 0.045, &k.galv);
-bar(&mut commands, &k, Vec3::new(side * 16.8, 22.15, stage_z + 1.2), Vec3::new(side * 16.8, 26.9, stage_z + 1.6), 0.045, &k.galv);
+bar(&mut commands, &k, Vec3::new(side * 33.6, 25.65, stage_z + 1.2), Vec3::new(side * 34.6, 30.2, stage_z + 1.4), 0.045, &k.galv);
+bar(&mut commands, &k, Vec3::new(side * 22.6, 25.65, stage_z + 1.2), Vec3::new(side * 22.6, 30.4, stage_z + 1.6), 0.045, &k.galv);
 }
-for i in 0..8 {
-let x = -21.0 + i as f32 * 6.0;
-bx(&mut commands, &k, Vec3::new(x, 21.42, stage_z + 1.55), Vec3::new(1.5, 0.24, 0.3), &k.black_paint);
-bx(&mut commands, &k, Vec3::new(x, 21.42, stage_z + 1.72), Vec3::new(1.34, 0.13, 0.05), &lens_mat);
+for i in 0..11 {
+let x = -30.0 + i as f32 * 6.0;
+bx(&mut commands, &k, Vec3::new(x, 24.92, stage_z + 1.55), Vec3::new(1.5, 0.24, 0.3), &k.black_paint);
+bx(&mut commands, &k, Vec3::new(x, 24.92, stage_z + 1.72), Vec3::new(1.34, 0.13, 0.05), &lens_mat);
 }
-for i in 0..7 {
-let x = -18.0 + i as f32 * 6.0;
-bar(&mut commands, &k, Vec3::new(x, 27.9, stage_z - 4.6), Vec3::new(x, 27.15, stage_z - 4.6), 0.025, &k.rubber);
-ball(&mut commands, &k, Vec3::new(x, 27.0, stage_z - 4.6), 0.16, &warm_bulb);
+for i in 0..11 {
+let x = -30.0 + i as f32 * 6.0;
+bar(&mut commands, &k, Vec3::new(x, 31.4, stage_z - 4.6), Vec3::new(x, 30.65, stage_z - 4.6), 0.025, &k.rubber);
+ball(&mut commands, &k, Vec3::new(x, 30.5, stage_z - 4.6), 0.16, &warm_bulb);
 }
 let wing_tex = images.add(wing_texture());
 let wing_overlay = overlay_mat(&mut materials, &overlay_tex, Vec2::new(2.0, 4.0));
 for side in [-1.0f32, 1.0] {
 let layers = [
-(31.0f32, 8.0f32, 21.0f32, if side < 0.0 { 0.5 } else { 3.5 }),
-(37.5, 7.0, 16.0, if side < 0.0 { 0.25 } else { 3.75 }),
+(41.0f32, 9.5f32, 25.0f32, if side < 0.0 { 0.5 } else { 3.5 }),
+(50.0, 8.5, 19.0, if side < 0.0 { 0.25 } else { 3.75 }),
 ];
 for (dist, w, h, order) in layers {
 let rot = Quat::from_rotation_y(side * -0.38);
@@ -2535,24 +2594,24 @@ bx(&mut commands, &k, foot + Vec3::new(0.0, 0.35, 0.0), Vec3::new(1.2, 0.7, 1.2)
 blob(&mut commands, &k, Vec3::new(center.x, 0.04, center.z - 1.5), w + 2.0, 5.0);
 }
 }
-for (radius, tube_r, order) in [(17.5f32, 0.62f32, 2.0f32), (15.6, 0.36, 2.0)] {
+for (radius, tube_r, order) in [(23.5f32, 0.72f32, 2.0f32), (21.2, 0.42, 2.0)] {
 commands.spawn((
-Mesh3d(meshes.add(Torus { minor_radius: tube_r, major_radius: radius })),
+Mesh3d(torus_mesh(&mut torus_cache, &mut meshes, tube_r, radius)),
 MeshMaterial3d(k.scenography.clone()),
-Transform::from_xyz(0.0, 14.5, stage_z - 3.4),
+Transform::from_xyz(0.0, 16.5, stage_z - 3.4),
 ));
 let trim_mat = k.led_mat(order);
 commands.spawn((
-Mesh3d(meshes.add(Torus { minor_radius: tube_r * 0.34, major_radius: radius })),
+Mesh3d(torus_mesh(&mut torus_cache, &mut meshes, tube_r * 0.34, radius)),
 MeshMaterial3d(trim_mat.clone()),
 LedPulseMat { mat: trim_mat, base: LinearRgba::WHITE, order, kind: 0 },
-Transform::from_xyz(0.0, 14.5, stage_z - 3.4 + tube_r * 0.95),
+Transform::from_xyz(0.0, 16.5, stage_z - 3.4 + tube_r * 0.95),
 ));
 for i in 0..12 {
 let a = i as f32 / 12.0 * PI * 2.0;
 bxr(
 &mut commands, &k,
-Vec3::new(a.cos() * radius, 14.5 + a.sin() * radius, stage_z - 3.4),
+Vec3::new(a.cos() * radius, 16.5 + a.sin() * radius, stage_z - 3.4),
 Vec3::new(tube_r * 2.3, 0.34, tube_r * 2.3),
 &k.alu_dark,
 Quat::from_rotation_z(a + PI / 2.0),
@@ -2560,8 +2619,8 @@ Quat::from_rotation_z(a + PI / 2.0),
 }
 }
 for side in [-1.0f32, 1.0] {
-bar(&mut commands, &k, Vec3::new(side * 12.4, 26.9, stage_z - 3.4), Vec3::new(side * 16.8, 27.2, stage_z - 1.2), 0.06, &k.galv);
-bar(&mut commands, &k, Vec3::new(side * 17.3, 16.5, stage_z - 3.4), Vec3::new(side * 16.8, 15.0, stage_z - 1.4), 0.06, &k.galv);
+bar(&mut commands, &k, Vec3::new(side * 16.6, 30.9, stage_z - 3.4), Vec3::new(side * 22.6, 31.2, stage_z - 1.2), 0.06, &k.galv);
+bar(&mut commands, &k, Vec3::new(side * 23.3, 18.5, stage_z - 3.4), Vec3::new(side * 22.6, 17.0, stage_z - 1.4), 0.06, &k.galv);
 }
 let petal_profile: Vec<Vec2> = (0..=10)
 .map(|i| {
@@ -2578,11 +2637,11 @@ let petal_glow_mesh = meshes.add(meshkit::extrude_profile(&petal_profile, 0.10, 
 for i in 0..12 {
 let a = PI * (0.06 + 0.88 * i as f32 / 11.0);
 let order = (i % 5) as f32;
-let base = Vec3::new(a.cos() * 18.6, 14.5 + a.sin() * 18.6, stage_z - 2.9);
+let base = Vec3::new(a.cos() * 24.8, 16.5 + a.sin() * 24.8, stage_z - 2.9);
 let rot = Quat::from_rotation_z(a - PI / 2.0);
 bar(
 &mut commands, &k,
-Vec3::new(a.cos() * 17.5, 14.5 + a.sin() * 17.5, stage_z - 3.2),
+Vec3::new(a.cos() * 23.5, 16.5 + a.sin() * 23.5, stage_z - 3.2),
 base + rot * Vec3::new(0.0, 0.8, -0.2),
 0.07, &k.alu_dark,
 );
@@ -2618,13 +2677,10 @@ let crystal_profile: [(f32, f32); 6] = [
 ];
 let crystal_mesh = meshes.add(meshkit::lathe(&crystal_profile, 6, meshkit::Normals::Flat));
 let crystal_glows = [(0.06, 0.55, 0.85), (0.85, 0.14, 0.65), (0.14, 0.75, 0.42)];
-for side in [-1.0f32, 1.0] {
-for (j, (dx, h, tilt)) in [(34.0f32, 15.0f32, 0.16f32), (39.5, 10.5, -0.22), (46.0, 7.5, 0.30)]
-.into_iter()
-.enumerate()
-{
-let (gx, gy, gz) = crystal_glows[j];
-let cry_mat = materials.add(StandardMaterial {
+let crystal_mats: Vec<Handle<StandardMaterial>> = crystal_glows
+.iter()
+.map(|&(gx, gy, gz)| {
+materials.add(StandardMaterial {
 base_color: Color::srgba(0.02, 0.04, 0.08, 0.62),
 emissive: LinearRgba::new(gx, gy, gz, 1.0),
 emissive_texture: Some(petal_tex.clone()),
@@ -2633,7 +2689,15 @@ metallic: 0.1,
 perceptual_roughness: 0.12,
 reflectance: 0.9,
 ..default()
-});
+})
+})
+.collect();
+for side in [-1.0f32, 1.0] {
+for (j, (dx, h, tilt)) in [(44.0f32, 17.0f32, 0.16f32), (52.0, 12.0, -0.22), (60.0, 8.5, 0.30)]
+.into_iter()
+.enumerate()
+{
+let cry_mat = crystal_mats[j].clone();
 let pos = Vec3::new(side * dx, -0.4, stage_z + 4.0);
 commands.spawn((
 Mesh3d(crystal_mesh.clone()),
@@ -2653,12 +2717,13 @@ Quat::from_rotation_x(0.5),
 blob(&mut commands, &k, Vec3::new(side * dx, 0.09, stage_z + 4.2), 5.2, 5.2);
 }
 }
+let roof_cone = meshes.add(Cone::new(9.5, 6.0).mesh().resolution(4));
 for side in [-1.0f32, 1.0] {
-let (px, pz) = (side * 52.0, stage_z - 14.0);
+let (px, pz) = (side * 68.0, stage_z - 16.0);
 let order = if side < 0.0 { 0.0 } else { 4.0 };
 bx(&mut commands, &k, Vec3::new(px, 3.5, pz), Vec3::new(13.0, 7.0, 10.0), &k.scenography);
 commands.spawn((
-Mesh3d(meshes.add(Cone::new(9.5, 6.0).mesh().resolution(4))),
+Mesh3d(roof_cone.clone()),
 MeshMaterial3d(k.roof.clone()),
 Transform::from_xyz(px, 10.0, pz).with_rotation(Quat::from_rotation_y(PI / 4.0)),
 ));
@@ -2742,7 +2807,7 @@ MeshMaterial3d(k.alu_dark.clone()),
 Transform::from_xyz(dx - side * 0.38, 4.13, stage_z + 5.28),
 ));
 commands.spawn((
-Mesh3d(meshes.add(Torus { minor_radius: 0.022, major_radius: 0.45 })),
+Mesh3d(torus_mesh(&mut torus_cache, &mut meshes, 0.022, 0.45)),
 MeshMaterial3d(pad_mats[if side < 0.0 { 0 } else { 1 }].clone()),
 Transform::from_xyz(dx - side * 0.38, 4.16, stage_z + 5.28)
 .with_rotation(Quat::from_rotation_x(PI / 2.0)),
@@ -2947,7 +3012,7 @@ Transform::from_xyz(side * 0.26, 2.12, 0.0)
 .with_scale(Vec3::new(0.30, 0.11, 0.30)),
 ));
 p.spawn((
-Mesh3d(meshes.add(Torus { minor_radius: 0.018, major_radius: 0.13 })),
+Mesh3d(torus_mesh(&mut torus_cache, &mut meshes, 0.018, 0.13)),
 MeshMaterial3d(pad_mats[0].clone()),
 Transform::from_xyz(side * 0.325, 2.12, 0.0)
 .with_rotation(Quat::from_rotation_y(PI / 2.0)),
@@ -2994,7 +3059,7 @@ bar(&mut commands, &k, Vec3::new(mx, 3.27, mz), Vec3::new(mx, 4.85, mz), 0.028, 
 bar(&mut commands, &k, Vec3::new(mx, 4.85, mz), Vec3::new(mx - side * 0.55, 5.02, mz + 0.25), 0.024, &k.alu_dark);
 cyl_at(&mut commands, &k, Vec3::new(mx - side * 0.62, 5.03, mz + 0.28), 0.065, 0.28, &k.black_paint, Quat::from_rotation_z(side * 1.15));
 commands.spawn((
-Mesh3d(meshes.add(Torus { minor_radius: 0.045, major_radius: 0.42 })),
+Mesh3d(torus_mesh(&mut torus_cache, &mut meshes, 0.045, 0.42)),
 MeshMaterial3d(k.rubber.clone()),
 Transform::from_xyz(mx + side * 0.7, 3.24, mz - 0.8).with_rotation(Quat::from_rotation_x(PI / 2.0)),
 ));
@@ -3064,7 +3129,7 @@ Vec3::new(side * 18.6 + 0.28, 2.9 + t * 3.3, stage_z - 3.55 - t * 1.1),
 }
 truss(&mut commands, &k, Vec3::new(-6.5, 3.15, stage_z - 5.2), Vec3::X, 5.2, 0.42, 0.42, 1.3, &k.alu);
 commands.spawn((
-Mesh3d(meshes.add(Torus { minor_radius: 0.16, major_radius: 0.85 })),
+Mesh3d(torus_mesh(&mut torus_cache, &mut meshes, 0.16, 0.85)),
 MeshMaterial3d(k.rubber.clone()),
 Transform::from_xyz(6.8, 2.72, stage_z - 5.0).with_rotation(Quat::from_rotation_x(PI / 2.0)),
 ));
@@ -3139,15 +3204,16 @@ bar(&mut commands, &k, Vec3::new(x, 2.35, stage_z + 8.85), muzzle, 0.21, &k.alu_
 cyl_at(&mut commands, &k, muzzle, 0.26, 0.22, &k.alu, Quat::from_rotation_arc(Vec3::Y, dir));
 }
 let beam_rows: [(u8, usize, f32, f32, f32, f32, f32, f32); 3] = [
-(0, 12, -22.0, 4.0, 26.02, stage_z + 1.6, 2.5, 58.0),
-(1, 6, -25.0, 10.0, 21.52, stage_z + 1.2, 2.1, 52.0),
-(2, 8, -21.0, 6.0, 3.22, stage_z + 7.4, 1.9, 46.0),
+(0, 16, -30.0, 4.0, 29.52, stage_z + 1.6, 2.5, 62.0),
+(1, 8, -34.0, 10.0, 25.02, stage_z + 1.2, 2.1, 56.0),
+(2, 12, -33.0, 6.0, 3.22, stage_z + 7.8, 1.9, 50.0),
 ];
 let mut beam_idx = 0usize;
 for (row, count, x0, step, by, bz, radius, len) in beam_rows {
+let beam_cone = meshes.add(Cone::new(radius, len).mesh().resolution(16));
 for i in 0..count {
 let fx = if row == 1 {
-[-25.0, -16.8, -8.0, 8.0, 16.8, 25.0][i]
+[-34.0, -22.6, -11.0, -3.7, 3.7, 11.0, 22.6, 34.0][i]
 } else {
 x0 + i as f32 * step
 };
@@ -3177,7 +3243,7 @@ Visibility::default(),
 ))
 .with_children(|p| {
 p.spawn((
-Mesh3d(meshes.add(Cone::new(radius, len).mesh().resolution(16))),
+Mesh3d(beam_cone.clone()),
 MeshMaterial3d(mat),
 Transform::from_xyz(0.0, -len / 2.0 - 0.45, 0.0),
 ));
@@ -3217,42 +3283,42 @@ Transform::from_xyz(dx, 0.0, 0.0)
 beam_idx += 1;
 }
 }
-for i in 0..12 {
-let x = -22.0 + i as f32 * (44.0 / 11.0);
-bx(&mut commands, &k, Vec3::new(x, 26.62, stage_z + 1.8), Vec3::new(0.58, 0.42, 0.72), &k.black_paint);
-cyl_at(&mut commands, &k, Vec3::new(x, 26.52, stage_z + 2.18), 0.10, 0.08, &lens_mat, Quat::from_rotation_x(PI / 2.0));
+for i in 0..18 {
+let x = -34.0 + i as f32 * 4.0;
+bx(&mut commands, &k, Vec3::new(x, 30.12, stage_z + 1.8), Vec3::new(0.58, 0.42, 0.72), &k.black_paint);
+cyl_at(&mut commands, &k, Vec3::new(x, 30.02, stage_z + 2.18), 0.10, 0.08, &lens_mat, Quat::from_rotation_x(PI / 2.0));
 }
-for sx in [-13.0f32, 13.0] {
-let pos = Vec3::new(sx, 25.6, stage_z + 2.2);
+for sx in [-18.0f32, 18.0] {
+let pos = Vec3::new(sx, 30.6, stage_z + 2.2);
 let dir = (Vec3::new(0.0, 3.6, stage_z + 5.0) - pos).normalize();
 bar(&mut commands, &k, pos - dir * 0.45, pos + dir * 0.45, 0.30, &k.black_paint);
 cyl_at(&mut commands, &k, pos + dir * 0.48, 0.26, 0.07, &warm_bulb, Quat::from_rotation_arc(Vec3::Y, dir));
-bar(&mut commands, &k, pos + Vec3::new(0.0, 0.3, 0.0), Vec3::new(sx, 26.35, stage_z + 1.9), 0.04, &k.alu_dark);
+bar(&mut commands, &k, pos + Vec3::new(0.0, 0.3, 0.0), Vec3::new(sx, 31.35, stage_z + 1.9), 0.04, &k.alu_dark);
 }
-for i in 0..15 {
-let lx = -24.5 + i as f32 * 3.5;
+for i in 0..19 {
+let lx = -36.0 + i as f32 * 4.0;
 let mat = k.blinder[i % 2].clone();
 commands.spawn((
 Mesh3d(k.bx.clone()),
 MeshMaterial3d(k.black_paint.clone()),
 BlinderMat { mat: mat.clone(), idx: i },
-Transform::from_xyz(lx, 25.92, stage_z + 2.62).with_scale(Vec3::new(0.95, 0.60, 0.42)),
+Transform::from_xyz(lx, 29.42, stage_z + 2.62).with_scale(Vec3::new(0.95, 0.60, 0.42)),
 ));
 for (dx, dy) in [(-0.24f32, 0.15f32), (0.24, 0.15), (-0.24, -0.15), (0.24, -0.15)] {
 cyl_at(
 &mut commands, &k,
-Vec3::new(lx + dx, 25.92 + dy, stage_z + 2.86),
+Vec3::new(lx + dx, 29.42 + dy, stage_z + 2.86),
 0.13, 0.07, &mat,
 Quat::from_rotation_x(PI / 2.0),
 );
 }
-bar(&mut commands, &k, Vec3::new(lx, 26.22, stage_z + 2.5), Vec3::new(lx, 26.55, stage_z + 2.1), 0.04, &k.alu_dark);
+bar(&mut commands, &k, Vec3::new(lx, 29.72, stage_z + 2.5), Vec3::new(lx, 30.05, stage_z + 2.1), 0.04, &k.alu_dark);
 }
-for i in 0..17 {
-let a = PI * i as f32 / 16.0;
+for i in 0..19 {
+let a = PI * i as f32 / 18.0;
 let idx = 20 + i;
 let mat = k.blinder[idx % 2].clone();
-let pos = Vec3::new(a.cos() * 17.5, 14.5 + a.sin() * 17.5, stage_z - 2.55);
+let pos = Vec3::new(a.cos() * 23.5, 16.5 + a.sin() * 23.5, stage_z - 2.55);
 commands.spawn((
 Mesh3d(k.bx.clone()),
 MeshMaterial3d(k.alu_dark.clone()),
@@ -3271,12 +3337,6 @@ let flag_colors: [[f32; 3]; 5] = [
 [0.2, 1.0, 0.7],
 ];
 for i in 0..5 {
-for side in [-1.0f32, 1.0] {
-let px = side * (40.0 + i as f32 * 3.0);
-let pz = 16.0 - i as f32 * 11.0;
-bar(&mut commands, &k, Vec3::new(px, 0.0, pz), Vec3::new(px, 9.5, pz), 0.07, &k.alu);
-ball(&mut commands, &k, Vec3::new(px, 9.62, pz), 0.14, &k.gold);
-bx(&mut commands, &k, Vec3::new(px, 0.25, pz), Vec3::new(0.8, 0.5, 0.8), &k.black_paint);
 let ftex = images.add(flag_texture(i, flag_colors[i]));
 let fmat = materials.add(StandardMaterial {
 base_color_texture: Some(ftex.clone()),
@@ -3287,12 +3347,18 @@ cull_mode: None,
 double_sided: true,
 ..default()
 });
+for side in [-1.0f32, 1.0] {
+let px = side * (40.0 + i as f32 * 3.0);
+let pz = 16.0 - i as f32 * 11.0;
+bar(&mut commands, &k, Vec3::new(px, 0.0, pz), Vec3::new(px, 9.5, pz), 0.07, &k.alu);
+ball(&mut commands, &k, Vec3::new(px, 9.62, pz), 0.14, &k.gold);
+bx(&mut commands, &k, Vec3::new(px, 0.25, pz), Vec3::new(0.8, 0.5, 0.8), &k.black_paint);
 commands.spawn((
 Flag {
 phase: i as f32 * 0.9 + if side > 0.0 { 2.0 } else { 0.0 },
 },
 Mesh3d(k.bx.clone()),
-MeshMaterial3d(fmat),
+MeshMaterial3d(fmat.clone()),
 Transform::from_xyz(px - side * 1.35, 8.6, pz).with_scale(Vec3::new(3.1, 1.9, 0.05)),
 ));
 }
@@ -3374,12 +3440,12 @@ Visibility::default(),
 ))
 .with_children(|p| {
 p.spawn((
-Mesh3d(meshes.add(Torus { minor_radius: 0.20, major_radius: 15.0 })),
+Mesh3d(torus_mesh(&mut torus_cache, &mut meshes, 0.20, 15.0)),
 MeshMaterial3d(rim_mat.clone()),
 Transform::default(),
 ));
 p.spawn((
-Mesh3d(meshes.add(Torus { minor_radius: 0.13, major_radius: 9.5 })),
+Mesh3d(torus_mesh(&mut torus_cache, &mut meshes, 0.13, 9.5)),
 MeshMaterial3d(rim_mat.clone()),
 Transform::default(),
 ));
@@ -3394,6 +3460,19 @@ let cabin_colors = [
 (0.8, 2.9, 3.9),
 (1.1, 3.6, 1.8),
 ];
+let cabin_mats: Vec<Handle<StandardMaterial>> = cabin_colors
+.iter()
+.map(|&(r, g, b)| {
+materials.add(StandardMaterial {
+base_color: Color::srgb(0.10, 0.10, 0.14),
+emissive: LinearRgba::new(r, g, b, 1.0),
+emissive_texture: Some(petal_tex.clone()),
+reflectance: 0.0,
+perceptual_roughness: 1.0,
+..default()
+})
+})
+.collect();
 for i in 0..12 {
 let a = i as f32 / 12.0 * PI * 2.0;
 let (sx, sy) = (a.cos() * 15.0, a.sin() * 15.0);
@@ -3404,15 +3483,7 @@ Transform::from_xyz(sx / 2.0, sy / 2.0, 0.0)
 .with_rotation(Quat::from_rotation_z(a - PI / 2.0))
 .with_scale(Vec3::new(0.16, 15.0, 0.16)),
 ));
-let (r, g, b) = cabin_colors[i % 4];
-let cabin_mat = materials.add(StandardMaterial {
-base_color: Color::srgb(0.10, 0.10, 0.14),
-emissive: LinearRgba::new(r, g, b, 1.0),
-emissive_texture: Some(petal_tex.clone()),
-reflectance: 0.0,
-perceptual_roughness: 1.0,
-..default()
-});
+let cabin_mat = cabin_mats[i % 4].clone();
 p.spawn((
 Mesh3d(k.cyl.clone()),
 MeshMaterial3d(k.alu_dark.clone()),
@@ -3466,9 +3537,65 @@ Transform::from_xyz(x + wobble, h * yy, z)
 blob(&mut commands, &k, Vec3::new(x, 0.04, z), 5.5, 5.5);
 }
 }
+fn set_emissive(
+materials: &mut Assets<StandardMaterial>,
+mat: &Handle<StandardMaterial>,
+e: LinearRgba,
+) {
+if let Some(m) = materials.get(mat) {
+let c = m.emissive;
+if (c.red - e.red).abs() <= 0.002
+&& (c.green - e.green).abs() <= 0.002
+&& (c.blue - e.blue).abs() <= 0.002
+&& (c.alpha - e.alpha).abs() <= 0.002
+{
+return;
+}
+}
+if let Some(mut m) = materials.get_mut(mat) {
+m.emissive = e;
+}
+}
+fn dedupe_pulse_mats(
+mut commands: Commands,
+leds: Query<(Entity, &LedPulseMat)>,
+bulbs: Query<(Entity, &BulbMat)>,
+) {
+let mut seen: Vec<(AssetId<StandardMaterial>, u32, u8, [u32; 4])> = Vec::new();
+for (e, led) in &leds {
+let key = (
+led.mat.id(),
+led.order.to_bits(),
+led.kind,
+[
+led.base.red.to_bits(),
+led.base.green.to_bits(),
+led.base.blue.to_bits(),
+led.base.alpha.to_bits(),
+],
+);
+if seen.contains(&key) {
+commands.entity(e).remove::<LedPulseMat>();
+} else {
+seen.push(key);
+}
+}
+let mut seen_bulbs: Vec<(AssetId<StandardMaterial>, u32)> = Vec::new();
+for (e, b) in &bulbs {
+let key = (b.mat.id(), b.phase.to_bits());
+if seen_bulbs.contains(&key) {
+commands.entity(e).remove::<BulbMat>();
+} else {
+seen_bulbs.push(key);
+}
+}
+}
 fn rotate_ferris(time: Res<Time>, mut q: Query<&mut Transform, With<FerrisWheel>>) {
+let rot = Quat::from_rotation_z(time.elapsed_secs() * 0.045);
 for mut tr in &mut q {
-tr.rotation = Quat::from_rotation_z(time.elapsed_secs() * 0.045);
+if tr.rotation != rot {
+tr.rotation = rot;
+}
 }
 }
 fn sway_flags(time: Res<Time>, mut q: Query<(&Flag, &mut Transform)>) {
@@ -3488,16 +3615,22 @@ q: Query<&BulbMat>,
 mut materials: ResMut<Assets<StandardMaterial>>,
 ) {
 let t = time.elapsed_secs();
-let mut done: Vec<AssetId<StandardMaterial>> = Vec::with_capacity(8);
+let mut done = [None::<AssetId<StandardMaterial>>; 16];
+let mut done_n = 0usize;
 for b in &q {
-if done.contains(&b.mat.id()) {
+if done[..done_n].contains(&Some(b.mat.id())) {
 continue;
 }
-done.push(b.mat.id());
-let k = 0.75 + 0.45 * (t * 2.2 + b.phase).sin();
-if let Some(mut m) = materials.get_mut(&b.mat) {
-m.emissive = LinearRgba::new(4.2 * k, 2.9 * k, 1.1 * k, 1.0);
+if done_n < done.len() {
+done[done_n] = Some(b.mat.id());
+done_n += 1;
 }
+let k = 0.75 + 0.45 * (t * 2.2 + b.phase).sin();
+set_emissive(
+&mut materials,
+&b.mat,
+LinearRgba::new(4.2 * k, 2.9 * k, 1.1 * k, 1.0),
+);
 }
 }
 fn bob_dj(time: Res<Time>, music: Res<Music>, mut q: Query<&mut Transform, With<DjFigure>>) {
@@ -3509,8 +3642,12 @@ tr.rotation = Quat::from_rotation_y((t * 0.8).sin() * 0.22);
 }
 }
 fn rotate_gears(time: Res<Time>, mut q: Query<(&GearDecor, &mut Transform)>) {
+let t = time.elapsed_secs();
 for (gear, mut tr) in &mut q {
-tr.rotation = Quat::from_rotation_z(time.elapsed_secs() * 0.12 * gear.dir);
+let rot = Quat::from_rotation_z(t * 0.12 * gear.dir);
+if tr.rotation != rot {
+tr.rotation = rot;
+}
 }
 }
 fn sync_beam_heads(
@@ -3524,7 +3661,7 @@ rotations[pivot.idx] = tr.rotation;
 }
 }
 for (head, mut tr) in &mut heads {
-if head.idx < rotations.len() {
+if head.idx < rotations.len() && tr.rotation != rotations[head.idx] {
 tr.rotation = rotations[head.idx];
 }
 }
@@ -3532,7 +3669,6 @@ tr.rotation = rotations[head.idx];
 fn stage_glow(
 time: Res<Time>,
 music: Res<Music>,
-mode: Res<pyramid::ModeState>,
 field_colors: Res<light::FieldColors>,
 screens: Query<&ScreenMat>,
 signs: Query<&BoothSign>,
@@ -3543,9 +3679,10 @@ mut images: ResMut<Assets<Image>>,
 mut screen_timer: Local<f32>,
 mut screen_beat: Local<i64>,
 mut sign_timer: Local<f32>,
-mut sign_text_cache: Local<String>,
+mut sign_cache: Local<Option<(Option<String>, Option<String>, String)>>,
+mut screen_scratch: Local<ScreenScratch>,
+mut sign_frame: Local<Vec<u8>>,
 ) {
-let festival = mode.mode == pyramid::VisualMode::Festival;
 let kick = if music.playing {
 (-music.beat_phase * 5.5).exp()
 } else {
@@ -3555,27 +3692,35 @@ let energy = (music.festival_energy / 100.0).clamp(0.0, 1.0);
 let drop = music.playing && (music.drop || music.musical_state == "DROP");
 const WING_GUARD: (f32, f32, f32) = (2.0, 0.35, 0.36);
 const TRIM_GUARD: (f32, f32, f32) = (1.3, 0.55, 0.38);
-let mut seen: Vec<AssetId<StandardMaterial>> = Vec::with_capacity(16);
+let mut seen = [None::<AssetId<StandardMaterial>>; 64];
+let mut seen_n = 0usize;
 for led in &leds {
-if led.kind > 1 || seen.contains(&led.mat.id()) {
+if led.kind > 1 || seen[..seen_n].contains(&Some(led.mat.id())) {
 continue;
 }
-seen.push(led.mat.id());
+if seen_n < seen.len() {
+seen[seen_n] = Some(led.mat.id());
+seen_n += 1;
+}
 let (power, floor, scale) = if led.kind == 1 { WING_GUARD } else { TRIM_GUARD };
 let floor = floor
 * match music.silence_stage { 2 => 0.06, 1 => 0.35, _ => 1.0 }
 * (0.30 + 0.70 * music.hand.deck_k());
-if let Some(mut m) = materials.get_mut(&led.mat) {
+if let Some(m) = materials.get(&led.mat) {
 let e = m.emissive;
 let peak = e.red.max(e.green).max(e.blue);
 if peak > 0.001 {
 let target = floor + peak * scale;
 let sat = |c: f32| (c / peak).clamp(0.0, 1.0).powf(power) * target;
-m.emissive = LinearRgba::new(sat(e.red), sat(e.green), sat(e.blue), 1.0);
+set_emissive(
+&mut materials,
+&led.mat,
+LinearRgba::new(sat(e.red), sat(e.green), sat(e.blue), 1.0),
+);
 }
 }
 }
-if festival {
+{
 let k = if music.silence {
 0.35 // quase preto: só o contorno mínimo do grafismo
 } else if music.silence_stage == 1 {
@@ -3590,40 +3735,86 @@ let k = if music.silence {
 1.55 // idle: telão aceso como letreiro do festival
 };
 for scr in &screens {
-if let Some(mut m) = materials.get_mut(&scr.mat) {
-m.emissive = LinearRgba::new(k, k, k, 1.0);
-}
+set_emissive(&mut materials, &scr.mat, LinearRgba::new(k, k, k, 1.0));
 }
 *screen_timer -= time.delta_secs();
 let beat_now = music.beat_total.floor() as i64;
 if *screen_timer <= 0.0 || beat_now != *screen_beat {
 *screen_timer = 0.05;
 *screen_beat = beat_now;
-let frame = draw_screen_graphic(&music, time.elapsed_secs(), field_colors.accent, field_colors.field);
+draw_screen_graphic(
+&music,
+time.elapsed_secs(),
+field_colors.accent,
+field_colors.field,
+&mut screen_scratch,
+);
+let multi = screens.iter().count() > 1;
 for scr in &screens {
+let same = images
+.get(&scr.image)
+.and_then(|img| img.data.as_deref())
+== Some(screen_scratch.frame.as_slice());
+if same {
+continue;
+}
 if let Some(mut img) = images.get_mut(&scr.image) {
-img.data = Some(frame.clone());
+if multi {
+img.data = Some(screen_scratch.frame.clone());
+} else if let Some(old) =
+img.data.replace(std::mem::take(&mut screen_scratch.frame))
+{
+screen_scratch.frame = old;
+}
 }
 }
 }
 }
 *sign_timer -= time.delta_secs();
-let text = sign_text(&music);
-if *sign_timer <= 0.0 || text != *sign_text_cache {
+let text_changed = match &*sign_cache {
+Some((artist, title, _)) => {
+artist != &music.track_artist || title != &music.track_title
+}
+None => true,
+};
+if text_changed {
+*sign_cache = Some((
+music.track_artist.clone(),
+music.track_title.clone(),
+sign_text(&music),
+));
+}
+if *sign_timer <= 0.0 || text_changed {
 *sign_timer = 0.08;
-*sign_text_cache = text.clone();
-let frame = draw_booth_sign(&text, field_colors.field, field_colors.accent, time.elapsed_secs(), music.hand);
+let text = &sign_cache.as_ref().unwrap().2;
+draw_booth_sign(
+text,
+field_colors.field,
+field_colors.accent,
+time.elapsed_secs(),
+music.hand,
+&mut sign_frame,
+);
+let multi = signs.iter().count() > 1;
 for s in &signs {
+let same = images
+.get(&s.image)
+.and_then(|img| img.data.as_deref())
+== Some(sign_frame.as_slice());
+if same {
+continue;
+}
 if let Some(mut img) = images.get_mut(&s.image) {
-img.data = Some(frame.clone());
+if multi {
+img.data = Some(sign_frame.clone());
+} else if let Some(old) = img.data.replace(std::mem::take(&mut sign_frame)) {
+*sign_frame = old;
+}
 }
 }
 }
 for s in &signs {
-if let Some(mut m) = materials.get_mut(&s.mat) {
-let k = if !festival {
-0.0
-} else if music.silence {
+let k = if music.silence {
 0.18
 } else if music.silence_stage == 1 {
 0.55
@@ -3631,13 +3822,10 @@ let k = if !festival {
 (1.55 + 0.35 * kick + 0.45 * music.instruments.vocal)
 * (0.45 + 0.55 * music.hand.deck_k())
 };
-m.emissive = LinearRgba::new(k, k, k, 1.0);
-}
+set_emissive(&mut materials, &s.mat, LinearRgba::new(k, k, k, 1.0));
 }
 for (glow, mut light) in &mut lights {
-light.intensity = if !festival {
-0.0
-} else if music.silence {
+let intensity = if music.silence {
 glow.base_intensity * 0.03 // blackout: só celulares
 } else if music.silence_stage == 1 {
 glow.base_intensity * 0.35 // respiro
@@ -3647,5 +3835,8 @@ glow.base_intensity
 } else {
 glow.base_intensity * (0.92 + 0.16 * kick)
 };
+if (light.intensity - intensity).abs() > glow.base_intensity * 0.0005 {
+light.intensity = intensity;
+}
 }
 }
