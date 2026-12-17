@@ -5,7 +5,23 @@ entardecer/noite) que, nas próximas fases, reagirá à música do Gabriel
 no VirtualDJ: público chegando, luzes sincronizadas, hype subindo e
 descendo com o set.
 
-**Estado atual: Fase 16 — diretor de câmera cinematográfico**:
+**Estado atual: Fase 17 — otimização máxima p/ 60 FPS, sem
+diminuir efeitos ou gráficos** (mesma imagem, MSAA4/HDR/bloom/
+multidão/drones intactos): medidor de FPS no diagnóstico **D**
+(FPS médio, 1% low, frame médio e pior frame dos últimos ~10 s)
+p/ medir no PC real; materiais que só emitiam (buraco negro,
+drones, telão, asas, LED, blinders, letreiro) viraram `unlit`
+com a cor HDR no base_color — saída idêntica sem rodar o loop
+PBR das 16 luzes nem amostrar textura 2x nas maiores superfícies;
+texturas emissivas mortas removidas de materiais unlit; wasm com
+SIMD128 + bulk-memory (`.cargo/config.toml`); CPU: query QA em
+cache (sem cruzar p/ JS todo frame), partículas do BH sem
+powf/trig duplicado e materiais com epsilon, multidão assentada
+sem atan2/curva de entrada, diretor/HUD sem format!/alocação por
+frame. WebGPU avaliado: no Bevy 0.20.1 ele substitui o WebGL2
+sem fallback no mesmo build — dual-build com loader JS exige
+mudar o workflow do Pages, fica p/ fase própria com QA visual.
+Fase anterior: **Fase 16 — diretor de câmera cinematográfico**:
 a câmera deixou de trocar de ângulo sem intenção e virou direção
 de show que lê o futuro do mapa automático da faixa. Repertório
 de 17 planos com movimento interno (frontal monumental, laterais
