@@ -5,8 +5,30 @@ entardecer/noite) que, nas próximas fases, reagirá à música do Gabriel
 no VirtualDJ: público chegando, luzes sincronizadas, hype subindo e
 descendo com o set.
 
-**Estado atual: Fase 14.1 — otimização geral sem diminuição
-gráfica** (mesma imagem, mesma multidão, mesmo detalhe): feixes/
+**Estado atual: Fase 15 — show de drones virtuais** (ideia do
+Gabriel, estilo Tomorrowland/Alok): 640 drones luminosos decolam
+de trás das laterais do palco e formam imagens no céu lateral
+(±58, 63, -96 — nunca tampam o buraco negro), alternando o lado a
+cada show. Formações por traços reamostrados: palavras FESTIVAL /
+GABRIEL / DROP em fonte de traço própria e desenhos cósmicos
+(planeta anelado, estrela, lua crescente, anel de buraco negro,
+onda sonora animada pelos instrumentos, coração, nota musical,
+constelação), com morph suave entre imagens (atribuição por
+ângulo/raio + mola amortecida, atraso em onda, arco de voo e
+rastro por alongamento). Coreografia musical: entra sozinho de
+tempos em tempos como evento especial (buildup mirando a
+revelação no drop, drops/high, formações calmas e lentas no
+breakdown, dissolução em enxame apagado no silêncio estrutural e
+explosão re-formando palavra no retorno), troca de formação na
+virada de frase/downbeat, cor no campo saturado do momento e
+brilho pulsando no kick. Tecla **G** chama/encerra o show na
+hora. Fogos discretos só como tempero raro na revelação/drop
+junto aos drones. Performance: 1 mesh + 4 materiais aditivos
+compartilhados (batching), custo zero com o enxame escondido.
+QA: `?qa=1,state=drop,cam=0,drones=festival` (também gabriel,
+drop, planet, star, moon, bh, wave, heart, note, constellation,
+morph; `dside=l` p/ lado esquerdo). Fase anterior: **Fase 14.1 —
+otimização geral sem diminuição gráfica** (mesma imagem, mesma multidão, mesmo detalhe): feixes/
 lasers/halos apagados saem do raster (contribuição <1/255), materiais
 só são marcados alterados com mudança real, telão/letreiro sem
 alocação nem re-upload de frame idêntico, trig da multidão por
@@ -447,6 +469,7 @@ show3d/
 ├── src/main.rs         # cena (mainstage) + reações à música
 ├── src/mainstage.rs    # esculturas cósmicas/observatórios (Fase 14)
 ├── src/blackhole.rs    # buraco negro + céu lenteado
+├── src/drones.rs       # show de drones virtuais (Fase 15, tecla G)
 ├── src/crowd.rs        # Crowd Engine (multidão procedural, Fase 2)
 ├── src/light.rs        # Light Engine + telão + efeitos + câmeras (Fase 3)
 ├── src/scenery.rs      # parque galáctico ao redor da pista (Fase 4)
