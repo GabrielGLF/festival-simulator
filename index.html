@@ -217,7 +217,7 @@
       document.getElementById('hud-extra').textContent = m.extra || '';
       var diagEl = document.getElementById('diag');
       diagEl.style.display = m.diag_on ? 'block' : 'none';
-      if (m.diag_on) diagEl.textContent = m.diag || '';
+      if (m.diag_on) diagEl.textContent = (m.diag || '') + '\nrender ' + Math.round(innerWidth * devicePixelRatio) + 'x' + Math.round(innerHeight * devicePixelRatio) + ' (DPR ' + devicePixelRatio.toFixed(2) + ')';
       document.getElementById('hud-offset').textContent =
         'sincronia da luz: ' + (m.offset > 0 ? '+' : '') + (m.offset || 0) + ' ms';
     } catch (e) { /* HUD nunca quebra o jogo */ }
@@ -226,11 +226,14 @@
 <div id="diag"></div>
 <canvas id="bevy"></canvas>
 <script>
-  // Cap de DPR: no maximo ~1440p de pixels de render (fill transparente
-  // e o gargalo no WebGL2); em 1080p nao muda nada.
+  // Cap de DPR (Fase 19): no maximo ~2,35 Mpx de render. A 13 FPS
+  // no PC do Gabriel, 3,7 Mpx em HDR+MSAA4+fill aditivo no WebGL2
+  // era desperdicio: acima de ~2048x1152 a imagem percebida do show
+  // (preto, bloom, feixes suaves) nao ganha nada e o fill explode.
+  // Em 1080p nao muda nada.
   (function () {
     var realDpr = window.devicePixelRatio || 1;
-    var cap = Math.min(realDpr, 1.5, Math.sqrt(3700000 / Math.max(1, innerWidth * innerHeight)));
+    var cap = Math.min(realDpr, 1.25, Math.sqrt(2350000 / Math.max(1, innerWidth * innerHeight)));
     if (cap < realDpr) {
       Object.defineProperty(window, 'devicePixelRatio', { get: function () { return cap; } });
     }
