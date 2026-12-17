@@ -5,7 +5,21 @@ entardecer/noite) que, nas próximas fases, reagirá à música do Gabriel
 no VirtualDJ: público chegando, luzes sincronizadas, hype subindo e
 descendo com o set.
 
-**Estado atual: Fase 18 — esculturas vivas + telão de borda a
+**Estado atual: Fase 19 — multidão impostora, zero NPC 3D**
+(o Gabriel mediu 13 FPS no demo e pediu eliminar 100% dos
+modelos de pessoa sem esvaziar a pista): ~2.600 silhuetas
+procedurais em atlas (8 variantes de corpo, braços erguidos,
+celulares, tampo de ombros) como quads cruzados frente+lado+tampo
+fundidos em ~63 entidades/draws e ~20 mil triângulos — contra
+~5.500 entidades e ~0,76 M de triângulos dos NPCs. Animação por
+chunk de fase de beat (pulo pousando no beat, balanço, onda de
+celulares varrendo bandas x), chegada por bandas de nível,
+braços/celulares como camadas com alfa por estado, primeiro
+plano de cabeças grandes com rim do campo e névoa entre
+fileiras. Estrutural junto: cap de render de 3,7 Mpx p/ 2,35 Mpx
+(HDR+MSAA4+fill aditivo no WebGL2; em 1080p nada muda), bloom
+com mip máximo 512 e resolução/DPR reais no diagnóstico **D**.
+Fase anterior: **Fase 18 — esculturas vivas + telão de borda a
 borda** (correção a partir de capturas reais do PC do Gabriel):
 as esculturas do topo ganharam vida — planetas das espiras com
 esfera de nebulosa girando, 3 anéis em eixos/velocidades próprios
