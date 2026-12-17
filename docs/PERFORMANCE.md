@@ -297,3 +297,28 @@ otimiza no escuro.
   https://bevy.org/news/bevy-0-12/
 - GitHub Pages sem headers customizados (logo sem COOP/COEP):
   https://dropto.run/blog/headers-static-site
+
+
+## 10. Fase 20 — fusão executada (17/12/2026, v0.20.0)
+
+Evidência que disparou: após a Fase 19, Gabriel mediu **FPS 16,
+frame 63,2 ms, render 1920x945 DPR 1.00** no demo em BREAKDOWN —
+multidão e resolução fora da equação, restando os draws
+transparentes sem batching. Correções aplicadas, mesma imagem:
+
+| Sistema | Antes | Depois |
+|---|---|---|
+| Buraco negro | 2.640 entidades / 2.638 draws | **24 / 22** (5 meshes dinâmicos de partículas + poeira fundida) |
+| Drones + sparks | 880 entidades/draws | **7 draws** |
+| Rig de luz | 1.619 entidades, 383 materiais, ~290–480 draws | **100 entidades, 60 materiais, ~68 draws** |
+| Cenário/mainstage | primitivas estáticas individuais | fundidas por material, cull de verso em camadas planas |
+| Multidão | ~63 draws (Fase 19) | idem |
+
+Instrumentação no **D**: entidades visíveis, draws estimados
+(transparente = 1/entidade; opaco agrupado por mesh+material),
+transparentes separados e CPU do update (First..Last, média
+móvel). Luzes reais mantidas em 16 — reduzir para 7–9 mudaria a
+imagem, decisão do Gabriel se um dia quiser. Próximo número dele
+no D fecha o diagnóstico: se draws ~≤800 e FPS ainda baixo, o
+restante é fill (overdraw/MSAA) ou submissão, e a alavanca é
+WebGPU dual-build (§8).
