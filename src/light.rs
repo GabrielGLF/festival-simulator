@@ -116,13 +116,15 @@ cam_prev_beat: f32,
 cam_last_state: Show,
 cam_hold_until_beat: f32,
 cam_pending: Option<(usize, f32, f32, f32)>,
-cam_track_key: String,
+cam_track_artist: String,
+cam_track_title: String,
 cam_track_until_beat: f32,
 cam_drones_was_active: bool,
 cam_drop_count: u32,
 cam_crane_target_beat: f32,
 cam_silence_planned: bool,
 cam_frozen_pose: Option<(Vec3, Vec3)>,
+hud_extra_key: (usize, &'static str, usize),
 }
 impl Default for LightShow {
 fn default() -> Self {
@@ -166,13 +168,15 @@ cam_prev_beat: 0.0,
 cam_last_state: Show::Idle,
 cam_hold_until_beat: -1000.0,
 cam_pending: None,
-cam_track_key: String::new(),
+cam_track_artist: String::new(),
+cam_track_title: String::new(),
 cam_track_until_beat: -1000.0,
 cam_drones_was_active: false,
 cam_drop_count: 0,
 cam_crane_target_beat: -1000.0,
 cam_silence_planned: false,
 cam_frozen_pose: None,
+hud_extra_key: (usize::MAX, "", usize::MAX),
 }
 }
 }
@@ -310,7 +314,7 @@ const BEAM_GEOM: [(f32, f32); 3] = [(1.55, 40.0), (1.40, 44.0), (1.25, 34.0)];
 const BEAM_LAYER_ALPHA: [f32; 3] = [0.030, 0.062, 0.105];
 const BEAM_LAYER_RADIUS: [f32; 3] = [0.36, 0.23, 0.13];
 const BEAM_LAYER_HDR: [f32; 3] = [0.38, 0.72, 1.25];
-const HAZE_MOTES_PER_BEAM: usize = 8;
+const HAZE_MOTES_PER_BEAM: usize = 8; // rodada 5: metade (quantidade)
 const SPOT_ALPHA: f32 = 0.09;
 const STREAK_ALPHA: f32 = 0.045;
 const LASER_CORE_RADIUS: f32 = 0.040;
@@ -456,7 +460,7 @@ for y in 0..size {
 for x in 0..size {
 let u = x as f32 / (size - 1) as f32 * 2.0 - 1.0;
 let v = y as f32 / (size - 1) as f32 * 2.0 - 1.0;
-let r = (u * u + v * v).sqrt();
+let r = (u * u + v * v).sqrt(); // 0 centro, 1 borda
 let theta = v.atan2(u);
 let a = profile(r, theta).clamp(0.0, 1.0);
 data.extend_from_slice(&[255, 255, 255, (a * 255.0) as u8]);
@@ -488,7 +492,7 @@ axial * end * streak
 }
 fn laser_texture() -> Image {
 axial_image(|u, t| {
-(-0.55 * t).exp()
+(-0.55 * t).exp() // rodada 5: ponta do laser dissolve (era -0.28)
 * (1.0 - smooth01(0.88, 1.0, t))
 * (0.94 + 0.06 * (u * PI * 6.0 + t * 20.0).sin())
 })
@@ -497,7 +501,7 @@ fn axial_image(profile: impl Fn(f32, f32) -> f32) -> Image {
 let size = 256u32;
 let mut data = Vec::with_capacity((size * size * 4) as usize);
 for y in 0..size {
-let t = y as f32 / (size - 1) as f32;
+let t = y as f32 / (size - 1) as f32; // 0 fonte, 1 ponta
 for x in 0..size {
 let u = x as f32 / size as f32;
 let a = profile(u, t).clamp(0.0, 1.0);
@@ -585,7 +589,7 @@ let n = 0.55 * value_noise(u * 5.0, v * 5.0, seed)
 let dx = u * 2.0 - 1.0;
 let dy = v * 2.0 - 1.0;
 let edge = (1.0 - (dx * dx + dy * dy)).clamp(0.0, 1.0);
-let a = ((n - 0.44) * 1.6).clamp(0.0, 1.0) * edge * edge;
+let a = ((n - 0.44) * 1.6).clamp(0.0, 1.0) * edge * edge; // rodada 5: cobertura menor
 data.extend_from_slice(&[255, 255, 255, (a * 255.0) as u8]);
 }
 }
@@ -668,14 +672,14 @@ target: LinearRgba,
 let Some(m) = materials.get(handle) else {
 return;
 };
-let cur = m.emissive;
+let cur = m.base_color.to_linear();
 let delta = (target.red - cur.red)
 .abs()
 .max((target.green - cur.green).abs())
 .max((target.blue - cur.blue).abs());
 if delta > 0.0015 {
 if let Some(mut m) = materials.get_mut(handle) {
-m.emissive = target;
+m.base_color = Color::linear_rgba(target.red, target.green, target.blue, target.alpha);
 }
 }
 }
@@ -775,7 +779,7 @@ for (i, (x, y, z, base, range)) in [
 {
 commands.spawn((
 PointLight {
-color: Color::srgb(0.08, 0.32, 1.0),
+color: Color::srgb(0.08, 0.32, 1.0), // rodada 5: nasce azul, não magenta
 intensity: base,
 range,
 ..default()
@@ -1055,7 +1059,7 @@ mut field_colors_res: ResMut<FieldColors>,
 let dt = time.delta_secs().min(0.05);
 let now = time.elapsed_secs();
 let energy = (music.festival_energy / 100.0).clamp(0.0, 1.0);
-let ek = if energy > show.smooth_energy { dt * 14.0 } else { dt * 2.0 };
+let ek = if energy > show.smooth_energy { dt * 14.0 } else { dt * 2.0 }; // 8.2 ataque rapido
 show.smooth_energy += (energy - show.smooth_energy) * ek.min(1.0);
 for (key, idx) in [
 (KeyCode::Digit1, 0usize),
@@ -1090,7 +1094,7 @@ show.cam_hold_until_beat = music.beat_total + 32.0;
 }
 }
 let preset = &PRESETS[show.preset];
-let k = (dt * 9.0).min(1.0);
+let k = (dt * 9.0).min(1.0); // 8.2 preset assenta no beat
 for i in 0..4 {
 show.palette[i] = mix(show.palette[i], preset.palette[i], k);
 }
@@ -1098,7 +1102,7 @@ if music.fired(CueKind::BlackoutStart) {
 show.locked_drop_beat = music.next_drop_target.or(Some(music.beat_total + 2.0));
 }
 if music.fired(CueKind::BarBoundary) {
-show.chase_offset *= 0.5;
+show.chase_offset *= 0.5; // chase realinha ao grid
 }
 if music.snare_edge {
 show.chase_offset = (show.chase_offset + 0.125).min(0.5);
@@ -1114,7 +1118,7 @@ show.strobe_cooldown_until = now + 12.0;
 }
 if music.drop_edge {
 show.locked_drop_beat = None;
-show.silence_k = 1.0;
+show.silence_k = 1.0; // drop saindo do silêncio explode já
 show.drop_until_beat = music.beat_total + 16.0;
 show.impact_beat = music.beat_total;
 if now > show.fx_cooldown_until {
@@ -1140,7 +1144,7 @@ if show.locked_drop_beat
 .map(|t| music.beat_total - t > 0.5 || t - music.beat_total > 8.5)
 .unwrap_or(false)
 {
-show.locked_drop_beat = None;
+show.locked_drop_beat = None; // passou ou seek p/ longe
 }
 let remaining = show.locked_drop_beat
 .map(|t| t - music.beat_total)
@@ -1191,14 +1195,15 @@ let cam_mode = if !show.cam_auto {
 } else {
 "diretor"
 };
-let extra = format!(
+let hud_key = (show.preset, cam_mode, show.cam_shot);
+if show.hud_extra_key != hud_key {
+show.hud_extra_key = hud_key;
+music.hud_extra = format!(
 "{} · câmera {}: {}",
 PRESETS[show.preset].name,
 cam_mode,
 SHOTS[show.cam_shot].name
 );
-if music.hud_extra != extra {
-music.hud_extra = extra;
 }
 }
 #[derive(Clone, Copy, PartialEq)]
@@ -1265,7 +1270,7 @@ fn laser_pair_active(pairs: usize, pair: usize) -> bool {
 match pairs {
 3 => matches!(pair, 0 | 4 | 8),
 4 => matches!(pair, 0 | 3 | 5 | 8),
-5 => pair % 2 == 0,
+5 => pair % 2 == 0, // 0, 2, 4, 6, 8
 6 => matches!(pair, 0 | 2 | 3 | 5 | 6 | 8),
 _ => true,
 }
@@ -1275,8 +1280,8 @@ use LaserPattern::*;
 match (pat, st) {
 (Fan, Show::Drop | Show::Buildup) => 4.0,
 (Fan, Show::High) => 8.0,
-(Fan, Show::Groove) => 8.0,
-(Fan, _) => 32.0,
+(Fan, Show::Groove) => 8.0, // abre em 1 compasso, fecha em 1
+(Fan, _) => 32.0,           // frase inteira abrindo/fechando
 (Sweep, Show::Drop | Show::Buildup) => 4.0,
 (Sweep, Show::High) => 8.0,
 (Sweep, Show::Groove) => 16.0,
@@ -1286,7 +1291,7 @@ match (pat, st) {
 (CrossX, _) => 16.0,
 (Wave, Show::Drop | Show::Buildup) => 2.0,
 (Wave, _) => 4.0,
-(Tunnel, Show::Drop | Show::Buildup) => 16.0,
+(Tunnel, Show::Drop | Show::Buildup) => 16.0, // 1/4 de volta/compasso
 (Tunnel, Show::High) => 32.0,
 (Tunnel, _) => 64.0,
 (Scan, _) => 32.0,
@@ -1327,7 +1332,7 @@ let open = 0.5 + 0.5 * (local / period * PI * 2.0).cos();
 let w = (3.0 + (38.0 * amp * width_var - 3.0) * open) * u;
 Vec3::new(
 w,
-9.0 + (1.7 - 9.0) * open,
+9.0 + (1.7 - 9.0) * open, // fechado: estrela alta; aberto: na pista
 2.0 + (zbase + u.abs() * 4.0 - 2.0) * open,
 )
 }
@@ -1340,7 +1345,7 @@ zbase + u.abs() * 3.0,
 )
 }
 Tunnel => {
-gate *= 0.72;
+gate *= 0.72; // 18 linhas: cada uma um pouco mais dim
 let punch = match st {
 Show::Drop | Show::Buildup => 0.16,
 Show::High => 0.12,
@@ -1384,7 +1389,7 @@ zbase + 4.0,
 }
 Wave => {
 let w = (local / period * PI * 2.0) - pair as f32 * 1.05;
-let (sin_w, cos_w) = w.sin_cos();
+let (sin_w, cos_w) = w.sin_cos(); // sin(w+PI/2) = cos(w)
 pulse = 0.80 + 0.30 * sin_w.max(0.0);
 Vec3::new(
 u * 27.0 * amp * width_var + dir * 7.0 * amp * sin_w,
@@ -1459,7 +1464,7 @@ mut beam_cache: Local<BeamCache>,
 ) {
 let dt = time.delta_secs().min(0.05);
 let t = time.elapsed_secs();
-let mt = music.beat_total;
+let mt = music.beat_total; // tempo musical (beats)
 let st = show_state(&music, &show);
 let energy = show.smooth_energy;
 let preset = &PRESETS[show.preset];
@@ -1483,7 +1488,7 @@ Show::Drop => (0.50, 24.0, 8.0, 8.0, 1.58),
 };
 let master = show.master;
 let impact = show.impact;
-let beam_k = beam_k * master * (1.0 + 1.0 * impact);
+let beam_k = beam_k * master * (1.0 + 1.0 * impact); // rodada 4: impacto 1.5 -> 1.0 (soft_k já satura)
 let (field, accent) = field_colors(&show, &music, st);
 let rate = rate * preset.beam_rate;
 let flip = if st == Show::Drop {
@@ -1493,7 +1498,7 @@ let bar_phase = mt.rem_euclid(4.0);
 } else {
 1.0
 };
-let color_k = (dt * 11.0).min(1.0);
+let color_k = (dt * 11.0).min(1.0); // cor assenta rápido após o beat
 let (beam_density, beam_period) = match st {
 Show::Idle => (0.16, 16.0),
 Show::Low | Show::Breakdown => (0.22, 16.0),
@@ -1580,7 +1585,7 @@ beam_state[beam.idx] = (c, k, pos, dir, beam.row);
 }
 for (vol, mut vis) in &mut vol_beams {
 let (c, k, _, _, _) = beam_state[vol.idx.min(35)];
-let ks = soft_k(k);
+let ks = soft_k(k); // joelho: drop/impacto sem clip pastel
 let kn = (ks / 2.2).clamp(0.0, 1.0);
 let layer_colors = [c, mix(c, [1.0, 0.98, 0.95], 0.04), mix(c, [1.0, 0.98, 0.95], 0.10)];
 let mut contrib = 0.0f32;
@@ -1590,7 +1595,7 @@ contrib = contrib.max(set_additive(
 &vol.layer_mats[layer],
 layer_colors[layer],
 BEAM_LAYER_HDR[layer] * ks,
-BEAM_LAYER_ALPHA[layer] * (0.45 + 0.55 * kn),
+BEAM_LAYER_ALPHA[layer] * (0.45 + 0.55 * kn), // rodada 5: piso menor ainda
 color_k,
 ));
 }
@@ -1626,7 +1631,7 @@ let (c, k, pos, dir, row) = beam_state[spot.idx.min(25)];
 let ks = soft_k(k);
 let kn = (ks / 2.2).clamp(0.0, 1.0);
 if spot.kind == 1 && row == 2 {
-set_vis(&mut vis, Visibility::Hidden);
+set_vis(&mut vis, Visibility::Hidden); // feixe de chão: sem streak
 continue;
 }
 let target_y = if spot.kind == 0 { 1.45 } else { 0.075 };
@@ -1660,7 +1665,7 @@ SPOT_ALPHA * (0.50 + 0.50 * kn) * edge,
 color_k,
 );
 } else {
-let len = spot_r * 2.6;
+let len = spot_r * 2.6; // rodada 4: era 3.4
 tr.translation = Vec3::new(hit.x, target_y, hit.z + len * 0.32);
 tr.rotation = Quat::IDENTITY;
 tr.scale = Vec3::new(spot_r * 1.1, 1.0, len);
@@ -1796,8 +1801,8 @@ set_additive(
 &mut materials,
 &spot.mat,
 c,
-0.50 * soft_k(k),
-0.12 * soft_k(k).clamp(0.0, 1.4) * edge,
+0.50 * soft_k(k), // rodada 6: era 0.65
+0.12 * soft_k(k).clamp(0.0, 1.4) * edge, // era 0.16
 color_k,
 );
 set_vis(
@@ -1869,23 +1874,23 @@ field
 };
 let k = (0.35 + 1.4 * wave) * chase_k + 0.25 * kick * master
 + 0.80 * show.snare_env * master;
-(emissive(c, k), None)
+(emissive(c, k), None) // 8.2: ataque no beat, sem lerp
 }
 1 => {
 let uv_y = (chase_mt * subdiv * 0.25 + led.order * 0.13).fract();
-let c = mix([1.0, 1.0, 1.0], field, 0.82);
+let c = mix([1.0, 1.0, 1.0], field, 0.82); // rodada 3: asa na cor do campo, não pastel
 let k = (0.50 + 0.55 * wave) * chase_k
 * (0.65 + 0.75 * bass_i) * eq_low_k.clamp(0.15, 1.20);
-(emissive(c, 0.28 * k), Some(uv_y))
+(emissive(c, 0.28 * k), Some(uv_y)) // asa contida: fundo, nao protagonista
 }
 _ => {
 let c = if music.beat_in_bar() == 3 { accent } else { field };
-let k = 0.55 * master + 1.7 * kick * chase_k;
+let k = 0.55 * master + 1.7 * kick * chase_k; // rodada 5: era 0.9 + 3.0
 (emissive(c, k), None)
 }
 };
 if let Some(m) = materials.get(&led.mat) {
-let cur = m.emissive;
+let cur = m.base_color.to_linear();
 let delta = (target.red - cur.red)
 .abs()
 .max((target.green - cur.green).abs())
@@ -1898,7 +1903,7 @@ d.min(1.0 - d)
 .unwrap_or(0.0);
 if delta > 0.0015 || uv_delta > 0.0005 {
 if let Some(mut m) = materials.get_mut(&led.mat) {
-m.emissive = target;
+m.base_color = Color::linear_rgba(target.red, target.green, target.blue, target.alpha);
 if let Some(y) = uv_y {
 m.uv_transform.translation.y = y;
 }
@@ -1934,7 +1939,7 @@ let mut k = blinder_base * alt
 * master * eq_low_k.clamp(0.20, 1.15);
 if strobe_on {
 k = if strobe_wave > 0.0 {
-2.4 * preset.strobe_k * master
+2.4 * preset.strobe_k * master // rodada 5: era 4.2
 } else {
 0.05
 };
@@ -1967,7 +1972,7 @@ halo_contrib[idx] = set_additive(
 &mut materials,
 &halo.mat,
 c,
-0.30 * k,
+0.30 * k, // rodada 5: produto do halo ~-72% no mesmo k
 (0.045 * k).min(0.11),
 combined,
 );
@@ -1998,27 +2003,27 @@ _ => 0.0,
 let wash_u = match w.idx { 0 | 3 | 5 => -0.7, 2 | 4 | 6 => 0.7, _ => 0.0 };
 let c = mix(field, accent, (base_mix + music.hand.gradient(wash_u)).clamp(0.0, 0.9));
 let target = Color::srgb(c[0], c[1], c[2]);
-light.color = target;
+light.color = target; // 8.2: sem fade pos-beat (~200 ms); campo pre-transiciona
 let blinder_boost = match st {
 Show::Drop | Show::High => kick * 0.18 + music.instruments.kick * 0.12,
 Show::Buildup => kick * 0.10 + music.instruments.kick * 0.07,
 _ => kick * 0.05 + music.instruments.kick * 0.03,
 };
-let strobe_boost = if strobe_on { strobe_wave * 0.18 } else { 0.0 };
+let strobe_boost = if strobe_on { strobe_wave * 0.18 } else { 0.0 }; // era 0.5
 let crowd_gain = match w.idx {
-3 | 4 => 0.42,
-5 | 6 => 0.30,
-_ => 0.28,
+3 | 4 => 0.42, // key contido: silhueta tingida
+5 | 6 => 0.30, // rim preservado: só a borda das cabeças
+_ => 0.28,     // palco: não lavar LED/estrutura
 };
 let wash_k = crowd_gain;
 light.intensity = w.base_intensity
 * wash_k
 * master
 * (wash_base
-+ 0.07 * energy.powf(1.3)
++ 0.07 * energy.powf(1.3) // rodada 5: era 0.22
 + blinder_boost
 + strobe_boost
-+ 0.4 * impact);
++ 0.4 * impact); // era 1.1
 }
 for (pool, mut vis) in &mut pools {
 let c = if pool.idx == 0 {
@@ -2045,10 +2050,10 @@ Visibility::Hidden
 }
 let t = time.elapsed_secs();
 let haze_k = match st {
-Show::Breakdown | Show::Low => 1.15,
-Show::Drop | Show::High => 0.85,
-Show::Groove | Show::Buildup => 0.80,
-Show::Idle => 0.70,
+Show::Breakdown | Show::Low => 1.15, // rodada 4: era 1.50
+Show::Drop | Show::High => 0.85,     // era 1.20
+Show::Groove | Show::Buildup => 0.80, // era 1.05
+Show::Idle => 0.70,                  // era 0.90
 };
 for (layer, mut tr, mut vis) in &mut haze_layers {
 tr.translation.x =
@@ -2080,7 +2085,7 @@ mut materials: ResMut<Assets<StandardMaterial>>,
 ) {
 let st = show_state(&music, &show);
 let k = if music.silence {
-0.30
+0.30 // telão quase preto: só o contorno do grafismo
 } else if music.playing {
 (1.35 + kick_env(&music) * (0.25 + 0.45 * music.low)
 + 0.30 * music.instruments.kick
@@ -2394,16 +2399,19 @@ let remaining_drop = music.drop_beats_remaining()
 .filter(|b| b.is_finite() && *b > 0.0);
 let anticipating = remaining_drop.map(|b| b <= 16.0).unwrap_or(false)
 && st != Show::Drop;
-let track_key = format!(
-"{}|{}",
-music.track_artist.as_deref().unwrap_or(""),
-music.track_title.as_deref().unwrap_or("")
-);
-if track_key != "|" && !show.cam_track_key.is_empty() && track_key != show.cam_track_key {
+let artist = music.track_artist.as_deref().unwrap_or("");
+let title = music.track_title.as_deref().unwrap_or("");
+if !(artist.is_empty() && title.is_empty()) {
+let had = !(show.cam_track_artist.is_empty() && show.cam_track_title.is_empty());
+if had && (artist != show.cam_track_artist || title != show.cam_track_title) {
 show.cam_track_until_beat = beat + 16.0;
 }
-if track_key != "|" {
-show.cam_track_key = track_key;
+if artist != show.cam_track_artist {
+show.cam_track_artist = artist.to_string();
+}
+if title != show.cam_track_title {
+show.cam_track_title = title.to_string();
+}
 }
 if !manual_hold {
 if music.drop_edge {
