@@ -1397,13 +1397,17 @@ p.visible = true;
 }
 let walk = smoothstep(0.0, 1.0, p.presence);
 let walking = if p.presence < 0.995 { 1.0 - walk * 0.55 } else { 0.0 };
+let mut pos = if walk >= 1.0 {
+p.home
+} else {
 let a = p.entry.lerp(p.curve, walk);
 let bpos = p.curve.lerp(p.home, walk);
-let mut pos = a.lerp(bpos, walk);
+a.lerp(bpos, walk)
+};
+let yaw = if walking > 0.01 {
 let deriv = (p.curve - p.entry) * (2.0 * (1.0 - walk))
 + (p.home - p.curve) * (2.0 * walk);
 let walk_yaw = (-deriv.x).atan2(-deriv.z);
-let yaw = if walking > 0.01 {
 let mut wy = walk_yaw;
 while wy - p.home_yaw > PI {
 wy -= TAU;
