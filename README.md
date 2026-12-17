@@ -5,7 +5,27 @@ entardecer/noite) que, nas próximas fases, reagirá à música do Gabriel
 no VirtualDJ: público chegando, luzes sincronizadas, hype subindo e
 descendo com o set.
 
-**Estado atual: Fase 15 — show de drones virtuais** (ideia do
+**Estado atual: Fase 16 — diretor de câmera cinematográfico**:
+a câmera deixou de trocar de ângulo sem intenção e virou direção
+de show que lê o futuro do mapa automático da faixa. Repertório
+de 17 planos com movimento interno (frontal monumental, laterais
+deslizando, órbitas, pista baixa com push-in, crane de revelação,
+cabine/letreiro, aéreo contemplativo, pista de celulares, planos
+abertos p/ drones). Dramaturgia: buildup/drop próximo desce p/
+dentro da multidão e, nos últimos 4 beats, alterna crane voando
+p/ pousar a revelação (palco + buraco negro + drones) no impacto
+com plano baixo + corte seco no downbeat; groove/high cortam no
+compasso com ritmo pela energia e sem repetir plano; breakdown
+respira em aéreo/celulares; troca de música vai p/ close da
+cabine; silêncio estrutural congela plano parado e o retorno
+explode em revelação; drones ativos enviesam p/ planos abertos
+que enquadram o enxame. Corte só em fronteira de compasso ou
+evento estrutural, voo com easing medido em beats, sem filtro de
+câmera. Manual soberano: **C** alterna diretor/manual, **V**
+troca o plano na hora e pausa o diretor por 8 compassos. QA:
+`?qa=1,state=buildup,cam=6` (6 pista baixa, 8 crane, 11 aéreo
+calmo, 12 frontal aberto, 13 lateral dos drones, 14 celulares).
+Fase anterior: **Fase 15 — show de drones virtuais** (ideia do
 Gabriel, estilo Tomorrowland/Alok): 640 drones luminosos decolam
 de trás das laterais do palco e formam imagens no céu lateral
 (±58, 63, -96 — nunca tampam o buraco negro), alternando o lado a
