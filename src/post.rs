@@ -308,7 +308,6 @@ let mat = materials.add(StandardMaterial {
 base_color: Color::srgba(tint[0], tint[1], tint[2], alpha),
 base_color_texture: Some(radial.clone()),
 emissive: LinearRgba::new(tint[0] * 0.5, tint[1] * 0.5, tint[2] * 0.5, 1.0),
-emissive_texture: Some(radial.clone()),
 unlit: true,
 alpha_mode: AlphaMode::Add,
 cull_mode: None,
