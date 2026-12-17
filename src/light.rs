@@ -3,6 +3,7 @@ use bevy::prelude::*;
 use bevy::render::mesh::{Indices, PrimitiveTopology};
 use bevy::render::render_resource::{Extent3d, TextureDimension, TextureFormat};
 use std::f32::consts::PI;
+use crate::drones::DroneShow;
 use crate::music::{CueKind, Music};
 use crate::{BeamPivot, BlinderMat, LedPulseMat, ScreenMat, WashLight};
 struct Preset {
@@ -103,10 +104,25 @@ pending_fireworks: bool,
 rng: u64,
 cam_auto: bool,
 cam_shot: usize,
+cam_prev_shot: usize,
 cam_from_pos: Vec3,
 cam_from_look: Vec3,
 cam_trans: f32,
+cam_trans_dur_beats: f32,
+cam_capture_from: bool,
 cam_since_beat: f32,
+cam_plan_dur_beats: f32,
+cam_prev_beat: f32,
+cam_last_state: Show,
+cam_hold_until_beat: f32,
+cam_pending: Option<(usize, f32, f32, f32)>,
+cam_track_key: String,
+cam_track_until_beat: f32,
+cam_drones_was_active: bool,
+cam_drop_count: u32,
+cam_crane_target_beat: f32,
+cam_silence_planned: bool,
+cam_frozen_pose: Option<(Vec3, Vec3)>,
 }
 impl Default for LightShow {
 fn default() -> Self {
@@ -137,11 +153,26 @@ pending_confetti: false,
 pending_fireworks: false,
 rng: 0x1EAF_2026_1214,
 cam_auto: qa_cam.is_none(),
-cam_shot: qa_cam.unwrap_or(0).min(5),
-cam_from_pos: SHOTS[0].0,
-cam_from_look: SHOTS[0].1,
+cam_shot: qa_cam.unwrap_or(0).min(SHOTS.len() - 1),
+cam_prev_shot: usize::MAX,
+cam_from_pos: SHOTS[0].from_pos,
+cam_from_look: SHOTS[0].from_look,
 cam_trans: 1.0,
+cam_trans_dur_beats: 0.0,
+cam_capture_from: false,
 cam_since_beat: 0.0,
+cam_plan_dur_beats: 16.0,
+cam_prev_beat: 0.0,
+cam_last_state: Show::Idle,
+cam_hold_until_beat: -1000.0,
+cam_pending: None,
+cam_track_key: String::new(),
+cam_track_until_beat: -1000.0,
+cam_drones_was_active: false,
+cam_drop_count: 0,
+cam_crane_target_beat: -1000.0,
+cam_silence_planned: false,
+cam_frozen_pose: None,
 }
 }
 }
@@ -279,7 +310,7 @@ const BEAM_GEOM: [(f32, f32); 3] = [(1.55, 40.0), (1.40, 44.0), (1.25, 34.0)];
 const BEAM_LAYER_ALPHA: [f32; 3] = [0.030, 0.062, 0.105];
 const BEAM_LAYER_RADIUS: [f32; 3] = [0.36, 0.23, 0.13];
 const BEAM_LAYER_HDR: [f32; 3] = [0.38, 0.72, 1.25];
-const HAZE_MOTES_PER_BEAM: usize = 8; // rodada 5: metade (quantidade)
+const HAZE_MOTES_PER_BEAM: usize = 8;
 const SPOT_ALPHA: f32 = 0.09;
 const STREAK_ALPHA: f32 = 0.045;
 const LASER_CORE_RADIUS: f32 = 0.040;
@@ -425,7 +456,7 @@ for y in 0..size {
 for x in 0..size {
 let u = x as f32 / (size - 1) as f32 * 2.0 - 1.0;
 let v = y as f32 / (size - 1) as f32 * 2.0 - 1.0;
-let r = (u * u + v * v).sqrt(); // 0 centro, 1 borda
+let r = (u * u + v * v).sqrt();
 let theta = v.atan2(u);
 let a = profile(r, theta).clamp(0.0, 1.0);
 data.extend_from_slice(&[255, 255, 255, (a * 255.0) as u8]);
@@ -457,7 +488,7 @@ axial * end * streak
 }
 fn laser_texture() -> Image {
 axial_image(|u, t| {
-(-0.55 * t).exp() // rodada 5: ponta do laser dissolve (era -0.28)
+(-0.55 * t).exp()
 * (1.0 - smooth01(0.88, 1.0, t))
 * (0.94 + 0.06 * (u * PI * 6.0 + t * 20.0).sin())
 })
@@ -466,7 +497,7 @@ fn axial_image(profile: impl Fn(f32, f32) -> f32) -> Image {
 let size = 256u32;
 let mut data = Vec::with_capacity((size * size * 4) as usize);
 for y in 0..size {
-let t = y as f32 / (size - 1) as f32; // 0 fonte, 1 ponta
+let t = y as f32 / (size - 1) as f32;
 for x in 0..size {
 let u = x as f32 / size as f32;
 let a = profile(u, t).clamp(0.0, 1.0);
@@ -554,7 +585,7 @@ let n = 0.55 * value_noise(u * 5.0, v * 5.0, seed)
 let dx = u * 2.0 - 1.0;
 let dy = v * 2.0 - 1.0;
 let edge = (1.0 - (dx * dx + dy * dy)).clamp(0.0, 1.0);
-let a = ((n - 0.44) * 1.6).clamp(0.0, 1.0) * edge * edge; // rodada 5: cobertura menor
+let a = ((n - 0.44) * 1.6).clamp(0.0, 1.0) * edge * edge;
 data.extend_from_slice(&[255, 255, 255, (a * 255.0) as u8]);
 }
 }
@@ -744,7 +775,7 @@ for (i, (x, y, z, base, range)) in [
 {
 commands.spawn((
 PointLight {
-color: Color::srgb(0.08, 0.32, 1.0), // rodada 5: nasce azul, não magenta
+color: Color::srgb(0.08, 0.32, 1.0),
 intensity: base,
 range,
 ..default()
@@ -1024,7 +1055,7 @@ mut field_colors_res: ResMut<FieldColors>,
 let dt = time.delta_secs().min(0.05);
 let now = time.elapsed_secs();
 let energy = (music.festival_energy / 100.0).clamp(0.0, 1.0);
-let ek = if energy > show.smooth_energy { dt * 14.0 } else { dt * 2.0 }; // 8.2 ataque rapido
+let ek = if energy > show.smooth_energy { dt * 14.0 } else { dt * 2.0 };
 show.smooth_energy += (energy - show.smooth_energy) * ek.min(1.0);
 for (key, idx) in [
 (KeyCode::Digit1, 0usize),
@@ -1039,15 +1070,27 @@ show.preset = idx;
 if keys.just_pressed(KeyCode::KeyC) {
 show.cam_auto = !show.cam_auto;
 show.cam_since_beat = music.beat_total;
+if show.cam_auto {
+show.cam_hold_until_beat = -1000.0;
+show.cam_plan_dur_beats = 0.0;
 }
-if keys.just_pressed(KeyCode::KeyV) && !show.cam_auto {
+}
+if keys.just_pressed(KeyCode::KeyV) {
+show.cam_prev_shot = show.cam_shot;
 show.cam_shot = (show.cam_shot + 1) % SHOTS.len();
 show.cam_trans = 0.0;
+show.cam_trans_dur_beats = 2.0;
+show.cam_capture_from = true;
 show.cam_since_beat = music.beat_total;
+show.cam_plan_dur_beats = 32.0;
+show.cam_pending = None;
+show.cam_frozen_pose = None;
+if show.cam_auto {
+show.cam_hold_until_beat = music.beat_total + 32.0;
 }
-let phrase = (music.bar() / 4).rem_euclid(4) as usize;
+}
 let preset = &PRESETS[show.preset];
-let k = (dt * 9.0).min(1.0); // 8.2 preset assenta no beat
+let k = (dt * 9.0).min(1.0);
 for i in 0..4 {
 show.palette[i] = mix(show.palette[i], preset.palette[i], k);
 }
@@ -1055,7 +1098,7 @@ if music.fired(CueKind::BlackoutStart) {
 show.locked_drop_beat = music.next_drop_target.or(Some(music.beat_total + 2.0));
 }
 if music.fired(CueKind::BarBoundary) {
-show.chase_offset *= 0.5; // chase realinha ao grid
+show.chase_offset *= 0.5;
 }
 if music.snare_edge {
 show.chase_offset = (show.chase_offset + 0.125).min(0.5);
@@ -1071,7 +1114,7 @@ show.strobe_cooldown_until = now + 12.0;
 }
 if music.drop_edge {
 show.locked_drop_beat = None;
-show.silence_k = 1.0; // drop saindo do silêncio explode já
+show.silence_k = 1.0;
 show.drop_until_beat = music.beat_total + 16.0;
 show.impact_beat = music.beat_total;
 if now > show.fx_cooldown_until {
@@ -1088,11 +1131,6 @@ if now > show.strobe_cooldown_until {
 show.strobe_until_beat = music.beat_total + 4.0;
 show.strobe_cooldown_until = now + 12.0;
 }
-if show.cam_auto {
-show.cam_shot = if phrase % 2 == 0 { 0 } else { 5 };
-show.cam_trans = 0.0;
-show.cam_since_beat = music.beat_total;
-}
 }
 let st_now = show_state(&music, &show);
 let (fc, ac) = field_colors(&show, &music, st_now);
@@ -1102,7 +1140,7 @@ if show.locked_drop_beat
 .map(|t| music.beat_total - t > 0.5 || t - music.beat_total > 8.5)
 .unwrap_or(false)
 {
-show.locked_drop_beat = None; // passou ou seek p/ longe
+show.locked_drop_beat = None;
 }
 let remaining = show.locked_drop_beat
 .map(|t| t - music.beat_total)
@@ -1146,11 +1184,18 @@ if music.fired(CueKind::PhraseBoundary)
 show.co2_until_beat = music.beat_total + 1.5;
 show.co2_cooldown_until_beat = music.beat_total + 32.0;
 }
+let cam_mode = if !show.cam_auto {
+"manual"
+} else if music.beat_total < show.cam_hold_until_beat {
+"diretor pausado"
+} else {
+"diretor"
+};
 let extra = format!(
 "{} · câmera {}: {}",
 PRESETS[show.preset].name,
-if show.cam_auto { "auto" } else { "manual" },
-SHOT_NAMES[show.cam_shot]
+cam_mode,
+SHOTS[show.cam_shot].name
 );
 if music.hud_extra != extra {
 music.hud_extra = extra;
@@ -1220,7 +1265,7 @@ fn laser_pair_active(pairs: usize, pair: usize) -> bool {
 match pairs {
 3 => matches!(pair, 0 | 4 | 8),
 4 => matches!(pair, 0 | 3 | 5 | 8),
-5 => pair % 2 == 0, // 0, 2, 4, 6, 8
+5 => pair % 2 == 0,
 6 => matches!(pair, 0 | 2 | 3 | 5 | 6 | 8),
 _ => true,
 }
@@ -1230,8 +1275,8 @@ use LaserPattern::*;
 match (pat, st) {
 (Fan, Show::Drop | Show::Buildup) => 4.0,
 (Fan, Show::High) => 8.0,
-(Fan, Show::Groove) => 8.0, // abre em 1 compasso, fecha em 1
-(Fan, _) => 32.0,           // frase inteira abrindo/fechando
+(Fan, Show::Groove) => 8.0,
+(Fan, _) => 32.0,
 (Sweep, Show::Drop | Show::Buildup) => 4.0,
 (Sweep, Show::High) => 8.0,
 (Sweep, Show::Groove) => 16.0,
@@ -1241,7 +1286,7 @@ match (pat, st) {
 (CrossX, _) => 16.0,
 (Wave, Show::Drop | Show::Buildup) => 2.0,
 (Wave, _) => 4.0,
-(Tunnel, Show::Drop | Show::Buildup) => 16.0, // 1/4 de volta/compasso
+(Tunnel, Show::Drop | Show::Buildup) => 16.0,
 (Tunnel, Show::High) => 32.0,
 (Tunnel, _) => 64.0,
 (Scan, _) => 32.0,
@@ -1282,7 +1327,7 @@ let open = 0.5 + 0.5 * (local / period * PI * 2.0).cos();
 let w = (3.0 + (38.0 * amp * width_var - 3.0) * open) * u;
 Vec3::new(
 w,
-9.0 + (1.7 - 9.0) * open, // fechado: estrela alta; aberto: na pista
+9.0 + (1.7 - 9.0) * open,
 2.0 + (zbase + u.abs() * 4.0 - 2.0) * open,
 )
 }
@@ -1295,7 +1340,7 @@ zbase + u.abs() * 3.0,
 )
 }
 Tunnel => {
-gate *= 0.72; // 18 linhas: cada uma um pouco mais dim
+gate *= 0.72;
 let punch = match st {
 Show::Drop | Show::Buildup => 0.16,
 Show::High => 0.12,
@@ -1339,7 +1384,7 @@ zbase + 4.0,
 }
 Wave => {
 let w = (local / period * PI * 2.0) - pair as f32 * 1.05;
-let (sin_w, cos_w) = w.sin_cos(); // sin(w+PI/2) = cos(w)
+let (sin_w, cos_w) = w.sin_cos();
 pulse = 0.80 + 0.30 * sin_w.max(0.0);
 Vec3::new(
 u * 27.0 * amp * width_var + dir * 7.0 * amp * sin_w,
@@ -1414,7 +1459,7 @@ mut beam_cache: Local<BeamCache>,
 ) {
 let dt = time.delta_secs().min(0.05);
 let t = time.elapsed_secs();
-let mt = music.beat_total; // tempo musical (beats)
+let mt = music.beat_total;
 let st = show_state(&music, &show);
 let energy = show.smooth_energy;
 let preset = &PRESETS[show.preset];
@@ -1438,7 +1483,7 @@ Show::Drop => (0.50, 24.0, 8.0, 8.0, 1.58),
 };
 let master = show.master;
 let impact = show.impact;
-let beam_k = beam_k * master * (1.0 + 1.0 * impact); // rodada 4: impacto 1.5 -> 1.0 (soft_k já satura)
+let beam_k = beam_k * master * (1.0 + 1.0 * impact);
 let (field, accent) = field_colors(&show, &music, st);
 let rate = rate * preset.beam_rate;
 let flip = if st == Show::Drop {
@@ -1448,7 +1493,7 @@ let bar_phase = mt.rem_euclid(4.0);
 } else {
 1.0
 };
-let color_k = (dt * 11.0).min(1.0); // cor assenta rápido após o beat
+let color_k = (dt * 11.0).min(1.0);
 let (beam_density, beam_period) = match st {
 Show::Idle => (0.16, 16.0),
 Show::Low | Show::Breakdown => (0.22, 16.0),
@@ -1535,7 +1580,7 @@ beam_state[beam.idx] = (c, k, pos, dir, beam.row);
 }
 for (vol, mut vis) in &mut vol_beams {
 let (c, k, _, _, _) = beam_state[vol.idx.min(35)];
-let ks = soft_k(k); // joelho: drop/impacto sem clip pastel
+let ks = soft_k(k);
 let kn = (ks / 2.2).clamp(0.0, 1.0);
 let layer_colors = [c, mix(c, [1.0, 0.98, 0.95], 0.04), mix(c, [1.0, 0.98, 0.95], 0.10)];
 let mut contrib = 0.0f32;
@@ -1545,7 +1590,7 @@ contrib = contrib.max(set_additive(
 &vol.layer_mats[layer],
 layer_colors[layer],
 BEAM_LAYER_HDR[layer] * ks,
-BEAM_LAYER_ALPHA[layer] * (0.45 + 0.55 * kn), // rodada 5: piso menor ainda
+BEAM_LAYER_ALPHA[layer] * (0.45 + 0.55 * kn),
 color_k,
 ));
 }
@@ -1581,7 +1626,7 @@ let (c, k, pos, dir, row) = beam_state[spot.idx.min(25)];
 let ks = soft_k(k);
 let kn = (ks / 2.2).clamp(0.0, 1.0);
 if spot.kind == 1 && row == 2 {
-set_vis(&mut vis, Visibility::Hidden); // feixe de chão: sem streak
+set_vis(&mut vis, Visibility::Hidden);
 continue;
 }
 let target_y = if spot.kind == 0 { 1.45 } else { 0.075 };
@@ -1615,7 +1660,7 @@ SPOT_ALPHA * (0.50 + 0.50 * kn) * edge,
 color_k,
 );
 } else {
-let len = spot_r * 2.6; // rodada 4: era 3.4
+let len = spot_r * 2.6;
 tr.translation = Vec3::new(hit.x, target_y, hit.z + len * 0.32);
 tr.rotation = Quat::IDENTITY;
 tr.scale = Vec3::new(spot_r * 1.1, 1.0, len);
@@ -1751,8 +1796,8 @@ set_additive(
 &mut materials,
 &spot.mat,
 c,
-0.50 * soft_k(k), // rodada 6: era 0.65
-0.12 * soft_k(k).clamp(0.0, 1.4) * edge, // era 0.16
+0.50 * soft_k(k),
+0.12 * soft_k(k).clamp(0.0, 1.4) * edge,
 color_k,
 );
 set_vis(
@@ -1824,18 +1869,18 @@ field
 };
 let k = (0.35 + 1.4 * wave) * chase_k + 0.25 * kick * master
 + 0.80 * show.snare_env * master;
-(emissive(c, k), None) // 8.2: ataque no beat, sem lerp
+(emissive(c, k), None)
 }
 1 => {
 let uv_y = (chase_mt * subdiv * 0.25 + led.order * 0.13).fract();
-let c = mix([1.0, 1.0, 1.0], field, 0.82); // rodada 3: asa na cor do campo, não pastel
+let c = mix([1.0, 1.0, 1.0], field, 0.82);
 let k = (0.50 + 0.55 * wave) * chase_k
 * (0.65 + 0.75 * bass_i) * eq_low_k.clamp(0.15, 1.20);
-(emissive(c, 0.28 * k), Some(uv_y)) // asa contida: fundo, nao protagonista
+(emissive(c, 0.28 * k), Some(uv_y))
 }
 _ => {
 let c = if music.beat_in_bar() == 3 { accent } else { field };
-let k = 0.55 * master + 1.7 * kick * chase_k; // rodada 5: era 0.9 + 3.0
+let k = 0.55 * master + 1.7 * kick * chase_k;
 (emissive(c, k), None)
 }
 };
@@ -1889,7 +1934,7 @@ let mut k = blinder_base * alt
 * master * eq_low_k.clamp(0.20, 1.15);
 if strobe_on {
 k = if strobe_wave > 0.0 {
-2.4 * preset.strobe_k * master // rodada 5: era 4.2
+2.4 * preset.strobe_k * master
 } else {
 0.05
 };
@@ -1922,7 +1967,7 @@ halo_contrib[idx] = set_additive(
 &mut materials,
 &halo.mat,
 c,
-0.30 * k, // rodada 5: produto do halo ~-72% no mesmo k
+0.30 * k,
 (0.045 * k).min(0.11),
 combined,
 );
@@ -1953,27 +1998,27 @@ _ => 0.0,
 let wash_u = match w.idx { 0 | 3 | 5 => -0.7, 2 | 4 | 6 => 0.7, _ => 0.0 };
 let c = mix(field, accent, (base_mix + music.hand.gradient(wash_u)).clamp(0.0, 0.9));
 let target = Color::srgb(c[0], c[1], c[2]);
-light.color = target; // 8.2: sem fade pos-beat (~200 ms); campo pre-transiciona
+light.color = target;
 let blinder_boost = match st {
 Show::Drop | Show::High => kick * 0.18 + music.instruments.kick * 0.12,
 Show::Buildup => kick * 0.10 + music.instruments.kick * 0.07,
 _ => kick * 0.05 + music.instruments.kick * 0.03,
 };
-let strobe_boost = if strobe_on { strobe_wave * 0.18 } else { 0.0 }; // era 0.5
+let strobe_boost = if strobe_on { strobe_wave * 0.18 } else { 0.0 };
 let crowd_gain = match w.idx {
-3 | 4 => 0.42, // key contido: silhueta tingida
-5 | 6 => 0.30, // rim preservado: só a borda das cabeças
-_ => 0.28,     // palco: não lavar LED/estrutura
+3 | 4 => 0.42,
+5 | 6 => 0.30,
+_ => 0.28,
 };
 let wash_k = crowd_gain;
 light.intensity = w.base_intensity
 * wash_k
 * master
 * (wash_base
-+ 0.07 * energy.powf(1.3) // rodada 5: era 0.22
++ 0.07 * energy.powf(1.3)
 + blinder_boost
 + strobe_boost
-+ 0.4 * impact); // era 1.1
++ 0.4 * impact);
 }
 for (pool, mut vis) in &mut pools {
 let c = if pool.idx == 0 {
@@ -2000,10 +2045,10 @@ Visibility::Hidden
 }
 let t = time.elapsed_secs();
 let haze_k = match st {
-Show::Breakdown | Show::Low => 1.15, // rodada 4: era 1.50
-Show::Drop | Show::High => 0.85,     // era 1.20
-Show::Groove | Show::Buildup => 0.80, // era 1.05
-Show::Idle => 0.70,                  // era 0.90
+Show::Breakdown | Show::Low => 1.15,
+Show::Drop | Show::High => 0.85,
+Show::Groove | Show::Buildup => 0.80,
+Show::Idle => 0.70,
 };
 for (layer, mut tr, mut vis) in &mut haze_layers {
 tr.translation.x =
@@ -2035,7 +2080,7 @@ mut materials: ResMut<Assets<StandardMaterial>>,
 ) {
 let st = show_state(&music, &show);
 let k = if music.silence {
-0.30 // telão quase preto: só o contorno do grafismo
+0.30
 } else if music.playing {
 (1.35 + kick_env(&music) * (0.25 + 0.45 * music.low)
 + 0.30 * music.instruments.kick
@@ -2175,76 +2220,340 @@ m.base_color = Color::linear_rgba(1.05, 1.12, 1.30, alpha);
 }
 }
 }
-const SHOTS: [(Vec3, Vec3); 6] = [
-(Vec3::new(0.0, 8.0, 47.0), Vec3::new(0.0, 17.0, -30.0)),
-(Vec3::new(-38.0, 12.0, 14.0), Vec3::new(2.0, 16.0, -30.0)),
-(Vec3::new(0.0, 25.0, 32.0), Vec3::new(0.0, 11.0, -30.0)),
-(Vec3::new(7.0, 5.2, -14.0), Vec3::new(0.0, 4.0, -26.0)),
-(Vec3::new(38.0, 12.0, 14.0), Vec3::new(-2.0, 16.0, -30.0)),
-(Vec3::new(0.0, 30.0, 62.0), Vec3::new(0.0, 15.0, -30.0)),
+struct Shot {
+name: &'static str,
+from_pos: Vec3,
+to_pos: Vec3,
+from_look: Vec3,
+to_look: Vec3,
+move_beats: f32,
+drift: f32,
+}
+const fn shot(
+name: &'static str,
+from_pos: Vec3,
+to_pos: Vec3,
+from_look: Vec3,
+to_look: Vec3,
+move_beats: f32,
+drift: f32,
+) -> Shot {
+Shot { name, from_pos, to_pos, from_look, to_look, move_beats, drift }
+}
+const SHOT_FRONTAL: usize = 0;
+const SHOT_CABINE: usize = 3;
+const SHOT_AEREA: usize = 5;
+const SHOT_PISTA_BAIXA: usize = 6;
+const SHOT_CRANE: usize = 8;
+const SHOT_CABINE_OMBRO: usize = 10;
+const SHOT_AEREO_CALMO: usize = 11;
+const SHOT_DRONE_WIDE: usize = 12;
+const SHOT_DRONE_LATERAL: usize = 13;
+const SHOT_CELULARES: usize = 14;
+const SHOTS: &[Shot] = &[
+shot("frontal monumental",
+Vec3::new(0.0, 8.0, 47.0), Vec3::new(0.0, 9.0, 44.0),
+Vec3::new(0.0, 17.0, -30.0), Vec3::new(0.0, 18.0, -30.0), 32.0, 0.1),
+shot("lateral esq",
+Vec3::new(-42.0, 13.0, 18.0), Vec3::new(-34.0, 11.0, 8.0),
+Vec3::new(2.0, 16.0, -30.0), Vec3::new(2.0, 16.0, -30.0), 24.0, 0.4),
+shot("sobre a multidão",
+Vec3::new(0.0, 25.0, 34.0), Vec3::new(6.0, 22.0, 28.0),
+Vec3::new(0.0, 11.0, -30.0), Vec3::new(0.0, 12.0, -30.0), 24.0, 0.4),
+shot("close da cabine",
+Vec3::new(7.0, 5.2, -13.0), Vec3::new(5.5, 4.8, -16.0),
+Vec3::new(0.0, 4.0, -26.0), Vec3::new(0.0, 4.0, -26.0), 16.0, 0.15),
+shot("lateral dir",
+Vec3::new(42.0, 13.0, 18.0), Vec3::new(34.0, 11.0, 8.0),
+Vec3::new(-2.0, 16.0, -30.0), Vec3::new(-2.0, 16.0, -30.0), 24.0, 0.4),
+shot("aérea ampla",
+Vec3::new(0.0, 30.0, 64.0), Vec3::new(0.0, 26.0, 56.0),
+Vec3::new(0.0, 15.0, -30.0), Vec3::new(0.0, 16.0, -30.0), 32.0, 0.1),
+shot("pista baixa",
+Vec3::new(0.0, 2.4, 36.0), Vec3::new(0.0, 3.2, 27.0),
+Vec3::new(0.0, 15.0, -30.0), Vec3::new(0.0, 16.0, -30.0), 16.0, 0.25),
+shot("pista lateral",
+Vec3::new(-20.0, 3.0, 30.0), Vec3::new(-14.0, 4.0, 22.0),
+Vec3::new(3.0, 15.0, -30.0), Vec3::new(3.0, 16.0, -30.0), 16.0, 0.3),
+shot("crane de revelação",
+Vec3::new(0.0, 3.5, 54.0), Vec3::new(0.0, 17.0, 58.0),
+Vec3::new(0.0, 13.0, -30.0), Vec3::new(0.0, 20.0, -35.0), 8.0, 0.0),
+shot("órbita esq",
+Vec3::new(-48.0, 19.0, 36.0), Vec3::new(-30.0, 15.0, 50.0),
+Vec3::new(0.0, 16.0, -30.0), Vec3::new(0.0, 16.0, -30.0), 32.0, 0.3),
+shot("cabine ombro",
+Vec3::new(-6.5, 6.0, -10.0), Vec3::new(-4.5, 5.4, -14.0),
+Vec3::new(1.0, 4.2, -27.0), Vec3::new(1.0, 4.2, -27.0), 16.0, 0.15),
+shot("aéreo contemplativo",
+Vec3::new(26.0, 40.0, 72.0), Vec3::new(14.0, 36.0, 66.0),
+Vec3::new(0.0, 12.0, -30.0), Vec3::new(0.0, 13.0, -30.0), 48.0, 0.2),
+shot("frontal aberto",
+Vec3::new(0.0, 13.0, 74.0), Vec3::new(0.0, 15.0, 68.0),
+Vec3::new(0.0, 25.0, -45.0), Vec3::new(0.0, 25.0, -45.0), 32.0, 0.1),
+shot("lateral dos drones",
+Vec3::new(-24.0, 13.0, 58.0), Vec3::new(-18.0, 15.0, 52.0),
+Vec3::new(34.0, 38.0, -80.0), Vec3::new(30.0, 36.0, -80.0), 32.0, 0.2),
+shot("pista de celulares",
+Vec3::new(0.0, 4.5, 50.0), Vec3::new(0.0, 6.0, 44.0),
+Vec3::new(0.0, 18.0, -35.0), Vec3::new(0.0, 18.0, -35.0), 32.0, 0.15),
+shot("hero do palco",
+Vec3::new(0.0, 2.8, 16.0), Vec3::new(0.0, 4.0, 10.0),
+Vec3::new(0.0, 19.0, -32.0), Vec3::new(0.0, 20.0, -32.0), 16.0, 0.2),
+shot("órbita dir",
+Vec3::new(48.0, 19.0, 36.0), Vec3::new(30.0, 15.0, 50.0),
+Vec3::new(0.0, 16.0, -30.0), Vec3::new(0.0, 16.0, -30.0), 32.0, 0.3),
 ];
-const SHOT_NAMES: [&str; 6] = [
-"frontal",
-"lateral esq",
-"sobre a multidão",
-"close da cabine",
-"lateral dir",
-"aérea",
-];
-fn smoothstep01(x: f32) -> f32 {
+fn smootherstep01(x: f32) -> f32 {
 let t = x.clamp(0.0, 1.0);
-t * t * (3.0 - 2.0 * t)
+t * t * t * (t * (t * 6.0 - 15.0) + 10.0)
+}
+fn shot_pose(idx: usize, age_beats: f32, t: f32, drone_side: f32) -> (Vec3, Vec3) {
+let s = &SHOTS[idx.min(SHOTS.len() - 1)];
+let k = smootherstep01(age_beats / s.move_beats.max(1.0));
+let mut pos = s.from_pos.lerp(s.to_pos, k);
+let mut look = s.from_look.lerp(s.to_look, k);
+if idx == SHOT_DRONE_LATERAL && drone_side < 0.0 {
+pos.x = -pos.x;
+look.x = -look.x;
+}
+if s.drift > 0.0 {
+pos.x += (t * 0.055).sin() * s.drift;
+pos.y += (t * 0.037).sin() * s.drift * 0.3;
+}
+(pos, look)
+}
+fn start_plan(show: &mut LightShow, idx: usize, beat: f32, trans_beats: f32, dur_beats: f32) {
+if idx == show.cam_shot && trans_beats > 0.05 {
+show.cam_plan_dur_beats = dur_beats.max(show.cam_plan_dur_beats);
+return;
+}
+show.cam_prev_shot = show.cam_shot;
+show.cam_shot = idx;
+show.cam_trans = 0.0;
+show.cam_trans_dur_beats = trans_beats;
+show.cam_capture_from = true;
+show.cam_since_beat = beat;
+show.cam_plan_dur_beats = dur_beats;
+show.cam_frozen_pose = None;
+}
+fn pick_plan(show: &mut LightShow, pool: &[usize]) -> usize {
+for _ in 0..8 {
+let idx = pool[(show.rand() * pool.len() as f32) as usize % pool.len()];
+if idx != show.cam_shot && idx != show.cam_prev_shot {
+return idx;
+}
+}
+pool.iter().copied()
+.find(|&i| i != show.cam_shot)
+.unwrap_or(pool[0])
+}
+fn plan_pool(st: Show, drones_active: bool) -> &'static [usize] {
+match st {
+Show::Drop => {
+if drones_active { &[0, 12, 13, 5, 1, 4] } else { &[0, 5, 1, 4, 9, 16, 15] }
+}
+Show::High => &[1, 4, 9, 16, 0, 2, 12, 15],
+Show::Groove => {
+if drones_active { &[12, 13, 0, 1, 4, 2, 10] } else { &[0, 1, 4, 2, 10, 9, 16, 7] }
+}
+Show::Buildup => &[6, 7, 15, 3, 10],
+Show::Breakdown => {
+if drones_active { &[11, 12, 13, 14, 5] } else { &[11, 14, 5, 2, 12] }
+}
+Show::Low | Show::Idle => &[11, 5, 0, 14, 2],
+}
+}
+fn plan_duration(show: &mut LightShow, st: Show) -> f32 {
+match st {
+Show::Drop => 8.0,
+Show::High => if show.rand() < 0.5 { 8.0 } else { 12.0 },
+Show::Buildup => if show.rand() < 0.5 { 8.0 } else { 16.0 },
+Show::Groove => 16.0,
+Show::Breakdown => if show.rand() < 0.5 { 24.0 } else { 32.0 },
+Show::Low | Show::Idle => 32.0,
+}
 }
 fn camera_director(
 time: Res<Time>,
 music: Res<Music>,
+drones: Res<DroneShow>,
 mut show: ResMut<LightShow>,
 mut q: Query<&mut Transform, With<Camera3d>>,
 ) {
 let dt = time.delta_secs().min(0.05);
 let t = time.elapsed_secs();
+let beat = music.beat_total;
 let st = show_state(&music, &show);
-let phrase = (music.bar() / 4).rem_euclid(4) as usize;
-if show.cam_auto && show.cam_trans >= 1.0 {
-let age_beats = music.beat_total - show.cam_since_beat;
-let desired = match st {
-Show::Drop => show.cam_shot, // drop já cortou no gatilho
-Show::Buildup => 3,
-Show::Breakdown | Show::Low | Show::Idle => {
-if phrase % 2 == 0 {
-2
+let (drones_active, drone_side, _drone_center) = drones.camera_status();
+let bar_crossed = (show.cam_prev_beat / 4.0).floor() != (beat / 4.0).floor()
+&& beat > show.cam_prev_beat;
+let state_changed = st != show.cam_last_state;
+let age = beat - show.cam_since_beat;
+let manual_hold = !show.cam_auto || beat < show.cam_hold_until_beat;
+let remaining_drop = music.drop_beats_remaining()
+.filter(|b| b.is_finite() && *b > 0.0);
+let anticipating = remaining_drop.map(|b| b <= 16.0).unwrap_or(false)
+&& st != Show::Drop;
+let track_key = format!(
+"{}|{}",
+music.track_artist.as_deref().unwrap_or(""),
+music.track_title.as_deref().unwrap_or("")
+);
+if track_key != "|" && !show.cam_track_key.is_empty() && track_key != show.cam_track_key {
+show.cam_track_until_beat = beat + 16.0;
+}
+if track_key != "|" {
+show.cam_track_key = track_key;
+}
+if !manual_hold {
+if music.drop_edge {
+show.cam_drop_count += 1;
+show.cam_crane_target_beat = -1000.0;
+show.cam_pending = None;
+if show.cam_shot == SHOT_CRANE {
+show.cam_since_beat = beat;
+show.cam_plan_dur_beats = 12.0;
 } else {
-1
-}
-}
-Show::Groove | Show::High => [0usize, 1, 2, 4, 5, 0][phrase % 6],
+let pool: &[usize] = if drones_active {
+&[SHOT_DRONE_WIDE, SHOT_DRONE_LATERAL, SHOT_FRONTAL]
+} else {
+&[SHOT_FRONTAL, SHOT_AEREA, SHOT_DRONE_WIDE]
 };
-let urgent = matches!(st, Show::Buildup | Show::Breakdown) && age_beats > 8.0;
-if desired != show.cam_shot && (age_beats > 32.0 || urgent) {
-show.cam_shot = desired;
-show.cam_trans = 0.0;
-show.cam_since_beat = music.beat_total;
+let idx = pick_plan(&mut show, pool);
+start_plan(&mut show, idx, beat, 0.0, 12.0);
+}
+} else if music.impact_edge && music.silence_stage == 0 {
+let pool: &[usize] = if drones_active {
+&[SHOT_DRONE_WIDE, SHOT_FRONTAL, SHOT_AEREA]
+} else {
+&[SHOT_FRONTAL, SHOT_AEREA, SHOT_DRONE_WIDE]
+};
+let idx = pick_plan(&mut show, pool);
+start_plan(&mut show, idx, beat, 0.75, 12.0);
+show.cam_silence_planned = false;
+} else if music.silence_stage >= 2 {
+if !show.cam_silence_planned {
+show.cam_silence_planned = true;
+if ![SHOT_FRONTAL, SHOT_AEREO_CALMO, SHOT_CELULARES]
+.contains(&show.cam_shot)
+{
+let idx = pick_plan(&mut show,
+&[SHOT_FRONTAL, SHOT_AEREO_CALMO, SHOT_CELULARES]);
+start_plan(&mut show, idx, beat, 2.0, 32.0);
 }
 }
-let (mut to_pos, to_look) = SHOTS[show.cam_shot];
-let drift = if show.cam_shot == 0 || show.cam_shot == 5 { 0.25 } else { 1.6 };
-to_pos.x += (t * 0.055).sin() * drift;
-to_pos.y += (t * 0.037).sin() * 0.5;
+} else if anticipating {
+let rem = remaining_drop.unwrap();
+let crane_next = show.cam_drop_count % 2 == 0;
+if rem <= 4.0 && crane_next {
+let target = beat + rem;
+if (show.cam_crane_target_beat - target).abs() > 1.0 {
+show.cam_crane_target_beat = target;
+start_plan(&mut show, SHOT_CRANE, beat, rem.max(0.5), 16.0);
+}
+} else if rem <= 8.0 {
+if ![SHOT_PISTA_BAIXA, 7, 15].contains(&show.cam_shot)
+&& (bar_crossed || rem <= 6.0)
+{
+let idx = pick_plan(&mut show, &[SHOT_PISTA_BAIXA, 7, 15]);
+start_plan(&mut show, idx, beat, 2.0, 12.0);
+}
+} else if bar_crossed
+&& ![SHOT_PISTA_BAIXA, 7, SHOT_CABINE, SHOT_CABINE_OMBRO]
+.contains(&show.cam_shot)
+{
+let idx = pick_plan(&mut show, &[SHOT_PISTA_BAIXA, 7]);
+start_plan(&mut show, idx, beat, 4.0, 16.0);
+}
+} else {
+if music.silence_stage == 0 {
+show.cam_silence_planned = false;
+}
+let mut acted = false;
+if let Some((idx, at, trans, dur)) = show.cam_pending {
+if beat >= at {
+show.cam_pending = None;
+start_plan(&mut show, idx, beat, trans, dur);
+acted = true;
+}
+}
+if !acted && drones_active && !show.cam_drones_was_active
+&& st != Show::Drop
+{
+let next_bar = (beat / 4.0).floor() * 4.0 + 4.0;
+let idx = pick_plan(&mut show, &[SHOT_DRONE_WIDE, SHOT_DRONE_LATERAL]);
+show.cam_pending = Some((idx, next_bar, 2.0, 16.0));
+acted = true;
+}
+if !acted && beat < show.cam_track_until_beat
+&& ![SHOT_CABINE, SHOT_CABINE_OMBRO].contains(&show.cam_shot)
+&& (bar_crossed || age > show.cam_plan_dur_beats)
+{
+let idx = pick_plan(&mut show, &[SHOT_CABINE, SHOT_CABINE_OMBRO]);
+start_plan(&mut show, idx, beat, 2.0, 16.0);
+acted = true;
+}
+if !acted
+&& music.beats_to_silence
+.map(|b| b.is_finite() && b > 0.0 && b <= 8.0)
+.unwrap_or(false)
+&& bar_crossed
+&& ![SHOT_FRONTAL, SHOT_AEREO_CALMO, SHOT_CELULARES]
+.contains(&show.cam_shot)
+{
+let idx = pick_plan(&mut show,
+&[SHOT_FRONTAL, SHOT_AEREO_CALMO, SHOT_CELULARES]);
+start_plan(&mut show, idx, beat, 4.0, 24.0);
+acted = true;
+}
+if !acted && bar_crossed
+&& (age >= show.cam_plan_dur_beats
+|| (state_changed && age >= 8.0))
+{
+let pool = plan_pool(st, drones_active);
+let idx = pick_plan(&mut show, pool);
+let dur = plan_duration(&mut show, st);
+let trans = match st {
+Show::Breakdown | Show::Low | Show::Idle => 4.0,
+Show::Buildup => 2.0,
+_ => if show.rand() < 0.65 { 0.0 } else { 2.0 },
+};
+start_plan(&mut show, idx, beat, trans, dur);
+}
+}
+}
+let age_now = (beat - show.cam_since_beat).max(0.0);
+let (to_pos, to_look) = shot_pose(show.cam_shot, age_now, t, drone_side);
+let dt_beats = dt * music.bpm.clamp(60.0, 180.0) / 60.0;
 for mut tr in &mut q {
-if show.cam_trans < 1.0 {
-if show.cam_trans == 0.0 {
+if show.cam_capture_from {
 show.cam_from_pos = tr.translation;
 let fwd = tr.forward().as_vec3();
 show.cam_from_look = tr.translation + fwd * 40.0;
+show.cam_capture_from = false;
 }
-show.cam_trans = (show.cam_trans + dt / 1.8).min(1.0);
-let k = smoothstep01(show.cam_trans);
+if show.cam_trans < 1.0 {
+if show.cam_trans_dur_beats <= 0.05 {
+show.cam_trans = 1.0;
+} else {
+show.cam_trans =
+(show.cam_trans + dt_beats / show.cam_trans_dur_beats).min(1.0);
+}
+let k = smootherstep01(show.cam_trans);
 tr.translation = show.cam_from_pos.lerp(to_pos, k);
 let look = show.cam_from_look.lerp(to_look, k);
 tr.look_at(look, Vec3::Y);
+} else if music.silence_stage >= 2 {
+let (pos, look) = *show.cam_frozen_pose.get_or_insert((to_pos, to_look));
+tr.translation = pos;
+tr.look_at(look, Vec3::Y);
 } else {
+show.cam_frozen_pose = None;
 tr.translation = to_pos;
 tr.look_at(to_look, Vec3::Y);
 }
 }
+show.cam_prev_beat = beat;
+show.cam_last_state = st;
+show.cam_drones_was_active = drones_active;
 }
