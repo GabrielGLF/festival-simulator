@@ -5,7 +5,31 @@ entardecer/noite) que, nas próximas fases, reagirá à música do Gabriel
 no VirtualDJ: público chegando, luzes sincronizadas, hype subindo e
 descendo com o set.
 
-**Estado atual: Fase 17 — otimização máxima p/ 60 FPS, sem
+**Estado atual: Fase 18 — esculturas vivas + telão de borda a
+borda** (correção a partir de capturas reais do PC do Gabriel):
+as esculturas do topo ganharam vida — planetas das espiras com
+esfera de nebulosa girando, 3 anéis em eixos/velocidades próprios
+e lua com rastro orbitando; coroamento armilar e armilares dos
+observatórios girando com anéis LED/dourados alternados;
+medalhões-compasso girando com pontas LED em sequência; pontos
+dos arcos orbitais com ordem crescente (a onda do chase viaja
+pelo arco) + cometa com rastro orbitando cada arco; cometas
+esculturais flutuando com rastro no campo; constelação com
+linhas LED acendendo em sequência no compasso; cristais com
+núcleo interno de nebulosa pulsando; materiais dourados/
+cenográficos com emissivo baixo p/ não morrerem no preto.
+Velocidade orbital e pulso de escala seguem a música (drop
+acelera, silêncio desacelera sem congelar, kick pulsa sutil);
+estrutura do palco continua rígida. Telão: o conteúdo agora
+preenche a área demarcada inteira (41,2×18,2 m) com a moldura
+LED na borda do conteúdo — antes a moldura ficava 0,7 m fora e
+os programas desenhavam motivos centrais sobre fundo quase
+preto; os 12 programas ganharam fundo full-bleed (lattice +
+pontos + borda viva) e motivos panorâmicos elípticos, onda com
+amplitude de borda a borda e ecos espelhados, tipografia maior.
+Letreiros encostando nas bordas dos suportes e overlay das asas
+proporcional ao painel. Fase anterior: **Fase 17 — otimização
+máxima p/ 60 FPS, sem
 diminuir efeitos ou gráficos** (mesma imagem, MSAA4/HDR/bloom/
 multidão/drones intactos): medidor de FPS no diagnóstico **D**
 (FPS médio, 1% low, frame médio e pior frame dos últimos ~10 s)
