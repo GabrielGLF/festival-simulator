@@ -5,7 +5,30 @@ entardecer/noite) que, nas próximas fases, reagirá à música do Gabriel
 no VirtualDJ: público chegando, luzes sincronizadas, hype subindo e
 descendo com o set.
 
-**Estado atual: HUD clean (tecla H)**: a tecla **H** (ou o botão
+**Estado atual: Fase 14.1 — otimização geral sem diminuição
+gráfica** (mesma imagem, mesma multidão, mesmo detalhe): feixes/
+lasers/halos apagados saem do raster (contribuição <1/255), materiais
+só são marcados alterados com mudança real, telão/letreiro sem
+alocação nem re-upload de frame idêntico, trig da multidão por
+identidade com fase pré-computada, LOD longe escalonado, meshes/
+materiais compartilhados p/ batching e perfil release opt-level 3 +
+LTO thin (wasm 38,17 → 36,25 MB). Fase anterior: **Fase 14 —
+Mainstage monumental cósmico, sem modo Pirâmide**: o modo Pirâmide foi removido por completo (código,
+tecla 5/P e `?mode=piramide`; nada dele roda junto) e o orçamento
+virou palco principal estilo Tomorrowland temático de universo:
+deck de 94 m, telão LED pontilhado de 40×17 m, asas de nebulosa
+escalonadas com molduras LED, torres-observatório externas com
+cúpula/telescópio/esfera armilar, planetas com anel sobre as
+espiras, arcos orbitais e constelação LED atrás do telão,
+medalhões-compasso, cometas esculturais, cristais flanqueando a
+cabine e coroamento armilar sobre o letreiro. Rig maior: **36
+moving heads** em 3 fileiras, **18 lasers** coreografados no grid
+e **40 blinders**. O buraco negro subiu (centro y=106, sombra
+r=22) e as câmeras foram reenquadradas para a composição
+multidão em camadas → palco monumental → buraco negro coroando o
+céu, sem o palco tampar o disco. Estrutura rígida, preto de
+verdade, um campo de cor saturado por momento. Prova em
+`qa/fase14*.png`. Fase anterior: **HUD clean (tecla H)**: a tecla **H** (ou o botão
 discreto "HUD" no canto inferior direito) esconde/mostra todo o
 HUD — painel, diagnóstico D e selo de sincronia — para a cena
 ficar limpa; oculto, sobra só o botão quase transparente no
@@ -76,14 +99,13 @@ kick, flare no drop, sucção acelerando no buildup, majestade lenta
 no breakdown, silêncio apaga quase tudo. Mapa inteiro re-paletado
 na mesma vibe (nebulosa violeta/azul com veios âmbar, planeta
 rebaixado, ilhas/flora/torres/portais em violeta-ciano-âmbar, poças
-refletindo o céu, fog/luar/bloom casados). Modo Pirâmide preserva o
-preto rigoroso (buraco negro é do festival). Prova em
+refletindo o céu, fog/luar/bloom casados). (O modo Pirâmide citado nas fases históricas foi removido na Fase 14.) Prova em
 `qa/bh2-*.png`. Fase anterior: **Fase 10 — Lasers coreografados, silêncio conservador,
 telão vivo**: lasers viraram figuras geométricas travadas no grid
 (leque/varredura/túnel/X/paralelos/onda/scan, troca em fronteira de
 compasso/frase chegando formada no downbeat, envelope com ataque no
 beat e respiro entre, chimbal só modula brilho ±10%; densidade por
-estado, dramaturgia por frase) nos dois modos. Silêncio em dois
+estado, dramaturgia por frase) Silêncio em dois
 estágios e conservador: respiro (dim ~35%) só após ≥2 kicks perdidos
 + ≥1,75 beat/0,85 s quieto, blackout só com ≥2,5 beats E ≥1,35 s —
 entre batidas nunca é silêncio (consenso máximo das fontes + grade de
@@ -105,11 +127,11 @@ plano quando o VirtualDJ expõe o arquivo e há decoder (WAV sempre;
 MP3/FLAC com soundfile instalado). Protocolo v3 aditivo. Fase anterior:
 **Fase 8.2 — Sincronia dos LEDs**: o telão já pulsava no
 beat, mas LEDs/textos atrasavam por suavizações em tempo de parede
-(wash ~200 ms, LED ~70 ms, cor da pirâmide ~110 ms, HUD 250 ms, redraw
+(wash ~200 ms, LED ~70 ms, HUD 250 ms, redraw
 20 Hz sem alinhar ao beat). Agora: ataque instantâneo com release suave
 em feixes/halos/pools, LED e wash com corte seco, troca de campo de cor
 que TERMINA no downbeat (blend nos últimos 0,5 beat antes da fronteira,
-nos dois modos), redraw de telão/parede na virada do beat (texto pop no
+redraw do telão na virada do beat (texto pop no
 downbeat) e rótulo de estado do HUD no mesmo frame da declaração.
 Prova em `qa/sync82-*.png` (beat 0.0/0.1/0.5). A placa frontal da cabine virou letreiro LED de matriz de pontos com artista - título da faixa tocando (get_title/artist do VirtualDJ via Music Engine), rolagem contínua quando longo, cor do campo, fallback FESTIVAL sem faixa/demo. Fase anterior:
 **Fase 8.1 — Refinamento visual por screenshots**: feixes
@@ -117,10 +139,7 @@ definidos sem lavar o quadro (bug dos cones gigantes corrigido: os cones
 originais eram ressuscitados pela troca de modo), telão LED pontilhado no
 campo de cor do momento com grafismo próprio (sem "ALIVE"), composição
 simétrica com respiro (asas/lanternas/cristais rebaixados, câmera frontal
-recuada), modo Pirâmide consertado (materiais emissivos estavam `unlit`,
-que no Bevy ignora emissive — parede/contornos/triângulo ficavam pretos;
-agora a pirâmide lê em silhueta contra a parede pontilhada) e calibrado
-para não estourar em branco. Avaliado em screenshots determinísticos por
+recuada). Avaliado em screenshots determinísticos por
 estado/câmera (`qa/final-*.png`, via `?qa=1,state=groove|buildup|drop|breakdown,cam=0..5`).
 Fase anterior: **Fase 8 — Reconstrução visual (estilo da referência)**:
 preto de verdade como base e cor como luz saturada — exposição fechada,
@@ -134,7 +153,7 @@ em silhueta tingida pelo wash, mãos e celulares como pontinhos; parque
 galáctico rebaixado a silhuetas com luz pontual (planeta/flora/árvores
 sem pastel). Iterado com screenshots reais da cena (qa/) comparados à
 referência. Modo QA leve p/ VM sem GPU: `?qa=1`. Fase anterior:
-**Fase 7 — Modo Pirâmide** (linguagem visual alternativa
+**Fase 7 — Modo Pirâmide (removido na Fase 14)** (linguagem visual alternativa
 inspirada na referência do show de pirâmide que o Gabriel mandou, com
 identidade própria — sem marca/capacete/cue copiado: pirâmide truncada
 negra em silhueta com a cabine no topo, triângulo suspenso, treliça em
@@ -143,10 +162,7 @@ campos de cor monocromáticos por frase/estado, constelações no
 breakdown, blackout curto antes do drop armado e explosão de cor no
 impacto, feixes em leque na névoa, multidão em silhueta, grafismo
 tipográfico ocasional — FESTIVAL/DROP/GABRIEL — e câmeras nomeadas por
-posição de plateia: pista, grade, balcão, cabine, arena. **Tecla 5 ou
-P alterna** com o festival, que continua intacto — presets 1-4, parque
-galáctico e calibração [ ] idem; entrada direta por
-`?mode=piramide` no endereço). Fase anterior: Fase 6 — Festival Music Engine (sistema próprio de leitura musical em tempo real: Bridge v2 lê fundo o VirtualDJ — deck audível por volume/crossfader, espectro/VU, EQ/filter, hot cues com contagem de beats, eventos de análise da música — mais áudio real WASAPI com auto-instalação; máquina de estados com histerese quantizada no grid, drop antecipado por cue nomeado e por impacto de graves no downbeat, push SSE p/ o jogo, HUD com qualidade do sinal e contagem pro drop; ver [docs/MUSIC_ENGINE.md](docs/MUSIC_ENGINE.md)). Fase anterior: Fase 5 — Realismo cinematográfico (render/pós de cinema com bloom contido, vinheta, grão de filme e atmosfera; palco construído como produção real — truss modelado, line arrays, cabine detalhada, materiais PBR com desgaste procedural; multidão com corpos humanos, roupas dessaturadas e animação com peso; feixes volumétricos com haze, hotspots com gobo e reflexo no chão; parque galáctico sem cartoon — planeta com terminador real, anéis em bandas, montanha-russa de aço, chão texturizado com poças). Fase anterior: Fase 4 — Palco monumental + sincronia + parque galáctico — multidão
+posição de plateia: pista, grade, balcão, cabine, arena. Removido por completo na Fase 14 a pedido do Gabriel). Fase anterior: Fase 6 — Festival Music Engine (sistema próprio de leitura musical em tempo real: Bridge v2 lê fundo o VirtualDJ — deck audível por volume/crossfader, espectro/VU, EQ/filter, hot cues com contagem de beats, eventos de análise da música — mais áudio real WASAPI com auto-instalação; máquina de estados com histerese quantizada no grid, drop antecipado por cue nomeado e por impacto de graves no downbeat, push SSE p/ o jogo, HUD com qualidade do sinal e contagem pro drop; ver [docs/MUSIC_ENGINE.md](docs/MUSIC_ENGINE.md)). Fase anterior: Fase 5 — Realismo cinematográfico (render/pós de cinema com bloom contido, vinheta, grão de filme e atmosfera; palco construído como produção real — truss modelado, line arrays, cabine detalhada, materiais PBR com desgaste procedural; multidão com corpos humanos, roupas dessaturadas e animação com peso; feixes volumétricos com haze, hotspots com gobo e reflexo no chão; parque galáctico sem cartoon — planeta com terminador real, anéis em bandas, montanha-russa de aço, chão texturizado com poças). Fase anterior: Fase 4 — Palco monumental + sincronia + parque galáctico — multidão
 de 700 pessoas reagindo à música (chegada com a energia acumulada do
 set, pulo no beat, mãos no buildup, reação coletiva no drop,
 lanterninhas no breakdown) e direção de arte refeita a partir da foto
@@ -385,15 +401,17 @@ uma vista de fantasia sci-fi, como um parque de diversões na galáxia.
   luz pousando **antes** do kick, aperte **]** algumas vezes; luz
   **depois** do kick, aperte **[**. Cada PC/saída de áudio tem sua
   latência, por isso o ajuste é do Gabriel e persiste.
-- **Palco gigante**: fachada monumental em camadas — portal com
-  arco/halo luminoso e pétalas ao redor do telão (29×14), pilares
-  com faixa LED, torres de 28 m com coroas luminosas e engrenagens
-  decorativas girando, asas LED escalonadas em 3 camadas por lado,
-  cristais luminosos flanqueando, pavilhões secundários ao fundo,
-  letreiro maior. Estrutura continua **rígida**.
-- **Mais feixes**: 26 moving heads em 3 fileiras (12 no truss, 6 nas
-  torres/pilares, 8 no chão do palco apontando pra cima em leque) +
-  12 lasers, padrões coordenados por estado/preset.
+- **Mainstage monumental cósmico (Fase 14)**: deck de 94 m, telão
+  LED pontilhado de 40×17 m com halo/pétalas, pilares e espiras com
+  planetas anelados, torres com coroas/engrenagens, asas de nebulosa
+  escalonadas com molduras LED, torres-observatório externas
+  (cúpula, telescópio, armilar), arcos orbitais, constelação LED,
+  medalhões-compasso, cometas, cristais e coroamento armilar sobre
+  o letreiro. Buraco negro elevado coroando o céu. Estrutura
+  continua **rígida**.
+- **Mais feixes**: 36 moving heads em 3 fileiras (16 no truss, 8 nas
+  torres/pilares, 12 no chão do palco apontando pra cima em leque) +
+  18 lasers coreografados no grid e 40 blinders.
 - **Parque galáctico** (`src/scenery.rs`): planeta gigante com anéis,
   nebulosa e aurora, ilhas flutuantes, flora alienígena luminosa,
   montanha-russa com trilho de luz e carrinho, torres sci-fi,
@@ -427,6 +445,8 @@ show3d/
 ├── Cargo.toml          # Bevy 0.20.1 fixado, features mínimas, perfis
 ├── Cargo.lock
 ├── src/main.rs         # cena (mainstage) + reações à música
+├── src/mainstage.rs    # esculturas cósmicas/observatórios (Fase 14)
+├── src/blackhole.rs    # buraco negro + céu lenteado
 ├── src/crowd.rs        # Crowd Engine (multidão procedural, Fase 2)
 ├── src/light.rs        # Light Engine + telão + efeitos + câmeras (Fase 3)
 ├── src/scenery.rs      # parque galáctico ao redor da pista (Fase 4)
