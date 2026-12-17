@@ -298,6 +298,23 @@ Perfil de release: `opt-level = 2`, `codegen-units = 16`, sem LTO,
 `panic = "abort"`, `strip = true`. Compilação com
 `CARGO_BUILD_JOBS=2` para não estourar a memória.
 
+## Performance e escalabilidade
+
+O estudo completo, com orçamento por sistema e regras obrigatórias
+para fases futuras, está em [`docs/PERFORMANCE.md`](docs/PERFORMANCE.md).
+Resumo: alvo de 60 FPS no PC do Gabriel (16,7 ms/frame, orçamento de
+trabalho ≤12 ms) **sem diminuição gráfica**. No WebGL2 não há compute
+nem GPU preprocessing, então entidade é o recurso escasso: tetos de
+≤4.000 entidades vivas, ≤800 draw calls visíveis, overdraw transparente
+≤3× a tela, ≤16 luzes reais, zero alocação no caminho quente. Recurso
+novo nasce com orçamento declarado (entidades/draws/fill/CPU);
+impostor/instancing/shader primeiro, gating de invisível, epsilon antes
+de `get_mut()`, mesmo mesh+material para o que repete. WebGPU só via
+dual-build com loader e fallback WebGL2 (exige edição manual do
+workflow); threads wasm não são caminho no GitHub Pages (sem
+COOP/COEP). Prova de FPS é o medidor do diagnóstico **D** no PC real,
+nunca QA headless.
+
 ## Como buildar
 
 Pré-requisitos: rustup com target wasm32 e a CLI do wasm-bindgen na
@@ -538,6 +555,7 @@ show3d/
 ├── bridge/             # Festival Bridge (Python) + README
 ├── docs/ARQUITETURA.md # spec traduzida, protocolo, pesquisa de API
 ├── docs/MUSIC_ENGINE.md # Fase 6: leitura do VDJ, estados, drop
+├── docs/PERFORMANCE.md  # orçamento de FPS e regras de escalabilidade
 ├── dist/               # página servível (index.html + show3d.js + wasm)
 ├── tools/              # wasm-bindgen CLI, chrome headless, shot*.py
 └── README.md
