@@ -5,7 +5,48 @@ entardecer/noite) que, nas próximas fases, reagirá à música do Gabriel
 no VirtualDJ: público chegando, luzes sincronizadas, hype subindo e
 descendo com o set.
 
-**Estado atual: Fase 22 — buraco negro estável + painel dos
+**Estado atual: Fase 23 — parque vivo ao redor do festival**
+(pedido do Gabriel antes de dormir: "ao redor do festival bem
+vivo, montanha russa passando por perto, roda gigante, base de
+lançamento de foguetes com eles saindo enquanto rola o festival,
+uma verdadeira tomorrowland no espaço"): novo módulo `src/park.rs`
+com **montanha-russa nova passando perto** à esquerda (estação na
+lateral da pista, lift, queda, loop vertical e bunny hops; trem
+de 4 carrinhos com física de energia — acelera descendo, freia
+subindo, motor no lift), **roda-gigante monumental** à direita
+(aro LED no campo de cor, 12 cabines iluminadas sempre em pé; a
+rodinha antiga do main.rs saiu), **base de lançamento** no fundo
+esquerdo (plataforma, torre de serviço, tanques, contagem de
+luzes e foguete decolando durante o festival com chama, fumaça
+radial e subida até virar ponto de luz; drop com contagem
+avançada antecipa o lançamento p/ o impacto), **dirigível** em
+órbita lenta com faixa LED, passarelas de luzinhas ligando as
+atrações, torres de observação com beacon, fontes de luz e
+arquibancadas laterais acesas. Tudo nas laterais/fundo p/ os 17
+planos do diretor: nada tampa palco, telão, buraco negro ou
+drones. LED do parque segue o campo de cor do momento com
+brilho contido. Performance: estático fundido por material
+(~14 entidades), animados são transforms baratos (~35), zero
+entidade por partícula — orçamento do `docs/PERFORMANCE.md`
+respeitado. Junto vai a **Fase 22.1** (painel/celulares), que
+estava só local. Fase anterior: **Fase 22.1 — painel dos drones corrigido**
+(Gabriel: "o painel de drones ta la mas nao funciona", com DROP
+formado desmarcado): toda mudança do painel (desmarcar,
+adicionar, excluir, restaurar) agora **vale e salva na hora**,
+sem depender do botão Aplicar; **Mostrar/frase nova/desenho
+formam no céu esquerdo**, fora de trás do painel; desabilitar o
+item que está no céu (builtin, frase/desenho dele ou preview)
+troca na hora, desabilitar tudo encerra e impede o show
+automático, e o custom atual é reancorado pelo nome (o índice
+deslocava ao desabilitar/excluir). O JSON do painel só é
+parseado quando o seq muda (desenho livre não queima CPU todo
+frame) e o estado do show é publicado em
+`window.__festivalDroneState` p/ diagnóstico/prova. Junto, os
+**celulares da plateia** (plateia preta mantida, ele aprovou):
+pontos brancos pequenos e **fixos nas mãos**, variação
+individual e onda só de intensidade por banda — sem o lift/
+escala que deslocava a massa branca pela pista. Fase
+anterior: **Fase 22 — buraco negro estável + painel dos
 drones** (pedidos do Gabriel): o buraco negro saiu da sync com a
 música — o bloom no kick atrapalhava o visual geral, então ele
 virou cenário majestoso e estável: disco/partículas/anel/lente
