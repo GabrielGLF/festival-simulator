@@ -322,3 +322,84 @@ imagem, decisão do Gabriel se um dia quiser. Próximo número dele
 no D fecha o diagnóstico: se draws ~≤800 e FPS ainda baixo, o
 restante é fill (overdraw/MSAA) ou submissão, e a alavanca é
 WebGPU dual-build (§8).
+
+## 11. Fase 21 — fill, luzes, entidades, WebGPU preparado (17/12/2026, v0.21.0)
+
+Evidência real do Gabriel após a Fase 20: **FPS 38, 1% low 25,
+frame 26,1 ms, entidades 4.128, draws ~539 (transparentes 226),
+CPU update 4,5 ms, render 1920x945, Bridge+VirtualDJ tocando**.
+CPU e draws dentro do orçamento; os ~21 ms restantes são
+GPU/fill/submissão no WebGL2. Auditoria de overdraw (câmera
+frontal monumental, pico no drop): ~5,9 telas transparentes
+rasterizadas + ~5 opacas/Mask por frame (estimativa ±30%).
+Cortes aplicados, mesma leitura de imagem (QA olhado):
+
+| Corte | Economia estimada |
+|---|---|
+| Quads da multidão recortados ao suporte alfa (braços y 0,70–1,0; corpo x 0,165–0,835; tampo) | **−1,6–1,7 telas** rasterizadas |
+| Backdrop do buraco negro recortado à faixa visível acima do céu (resto era 100% rejeitado por profundidade) | −0,51 tela |
+| Cards de haze: quad → disco (cantos alfa 0) | −0,24 tela |
+| Overlay de cabinets do telão removido (matriz já vem no conteúdo; a emenda lia como dois painéis) | −0,12 tela Blend |
+| Cones de feixe/laser + lentes/motes: cull de verso + rgb×2 | −0,10 tela |
+| Flare do BH quad→disco, streak recortado ao suporte | −0,085 tela |
+| Fóton/halo/jets/partículas do BH e drones/sparks: cull + ×2 | −0,03 tela |
+| **Total** | **≈ −2,7 telas/frame (~45% do fill transparente)** |
+
+Luzes: 15 clusterizáveis → **11** (removidos 2 spots de piso
+mirados na multidão unlit e 2 rims de multidão redundantes com
+o rim do atlas; laterais mantidas) e ranges encurtados com
+compensação de intensidade p/ o grid de clusters do WebGL2
+refinar (wash 105→65 m, spots cabine 70→48, laterais 95→55,
+crowd key 55→42, spill 42→30, chave cabine 20→15). Bloom:
+mip máximo 512→384 (−44% dos fragmentos intermediários) com
+intensidade 0,35→0,37. MSAA4 mantido — sem prova de
+equivalência visual, não troca.
+
+Entidades: `main.rs` ganhou o mesmo `Batch` de
+cenário/mainstage — ~2.350 primitivas estáticas opacas
+(incl. ~1.172 do truss) fundidas por material em ~40
+entidades; D esperado ~4.128 → ~1.800 (proxy: entidades com
+mesh visível; ganho é CPU de extração/culling, draws opacos já
+instanciavam).
+
+Correção visual junto (captura real do Gabriel): telão como
+**um painel contínuo** — fundo dos 12 programas virou campo
+saturado full-bleed (antes quase preto = faixa morta), EQ
+ocupa a altura toda, overlay de cabinets fora; multidão no
+padrão Daft Punk — massa quase preta em silhueta, rim sutil do
+campo só nas bordas, sem roupa colorida, celulares como
+pontinhos brancos pequenos/discretos. Draws da multidão
+mantidos ~63.
+
+WebGPU: dual-build preparado e provado localmente — feature
+`webgpu` no Cargo (build atual intocado sem a flag), loader JS
+em `index.html` sondando `navigator.gpu` + existência do
+arquivo, fallback WebGL2 com flag de sessão e watchdog,
+`?backend=webgl2|webgpu` p/ A/B, backend no diagnóstico **D**.
+Falta 1 passo manual do Gabriel: colar `tools/deploy-webgpu.yml`
+em `.github/workflows/deploy.yml` (conector sem permissão de
+workflows) — passo a passo em `docs/WEBGPU.md`. Sem isso o
+site segue WebGL2 normalmente.
+
+Restante opcional, só com evidência nova: compor nebulosas
+num quad (−0,59 tela, perde drift relativo), assar camada de
+piso redundante (−0,26), spots/halos em disco (−0,05), A/B
+MSAA2 com prova visual. Próxima medição do Gabriel no D
+(FPS/frame/entidades/draws/backend no drop com drones) fecha
+o diagnóstico desta fase.
+
+
+## 12. Fase 22 — buraco negro estável + painel dos drones
+
+Buraco negro sem sync com a música (pedido do Gabriel: bloom no
+kick atrapalhava): brilho constante contido (anel ~15 HDR no
+pico antigo -> ~1,6), flare/streak praticamente desligados, sem
+pulso/escala de beat, sem apagar no silêncio e sem tinte do
+campo. Materiais constantes => epsilon da Fase 17 faz o
+`set()` não re-subir nada após o primeiro frame; fill do céu
+cai junto (menos HDR p/ o bloom processar). Painel dos drones
+(tecla P): config/preview via JSON+seq lidos só quando mudam
+(parse 1x por aplicar, fora do caminho quente); formações
+customizadas reusam o mesmo morph/meshes fundidos (7 draws),
+frase/desenho reamostrados p/ 640 pontos no parse. Custo de
+frame: zero novo em regime.
