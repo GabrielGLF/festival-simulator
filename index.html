@@ -62,6 +62,49 @@
   #hud-toggle:hover, #hud-toggle:focus-visible { opacity: .95; }
   body.hud-hidden #hud-toggle { opacity: .12; }
   body.hud-hidden #hud-toggle:hover, body.hud-hidden #hud-toggle:focus-visible { opacity: .95; }
+
+  /* Painel dos drones (Fase 22, tecla P) */
+  #drone-panel {
+    position: fixed; top: 14px; right: 14px; z-index: 8; width: 340px;
+    max-width: calc(100vw - 28px); max-height: calc(100vh - 28px);
+    overflow-y: auto; display: none; font-family: system-ui, sans-serif;
+    color: #e9e4ff; background: rgba(8, 3, 28, .88);
+    border: 1px solid rgba(25,211,255,.45); border-radius: 14px;
+    padding: 14px 16px; backdrop-filter: blur(8px);
+    box-shadow: 0 12px 40px rgba(0,0,0,.55);
+  }
+  #drone-panel.open { display: block; }
+  #drone-panel h2 { margin: 0 0 2px; font-size: 16px; letter-spacing: .08em; }
+  #drone-panel .sub { font-size: 12px; opacity: .75; margin-bottom: 10px; }
+  #drone-panel h3 { margin: 14px 0 6px; font-size: 12px; letter-spacing: .14em;
+    color: #19d3ff; text-transform: uppercase; }
+  #drone-panel .row { display: flex; align-items: center; gap: 8px;
+    padding: 4px 0; font-size: 14px; }
+  #drone-panel .row label { flex: 1; cursor: pointer; }
+  #drone-panel .row.off label { opacity: .38; text-decoration: line-through; }
+  #drone-panel button {
+    font-family: inherit; font-size: 12px; font-weight: 700; cursor: pointer;
+    color: #e9e4ff; background: rgba(122,43,255,.28);
+    border: 1px solid rgba(122,43,255,.55); border-radius: 8px; padding: 5px 9px;
+  }
+  #drone-panel button:hover { background: rgba(122,43,255,.5); }
+  #drone-panel button.primary { background: #19d3ff; color: #04222e; border-color: #19d3ff; }
+  #drone-panel button.danger { background: transparent; border-color: rgba(255,80,120,.5); color: #ff9db8; }
+  #drone-panel input[type=text] {
+    flex: 1; min-width: 0; font-family: inherit; font-size: 14px; color: #fff;
+    background: rgba(255,255,255,.07); border: 1px solid rgba(233,228,255,.3);
+    border-radius: 8px; padding: 7px 9px; text-transform: uppercase;
+  }
+  #drone-panel input[type=checkbox] { width: 17px; height: 17px; accent-color: #19d3ff; }
+  #drone-draw {
+    width: 100%; aspect-ratio: 16/9; display: block; cursor: crosshair;
+    background: #050214; border: 1px solid rgba(233,228,255,.25);
+    border-radius: 10px; touch-action: none;
+  }
+  #drone-panel .foot { display: flex; gap: 8px; margin-top: 14px; }
+  #drone-panel .foot button { flex: 1; padding: 9px 6px; font-size: 13px; }
+  #drone-panel .status { font-size: 12px; color: #7dffcb; min-height: 16px; margin-top: 8px; }
+  #drone-panel .close { float: right; }
 </style>
 </head>
 <body>
@@ -81,7 +124,7 @@
   <div class="auto" id="hud-auto" style="display:none"></div>
   <div class="src" id="hud-extra"></div>
   <div class="src" id="hud-offset"></div>
-  <div class="src" style="opacity:.55">teclas 1-4 preset · C diretor/manual · V plano · <b>G</b> show de drones · <b>H</b> esconde/mostra HUD<br>
+  <div class="src" style="opacity:.55">teclas 1-4 preset · C diretor/manual · V plano · <b>G</b> show de drones · <b>P</b> painel dos drones · <b>H</b> esconde/mostra HUD<br>
   <b>D</b> diagnóstico · luz antes do kick? <b>]</b> atrasa · depois? <b>[</b> adianta · <b>0</b> zera · <b>A</b> aplica sincronia automática</div>
 </div>
 <button id="hud-toggle" type="button" aria-pressed="false"
@@ -102,6 +145,7 @@
     btn.addEventListener('click', function () { toggle(); btn.blur(); });
     window.addEventListener('keydown', function (e) {
       if (e.repeat || e.ctrlKey || e.metaKey || e.altKey) return;
+      if (e.target && e.target.closest && e.target.closest('#drone-panel')) return;
       if (e.key === 'h' || e.key === 'H') toggle();
     });
   })();
@@ -223,7 +267,229 @@
     } catch (e) { /* HUD nunca quebra o jogo */ }
   };
 </script>
+
+<div id="drone-panel" aria-label="Painel de personalização dos drones">
+  <button class="close" id="dp-close" type="button" title="Fechar (Esc)">✕</button>
+  <h2>SHOW DE DRONES</h2>
+  <div class="sub">Liga/desliga frases e desenhos, cria os teus e aplica — vale na hora, sem F5. <b>Mostrar</b> chama os drones pra você ver.</div>
+  <h3>Frases e desenhos do show</h3>
+  <div id="dp-list"></div>
+  <h3>Nova frase</h3>
+  <div class="row">
+    <input type="text" id="dp-phrase" maxlength="24" placeholder="Ex.: BOA NOITE BH!" />
+    <button id="dp-add-phrase" type="button">Adicionar e mostrar</button>
+  </div>
+  <h3>Desenhar</h3>
+  <canvas id="drone-draw" width="480" height="270"></canvas>
+  <div class="row" style="margin-top:8px">
+    <input type="text" id="dp-draw-name" maxlength="24" placeholder="Nome do desenho" style="text-transform:none" />
+    <button id="dp-clear-draw" type="button">Limpar</button>
+    <button id="dp-add-draw" type="button">Salvar e mostrar</button>
+  </div>
+  <div class="foot">
+    <button id="dp-reset" type="button">Restaurar padrão</button>
+    <button id="dp-apply" class="primary" type="button">Aplicar no show</button>
+  </div>
+  <div class="status" id="dp-status"></div>
+</div>
 <div id="diag"></div>
+<script>
+  // Painel de personalizacao dos drones (Fase 22, tecla P).
+  // Estado encenado no painel; "Aplicar no show" salva em
+  // localStorage e publica window.__festivalDroneConfig (JSON+seq)
+  // que o jogo le na hora. "Mostrar" publica __festivalDronePreview
+  // e os drones formam a frase/desenho imediatamente.
+  (function () {
+    var BUILTIN = [
+      ['festival', 'FESTIVAL (frase)'], ['gabriel', 'GABRIEL (frase)'],
+      ['drop', 'DROP (frase)'], ['planet', 'Planeta anelado'],
+      ['star', 'Estrela'], ['moon', 'Lua crescente'],
+      ['bh', 'Buraco negro'], ['wave', 'Onda sonora'],
+      ['heart', 'Coração'], ['note', 'Nota musical'],
+      ['constellation', 'Constelação']
+    ];
+    var KEY = 'festivalDronePanelV1';
+    var panel = document.getElementById('drone-panel');
+    var listEl = document.getElementById('dp-list');
+    var statusEl = document.getElementById('dp-status');
+    var disabled = {}, customs = [], configSeq = 0, previewSeq = 0, dirty = false;
+    try {
+      var saved = JSON.parse(localStorage.getItem(KEY) || 'null');
+      if (saved) {
+        (saved.disabled || []).forEach(function (id) { disabled[id] = true; });
+        customs = saved.customs || [];
+      }
+    } catch (e) {}
+    function publishConfig() {
+      configSeq++;
+      window.__festivalDroneConfig = JSON.stringify({
+        seq: configSeq,
+        disabled: Object.keys(disabled).filter(function (k) { return disabled[k]; }),
+        customs: customs
+      });
+    }
+    function preview(payload) {
+      previewSeq++;
+      payload.seq = previewSeq;
+      window.__festivalDronePreview = JSON.stringify(payload);
+    }
+    function status(msg) { statusEl.textContent = msg; }
+    function markDirty() {
+      dirty = true;
+      status('Mudanças prontas — clica em Aplicar no show pra valer e salvar.');
+    }
+    function row(label, on, onToggle, onPreview, onDelete) {
+      var div = document.createElement('div');
+      div.className = 'row' + (on ? '' : ' off');
+      var cb = document.createElement('input');
+      cb.type = 'checkbox'; cb.checked = on;
+      cb.addEventListener('change', function () { onToggle(cb.checked); render(); });
+      var lab = document.createElement('label');
+      lab.textContent = label;
+      lab.addEventListener('click', function () { cb.checked = !cb.checked; cb.dispatchEvent(new Event('change')); });
+      var show = document.createElement('button');
+      show.type = 'button'; show.textContent = 'Mostrar';
+      show.addEventListener('click', onPreview);
+      div.appendChild(cb); div.appendChild(lab); div.appendChild(show);
+      if (onDelete) {
+        var del = document.createElement('button');
+        del.type = 'button'; del.className = 'danger'; del.textContent = 'Excluir';
+        del.addEventListener('click', function () { onDelete(); render(); });
+        div.appendChild(del);
+      }
+      return div;
+    }
+    function render() {
+      listEl.innerHTML = '';
+      BUILTIN.forEach(function (b) {
+        listEl.appendChild(row(b[1], !disabled[b[0]],
+          function (on) { disabled[b[0]] = !on; markDirty(); },
+          function () { preview({ builtin: b[0] }); status('Mostrando: ' + b[1]); },
+          null));
+      });
+      customs.forEach(function (c, i) {
+        var label = (c.type === 'word' ? '“' + c.text + '” (tua frase)' : (c.label || 'Desenho') + ' (teu desenho)');
+        listEl.appendChild(row(label, c.enabled !== false,
+          function (on) { c.enabled = on; markDirty(); },
+          function () { preview({ custom: c }); status('Mostrando: ' + label); },
+          function () { customs.splice(i, 1); markDirty(); }));
+      });
+    }
+    // nova frase
+    var phraseEl = document.getElementById('dp-phrase');
+    document.getElementById('dp-add-phrase').addEventListener('click', function () {
+      var text = phraseEl.value.trim().toUpperCase();
+      if (!text) { status('Escreve a frase primeiro.'); phraseEl.focus(); return; }
+      var c = { type: 'word', text: text, enabled: true };
+      customs.push(c); phraseEl.value = '';
+      render(); preview({ custom: c }); markDirty();
+      status('Frase criada e no céu. Aplica pra salvar na rotação.');
+    });
+    phraseEl.addEventListener('keydown', function (e) {
+      if (e.key === 'Enter') document.getElementById('dp-add-phrase').click();
+    });
+    // desenho livre: grade clicavel, tracos normalizados
+    var canvas = document.getElementById('drone-draw');
+    var ctx = canvas.getContext('2d');
+    var strokes = [], current = null;
+    function drawCanvas() {
+      ctx.fillStyle = '#050214'; ctx.fillRect(0, 0, 480, 270);
+      ctx.strokeStyle = 'rgba(233,228,255,.12)'; ctx.lineWidth = 1;
+      for (var x = 40; x < 480; x += 40) { ctx.beginPath(); ctx.moveTo(x, 0); ctx.lineTo(x, 270); ctx.stroke(); }
+      for (var y = 45; y < 270; y += 45) { ctx.beginPath(); ctx.moveTo(0, y); ctx.lineTo(480, y); ctx.stroke(); }
+      ctx.strokeStyle = '#19d3ff'; ctx.lineWidth = 4; ctx.lineCap = 'round'; ctx.lineJoin = 'round';
+      ctx.shadowColor = '#19d3ff'; ctx.shadowBlur = 8;
+      strokes.concat(current ? [current] : []).forEach(function (st) {
+        if (st.length < 2) {
+          if (st.length === 1) { ctx.beginPath(); ctx.arc((st[0][0] + 1) * 240, (0.5625 - st[0][1]) * 240, 3, 0, 7); ctx.fillStyle = '#19d3ff'; ctx.fill(); }
+          return;
+        }
+        ctx.beginPath();
+        st.forEach(function (p, i) {
+          var px = (p[0] + 1) * 240, py = (0.5625 - p[1]) * 240;
+          if (i === 0) ctx.moveTo(px, py); else ctx.lineTo(px, py);
+        });
+        ctx.stroke();
+      });
+      ctx.shadowBlur = 0;
+    }
+    function pointOf(e) {
+      var r = canvas.getBoundingClientRect();
+      var px = (e.clientX - r.left) / r.width, py = (e.clientY - r.top) / r.height;
+      return [Math.max(-1, Math.min(1, px * 2 - 1)),
+              Math.max(-0.5625, Math.min(0.5625, 0.5625 - py * 1.125))];
+    }
+    canvas.addEventListener('pointerdown', function (e) {
+      canvas.setPointerCapture(e.pointerId);
+      current = [pointOf(e)]; drawCanvas();
+    });
+    canvas.addEventListener('pointermove', function (e) {
+      if (!current) return;
+      var p = pointOf(e), last = current[current.length - 1];
+      if (Math.hypot(p[0] - last[0], p[1] - last[1]) > 0.012 && current.length < 600) {
+        current.push(p); drawCanvas();
+      }
+    });
+    function endStroke() {
+      if (current && current.length) strokes.push(current);
+      current = null; drawCanvas();
+    }
+    canvas.addEventListener('pointerup', endStroke);
+    canvas.addEventListener('pointercancel', endStroke);
+    document.getElementById('dp-clear-draw').addEventListener('click', function () {
+      strokes = []; current = null; drawCanvas();
+    });
+    document.getElementById('dp-add-draw').addEventListener('click', function () {
+      if (!strokes.length) { status('Desenha algo na grade primeiro.'); return; }
+      var name = document.getElementById('dp-draw-name').value.trim() || 'Meu desenho';
+      var c = { type: 'draw', label: name, strokes: strokes, enabled: true };
+      customs.push(c); strokes = []; drawCanvas();
+      document.getElementById('dp-draw-name').value = '';
+      render(); preview({ custom: c }); markDirty();
+      status('Desenho salvo no painel e no céu. Aplica pra entrar na rotação.');
+    });
+    // aplicar / restaurar
+    document.getElementById('dp-apply').addEventListener('click', function () {
+      try {
+        localStorage.setItem(KEY, JSON.stringify({
+          disabled: Object.keys(disabled).filter(function (k) { return disabled[k]; }),
+          customs: customs
+        }));
+      } catch (e) {}
+      publishConfig(); dirty = false;
+      status('Aplicado e salvo. Já vale no show, sem F5.');
+    });
+    document.getElementById('dp-reset').addEventListener('click', function () {
+      disabled = {}; customs = []; render(); markDirty();
+      status('Padrão restaurado no painel — aplica pra valer.');
+    });
+    // abrir/fechar: tecla P, Esc, botao. Digitar no painel nao
+    // dispara as teclas do jogo (G/H/C/V...).
+    function toggle(open) {
+      panel.classList.toggle('open', open);
+      if (open) { render(); drawCanvas(); }
+    }
+    document.getElementById('dp-close').addEventListener('click', function () { toggle(false); });
+    ['keydown', 'keyup'].forEach(function (type) {
+      panel.addEventListener(type, function (e) {
+        if (e.key === 'Escape') { toggle(false); }
+        e.stopPropagation();
+      });
+    });
+    window.addEventListener('keydown', function (e) {
+      if (e.repeat || e.ctrlKey || e.metaKey || e.altKey) return;
+      if (e.target && e.target.closest && e.target.closest('#drone-panel')) return;
+      if (e.key === 'p' || e.key === 'P') toggle(!panel.classList.contains('open'));
+      if (e.key === 'Escape') toggle(false);
+    });
+    render(); drawCanvas(); publishConfig();
+    // QA: ?qa=1,...,panel=1 abre o painel p/ screenshot
+    try {
+      if (/(^|,)panel=1(,|$)/.test(window.__festivalQa || '')) toggle(true);
+    } catch (e) {}
+  })();
+</script>
+
 <canvas id="bevy"></canvas>
 <script>
   // Cap de DPR (Fase 19): no maximo ~2,35 Mpx de render. A 13 FPS
@@ -240,16 +506,79 @@
   })();
 </script>
 <script type="module">
-  import init from './show3d.js';
-  init().then(() => {
-    const el = document.getElementById('loading');
-    el.style.opacity = '0';
-    setTimeout(() => el.remove(), 700);
-  }).catch((e) => {
-    document.querySelector('#loading p').textContent =
-      'Erro ao carregar: ' + e + ' — veja o console do navegador.';
-    console.error(e);
-  });
+  // Dual-build (Fase 21, docs/WEBGPU.md): sonda WebGPU e carrega o
+  // wasm certo. WebGL2 e o fallback universal; ?backend=webgl2|webgpu
+  // forca p/ teste. Se o build WebGPU nao estiver publicado ainda
+  // (HEAD 404) ou morrer antes do 1o frame, cai p/ WebGL2 — com
+  // flag de sessao + reload unico, nunca trocando na mesma pagina
+  // (canvas com contexto webgpu nao aceita webgl2 depois).
+  const FAIL_KEY = 'festivalWebgpuFailed';
+  const forced = new URLSearchParams(location.search).get('backend');
+  const store = {
+    get() { try { return sessionStorage.getItem(FAIL_KEY); } catch (e) { return null; } },
+    set() { try { sessionStorage.setItem(FAIL_KEY, '1'); } catch (e) {} },
+    clear() { try { sessionStorage.removeItem(FAIL_KEY); } catch (e) {} },
+  };
+  async function probeWebGpu() {
+    if (!navigator.gpu || !window.isSecureContext) return false;
+    try {
+      const adapter = await Promise.race([
+        navigator.gpu.requestAdapter({ powerPreference: 'high-performance' }),
+        new Promise((_, reject) => setTimeout(() => reject(new Error('timeout')), 2500)),
+      ]);
+      if (!adapter) return false;
+      const fallback = (adapter.info && adapter.info.isFallbackAdapter) || adapter.isFallbackAdapter;
+      if (fallback) return false;
+      // build publicado? sem o arquivo, fica no WebGL2 sem reload
+      const head = await fetch('./show3d_webgpu.js', { method: 'HEAD' });
+      return head.ok;
+    } catch (e) { return false; }
+  }
+  let backend = 'webgl2';
+  if (forced === 'webgpu') { store.clear(); backend = 'webgpu'; }
+  else if (forced !== 'webgl2' && !store.get() && await probeWebGpu()) backend = 'webgpu';
+  window.__festivalBackend = backend;
+  console.info('[festival] backend:', backend);
+  let hudSeen = false;
+  const origHud = window.__festivalHud;
+  if (origHud) window.__festivalHud = function (json) {
+    if (!hudSeen) { // 1o frame vivo: some a tela de loading
+      hudSeen = true;
+      const el = document.getElementById('loading');
+      if (el) { el.style.opacity = '0'; setTimeout(() => el.remove(), 700); }
+    }
+    origHud(json);
+  };
+  function failToWebGl2(reason) {
+    if (backend !== 'webgpu' || forced === 'webgpu') return false;
+    console.warn('[festival] WebGPU falhou (' + reason + '), voltando p/ WebGL2');
+    store.set();
+    location.reload();
+    return true;
+  }
+  window.addEventListener('error', () => { if (!hudSeen) failToWebGl2('erro antes do 1o frame'); });
+  try {
+    const { default: init } = await import(backend === 'webgpu' ? './show3d_webgpu.js' : './show3d.js');
+    // init() do Bevy so resolve quando o app fecha: nao aguardar.
+    // A tela de loading some no 1o heartbeat do HUD (acima).
+    init().catch((e) => { if (!hudSeen) throw e; });
+    if (backend === 'webgpu') {
+      const deadline = Date.now() + 20000;
+      const timer = setInterval(() => {
+        if (hudSeen) { clearInterval(timer); return; }
+        if (!document.hidden && Date.now() > deadline) {
+          clearInterval(timer);
+          failToWebGl2('sem heartbeat do HUD em 20s');
+        }
+      }, 1000);
+    }
+  } catch (e) {
+    if (!failToWebGl2(String(e))) {
+      document.querySelector('#loading p').textContent =
+        'Erro ao carregar: ' + e + ' — veja o console do navegador.';
+      console.error(e);
+    }
+  }
 </script>
 </body>
 </html>
