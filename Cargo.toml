@@ -1,8 +1,15 @@
 [package]
 name = "show3d"
-version = "0.20.0"
+version = "0.22.0"
 edition = "2021"
 description = "Show interativo de festival open air (Tomorrowland-style) em Rust/Bevy para navegador"
+
+[features]
+default = []
+# Dual-build WebGPU (docs/PERFORMANCE.md §8, docs/WEBGPU.md):
+# `cargo build --features webgpu` liga bevy/webgpu, que sobrescreve
+# o webgl2 no mesmo build. Sem a flag, build WebGL2 de sempre.
+webgpu = ["bevy/webgpu"]
 
 [dependencies]
 # Bevy fixado na estavel atual (0.20.1, out/2026). default-features=false +
