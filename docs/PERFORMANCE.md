@@ -403,3 +403,21 @@ cai junto (menos HDR p/ o bloom processar). Painel dos drones
 customizadas reusam o mesmo morph/meshes fundidos (7 draws),
 frase/desenho reamostrados p/ 640 pontos no parse. Custo de
 frame: zero novo em regime.
+
+
+## 13. Fase 23 — parque vivo (entorno) dentro do orçamento
+
+Pedido do Gabriel: entorno bem vivo (montanha-russa perto,
+roda-gigante, base de foguetes, dirigível, passarelas, torres,
+fontes, arquibancadas) sem devolver o lag. Desenho seguindo §5:
+estático fundido por material no mesmo padrão da Fase 20
+(primitivas viram ~14 entidades, 1 draw/material); animação é
+transform barato — roda 1 grupo + 12 cabines x2, trem 4x2,
+foguete 3 + 8 baforadas de fumaça (esferas aditivas, gating
+fora do lançamento), dirigível 5, beacons 2, fontes 2 jatos
+aditivos. Total novo: ~55 entidades, ~50 draws dos quais ~12
+transparentes — dentro dos tetos de 800/300 com folga. LED do
+parque reusa FieldColors com epsilon (2 materiais animados).
+A rodinha antiga do main.rs (12 cabines x3 entidades + raios)
+foi removida, compensando parte do custo. QA determinístico:
+`?qa=1,park=rocket|loop` força foguete subindo / trem no loop.
