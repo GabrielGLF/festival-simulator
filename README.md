@@ -5,7 +5,46 @@ entardecer/noite) que, nas próximas fases, reagirá à música do Gabriel
 no VirtualDJ: público chegando, luzes sincronizadas, hype subindo e
 descendo com o set.
 
-**Estado atual: Fase 20 — fusão até o orçamento de performance**
+**Estado atual: Fase 22 — buraco negro estável + painel dos
+drones** (pedidos do Gabriel): o buraco negro saiu da sync com a
+música — o bloom no kick atrapalhava o visual geral, então ele
+virou cenário majestoso e estável: disco/partículas/anel/lente
+girando em ritmo próprio lento e constante, brilho contido bem
+abaixo do antigo pico de kick/drop (anel de ~15 HDR p/ ~1,6),
+sem flare de drop, sem apagar no silêncio, sem pulso de beat e
+sem tinte do campo; quem reage à música é o show. E os drones
+ganharam **painel de personalização na tecla P**: lista de
+frases/desenhos com habilitar/desabilitar individual, campo p/
+frase nova (fonte de traço completa A-Z/0-9/pontuação, acentos
+normalizados, até 24 caracteres), **desenho livre** em grade
+clicável que os drones reproduzem como formação salvável,
+excluir criação, restaurar padrão e **Aplicar no show** salvando
+em localStorage e valendo na hora sem F5 (persistente entre
+sessões); **Mostrar** em qualquer item chama os drones e forma
+na hora p/ preview. Desabilitar tudo impede o show automático;
+formação atual desabilitada troca na hora. Fase anterior:
+**Fase 21 — fill, telão contínuo, multidão Daft Punk e WebGPU
+preparado** (Gabriel mediu FPS 38/26,1 ms após a Fase 20: CPU e
+draws dentro do orçamento, resto era fill GPU): cortes de
+overdraw somando ~2,7 telas/frame (~45% do fill transparente) —
+quads da multidão recortados ao suporte alfa, backdrop do
+buraco negro só na faixa visível, haze em disco, overlay de
+cabinets do telão removido, cull de verso + rgb×2 em cones/
+lentes/partículas/drones; luzes clusterizáveis 15→11 com ranges
+encurtados e compensação; bloom mip 512→384; MSAA4 mantido.
+Entidades: estático do main fundido por material (~2.350
+primitivas → ~40 entidades), D esperado ~4.128 → ~1.800.
+Correção visual da captura dele: telão como **um painel
+contínuo full-bleed** nos 12 programas (sem faixa morta nem
+emenda de dois painéis) e multidão no padrão Daft Punk — massa
+quase preta em silhueta, rim sutil do campo, celulares como
+pontinhos brancos discretos. WebGPU dual-build pronto (feature
+no Cargo, loader com sonda + fallback WebGL2, backend no **D**,
+`docs/WEBGPU.md` + `tools/deploy-webgpu.yml`): falta o Gabriel
+colar o workflow em `.github/workflows/deploy.yml` uma vez
+(conector sem permissão de workflows); sem isso o site segue
+WebGL2. Fase anterior:
+**Fase 20 — fusão até o orçamento de performance**
 (docs/PERFORMANCE.md; Gabriel mediu FPS 16/63,2 ms a 1920x945
 após a Fase 19, provando que multidão/resolução não eram o
 gargalo): transparente aditivo não faz batching no Bevy, então
