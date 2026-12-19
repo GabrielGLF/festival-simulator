@@ -530,3 +530,20 @@ GPU, cache de textura melhor na minificação). Wasm local
 35.949.705 bytes (+29.201 sobre a Fase 28). Dentro de 800/300
 pelos números do D somados ao delta declarado. FPS real
 continua sendo o número do D no PC do Gabriel.
+
+## 20. Fase 30 — telão de festival multicolorido
+
+Pedido do Gabriel: vários formatos/desenhos/animações no telão
+reagindo à batida e várias cores (a referência vermelha era só
+referência). Telão: 18 programas (12 anteriores + átomo,
+planeta, coração, nota, espiral, waveform; W/onda virou um
+programa entre eles, na cor do campo) na mesma grade
+128x40/textura 768x240/upload 20 Hz, buffers reusados, 0 draw
+novo. Compósito sem desenho imposto: base LED pontilhada sempre
+acesa + arco na cor do campo, teto suave anti-pastel pulsando
+com kick/snare/hat. Cor: paleta de 8 cores por preset girando
+por frase (16 beats tocando, 32 breakdown/idle), um campo
+saturado por momento coerente entre telão/LEDs/feixes/lasers/
+asas, acento de contraste +3 na roda. Big Room gira a roda
+inteira (vermelho, laranja, magenta, roxo, azul, ciano, verde,
+dourado). Dentro de 800/300; FPS real é o D no PC do Gabriel.
