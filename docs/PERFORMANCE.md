@@ -421,3 +421,28 @@ parque reusa FieldColors com epsilon (2 materiais animados).
 A rodinha antiga do main.rs (12 cabines x3 entidades + raios)
 foi removida, compensando parte do custo. QA determinístico:
 `?qa=1,park=rocket|loop` força foguete subindo / trem no loop.
+
+
+## 14. Fase 24 — lasers legíveis + haze/CO2 + flare dentro do orçamento
+
+Pedido do Gabriel: lasers quase invisíveis, sem exagerar; névoa/
+CO2 p/ o feixe atravessar; mais lasers na estrutura; flare
+quando o laser bate na câmera. Custo declarado: +12 entidades
+de laser (gated por contribuição, como sempre), +1 mesh de
+motes de haze do feixe (300 octaedros fundidos), +1 mesh de
+flare (2 quads, colapsado fora do alinhamento), +1 mesh de
+núcleo de CO2 (8 cones) e 6 cartões verticais de haze dentro
+do mesh de spots existente (zero draw novo). Pico estimado:
++15 draws transparentes sobre os ~539/226 medidos no D do
+Gabriel (Fase 20) — segue dentro de 800/300. Fill novo é
+fino por desenho: glow do laser 0,34 m de raio, cartões de
+haze alfa 0,014-0,030 com ruído, motes de poucos px, flare só
+no evento. QA determinístico: `?qa=1,...,co2=1` força os
+jatos e `laser=flare` mira um laser na câmera p/ capturar o
+flare. Fogo de palco: +2 draws fundidos (11 jatos x 3 camadas
++ fumaça) gated fora do pico e 3 luzes quentes só na salva
+(clusterable segue <=16). Foguete/dirigível refeitos: +8 draws
+opacos/transparentes gated, +1 luz pontual na decolagem,
+texturas procedurais 512² geradas em código (zero download).
+QA extra: `flame=1`, `park=rocket-pad|rocket-launch|blimp`.
+FPS real continua sendo o número do D no PC dele.
