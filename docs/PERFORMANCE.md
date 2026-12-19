@@ -446,3 +446,14 @@ opacos/transparentes gated, +1 luz pontual na decolagem,
 texturas procedurais 512² geradas em código (zero download).
 QA extra: `flame=1`, `park=rocket-pad|rocket-launch|blimp`.
 FPS real continua sendo o número do D no PC dele.
+
+## 15. Fase 25 — telao gigante, sem dirigivel
+
+Telao 41,2x18,2 m -> 68x21,4 m (torre a torre): mesmo 1 draw
+opaco unlit, area de fill opaco maior sobre backdrop que ja era
+desenhado atras (sem overdraw novo relevante). Textura do
+conteudo 512x256 -> 768x240 (matriz 128x40 celulas de 6 px):
+redesenho a 20 Hz com buffers reusados, upload ~1,4x o de
+antes. Dirigivel removido: -6 draws (casco, aneis/gondola,
+lemes, faixa LED, janelas, nariz) e -1 textura 512² gerada.
+Segue dentro de 800/300. FPS real e o numero do D no PC dele.
