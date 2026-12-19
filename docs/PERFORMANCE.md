@@ -457,3 +457,76 @@ redesenho a 20 Hz com buffers reusados, upload ~1,4x o de
 antes. Dirigivel removido: -6 draws (casco, aneis/gondola,
 lemes, faixa LED, janelas, nariz) e -1 textura 512² gerada.
 Segue dentro de 800/300. FPS real e o numero do D no PC dele.
+
+
+## 16. Fase 26 — referencia vermelha (densidade fundida)
+
+Novo `src/reference.rs`: torres/painéis de nebulosa, line
+arrays, banners, postes, passarela molhada, grades, arco do
+telão, átomos, balões, torres de asa em truss, string lights e
+caminhos de luz. Quase tudo entra em Batch opaco por material
+(1 draw por material do módulo, ~35 draws novos estimados no
+total) + 1 véu transparente fino sobre a passarela + painéis/
+grades instanciados por mesh/material compartilhados. Balões e
+átomos animam por transform (10 entidades). Multidão: 3.600
+impostores + primeiro plano maior nos mesmos ~63 chunks/draws
+(só triângulos a mais, sem entidade nova). Lasers do drop: 5
+pares + banco extra a 0,38 e núcleo/glow menores = menos fill
+transparente no pico. Wasm local ~35,92 MB (+~94 KB sobre a
+Fase 25, dentro do teto de +150 KB/fase). Segue dentro de
+800/300 pelos números do D da Fase 20 (~539/226) somados ao
+delta declarado. FPS real continua sendo o número do D no PC
+do Gabriel.
+
+
+## 17. Fase 27 — iteracao rumo a referencia (material/densidade)
+
+Criticos multiagente avaliaram a Fase 26 abaixo do estimado
+inicial (densidade percebida ~44%: objetos fora do frame nao
+contam). Fase 27 traz a densidade p/ dentro do frame: torres
+maiores, asas LED anguladas, segunda fileira de postes/banners,
+skyline em arcos, catwalk/fixtures/escadas, multidao 4.300 +
+primeiro plano maior nos mesmos chunks, passarela mais larga,
+nevoa em 3 camadas finas (+3 draws transparentes, alfa
+0,038-0,062), telão W sem ecos em X, camera hero recuada.
+Quase tudo Batch opaco fundido = 0 draw novo; transparente
+liquido +3. Segue dentro de 800/300 pelos numeros do D.
+Proximo salto documentado: WebGPU dual-build (passo manual no
+workflow) e/ou assets reais p/ material fotografico.
+
+## 18. Fase 28 — P0 do critico (menos transparente, mais leitura)
+
+Camera hero baixa/perto, grades segmentadas em primeiro plano
+(instanciadas, mesmo mesh/material), passarela estreita/escura,
+atomo do piso menor. Fumaca de chama (44 octaedros, 1 draw
+transparente) removida; chamas 11->6 jatos so no deck (mesmo
+1 draw, menos vertices). Lasers: pares contidos (drop/high 3,
+groove 2, Tunnel sem excecao de 9) e extra do drop so o par do
+chao = 8 linhas no drop; feixes volumetricos mais grossos
+(raio x2,8) com alfa menor e densidade menor (drop 0,50->0,28)
+= ~10 cones legiveis em leque para fora, draws transparentes
+do pico caem ~1/3. Telao preto/W afiado, eclipse com halo
+cortado, multidao silhueta legivel, nebulosa do ceu vermelha
+(mesmos 6 quads). Wasm local ~35,92 MB. Dentro de 800/300.
+FPS real continua sendo o numero do D no PC do Gabriel.
+
+
+## 19. Fase 29 — P0 restantes (telão/passarela/céu/torres)
+
+Telão: base LED pontilhada + arco + W compostos sobre os 12
+programas na mesma grade/textura/upload (CPU 5.120 células a
+20 Hz, 0 draw novo). Passarela molhada e grades: textura opaca
+reescrita (streaks/poças/átomo assados) e estrutura de grade
+fundida nos Batch existentes (0 draw novo, véu transparente
+existente com alfa menor). Céu: leque monumental de 5 pares
+branco/vermelho em 1 entidade/mesh/material/draw transparente,
+compensado por lasers/feixes de palco mais contidos (pico
+líquido estimado -3 a -5 transparentes); eclipse maior na
+mesma contagem de peças, BH estável sem sync/kick bloom.
+Torres/planetas/observatórios: nebulosa vermelho profundo
+(mesmas texturas/materiais). Multidão 5.000 impostores nos
+mesmos ~63 chunks/draws, atlas com mipmaps manuais (+0,67 MB
+GPU, cache de textura melhor na minificação). Wasm local
+35.949.705 bytes (+29.201 sobre a Fase 28). Dentro de 800/300
+pelos números do D somados ao delta declarado. FPS real
+continua sendo o número do D no PC do Gabriel.
