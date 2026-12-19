@@ -5,7 +5,35 @@ entardecer/noite) que, nas próximas fases, reagirá à música do Gabriel
 no VirtualDJ: público chegando, luzes sincronizadas, hype subindo e
 descendo com o set.
 
-**Estado atual: Fase 23 — parque vivo ao redor do festival**
+**Estado atual: Fase 24 — lasers legíveis, névoa/CO2 e flare de câmera**
+(pedido do Gabriel: lasers "muito fraquinhos, quase invisível",
+sem exagerar; névoa/CO2 p/ o laser atravessar; mais lasers na
+estrutura; laser batendo na câmera como em show de verdade):
+**30 lasers** (18 no truss + 12 em pares espelhados nas asas,
+observatórios, coroas das torres, bases das espiras e chão
+lateral em leque p/ cima), núcleo/glow recalibrados p/ a linha
+ler de qualquer plano com brilho por estado (groove presente,
+buildup acelerando, drop legível sem lavar, breakdown lento),
+**haze vertical em cartões + motes de poeira ao longo do
+feixe** (o laser acende dentro da névoa), **CO2 de 8 jatos**
+com núcleo aditivo aceso na cor do campo (drop, frase com
+energia e retorno do silêncio) e **flare óptico momentâneo**
+quando um feixe varre a lente da câmera atual — núcleo +
+streak anamórfico pela proximidade angular, sem filtro
+permanente. Junto: **fogo de verdade de pirotecnia** (não
+fogos de artifício) — 11 projetores de chama laranja/amarela
+nas laterais e no topo do palco, salva curta só em pico
+(drop, retorno de silêncio, clímax de high), com núcleo
+brilhante, turbulência, fumaça e luz quente; e **foguete/
+dirigível refeitos** (Gabriel: foguete "parece um zepelim",
+andando em frames) — foguete esguio com ogiva, boosters,
+aletas, textura de painéis e chama em 3 camadas com luz no
+entorno, dirigível texturizado com faixa LED lateral e
+gôndola com janelas, movimento integrado contínuo sem
+degraus. Performance dentro do orçamento: draws gated no
+pico, motes/flare/CO2/fogo fundidos em meshes dinâmicos,
+cartões de haze no mesh de spots existente. Fase anterior: **Fase 23 —
+parque vivo ao redor do festival**
 (pedido do Gabriel antes de dormir: "ao redor do festival bem
 vivo, montanha russa passando por perto, roda gigante, base de
 lançamento de foguetes com eles saindo enquanto rola o festival,
