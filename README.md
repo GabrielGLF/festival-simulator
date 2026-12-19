@@ -5,7 +5,48 @@ entardecer/noite) que, nas próximas fases, reagirá à música do Gabriel
 no VirtualDJ: público chegando, luzes sincronizadas, hype subindo e
 descendo com o set.
 
-**Estado atual: Fase 25 — telão gigante torre a torre, sem dirigível**
+**Estado atual: Fase 29 — P0 restantes rumo à referência**
+(telão central nunca apaga: base LED pontilhada quente + arco +
+W laranja compostos sobre os 12 programas e o piloto do
+silêncio; passarela molhada fake com streaks verticais
+vermelho/branco alinhados às fontes, poças e átomo emissivo no
+piso; grades lendo como barricadas reais — trilho maciço com
+filete embutido, malha de aço legível, diagonais, pés com
+escora e sombra de contato; céu com leque de feixes grossos
+brancos/vermelhos nascendo atrás de eclipse maior, disco preto
+denso, coroa laranja fina e átomo vermelho; torres/planetas sem
+rosa/magenta — nebulosa vermelho profundo; multidão 5.000 em
+silhueta preta com rim vermelho leve e celulares discretos.
+Site publicado segue v0.25.0 até as aprovações de publicação.)
+Fase anterior: **Fase 27 — iteração rumo à referência (material/densidade)**
+(críticos multiagente rebaixaram a Fase 26: densidade percebida
+~44%, material ~36%, cor/luz ~40%, composição ~52%): densidade
+trazida p/ dentro do frame (torres maiores, asas LED anguladas,
+segunda fileira de postes/banners, skyline em arcos, catwalk/
+fixtures/escadas), multidão 4.300 com primeiro plano humano,
+passarela mais larga, névoa em camadas finas, telão com W
+estável da referência nas famílias drop/high, câmera hero
+recuada, curva de post com meio-tom (lift positivo, ambiente
+quente, bloom hierárquico) e metais sem envmap corrigidos.
+Quase tudo Batch opaco fundido; transparente líquido +2.
+Fase anterior: **Fase 26 — palco cósmico vermelho da referência**
+(pedido do Gabriel com imagem-alvo: chegar o mais perto possível
+da sensação, comparando prints lado a lado e iterando): novo
+módulo `src/reference.rs` com torres laterais de nebulosa
+vermelha emolduradas, line arrays curvos, banners verticais com
+átomo dourado, postes/floodlights, passarela central de asfalto
+molhado com reflexos e símbolo no piso, grades laterais com
+filete neon separando a multidão preta densa dos dois lados,
+arco luminoso sobre o telão gigante, onda pontilhada em W,
+esculturas atômicas douradas, balões ao fundo (sem dirigível),
+torres de asa em truss real, rede de string lights e caminhos
+de luz até as atrações. Big Room agora mora no vermelho/
+laranja/magenta quente (ciano é visita rara), post ganhou
+temperatura quente e bloom mais contido, e o diretor ganhou o
+plano 17 "hero referencia" sobre a passarela. Densidade por
+geometria opaca fundida: ~+35 draws estimados, +1 transparente
+(véu fino da passarela), dentro do orçamento 800/300. Fase
+anterior: **Fase 25 — telão gigante torre a torre, sem dirigível**
 (pedido do Gabriel: "tira esse zepelim ele ficou horrível, e
 aumenta a porra do telão, olha essas 2 faixas pretas no palco
 que não ta servindo pra nada"): o **dirigível foi removido por
