@@ -5,7 +5,22 @@ entardecer/noite) que, nas próximas fases, reagirá à música do Gabriel
 no VirtualDJ: público chegando, luzes sincronizadas, hype subindo e
 descendo com o set.
 
-**Estado atual: Fase 29 — P0 restantes rumo à referência**
+**Estado atual: Fase 30 — telão de festival multicolorido**
+(pedido do Gabriel: vários formatos/desenhos/animações no telão
+de acordo com a batida e várias cores — a referência vermelha
+era só referência): 18 programas dotted LED full-bleed
+(losango, equalizador, W/onda, anéis/túnel, xadrez, listras,
+sol synthwave, radial, constelação, tipografia gigante,
+espectro circular, moldura chase, átomo, planeta com anel,
+coração pulsante, nota musical, espiral e waveform) rodando
+por família de estado com wipe no downbeat, pulso no kick,
+avanço no snare/clap, brilho no hi-hat e intensidade por
+energia/estado; paleta de 8 cores por preset girando por frase
+(Big Room: vermelho, laranja, magenta, roxo, azul, ciano,
+verde e dourado), um campo saturado por momento coerente entre
+telão, LEDs, feixes, lasers e asas; base LED pontilhada sempre
+acesa na cor do campo, sem desenho imposto sobre os outros.
+Fase anterior: **Fase 29 — P0 restantes rumo à referência**
 (telão central nunca apaga: base LED pontilhada quente + arco +
 W laranja compostos sobre os 12 programas e o piloto do
 silêncio; passarela molhada fake com streaks verticais
@@ -17,7 +32,7 @@ brancos/vermelhos nascendo atrás de eclipse maior, disco preto
 denso, coroa laranja fina e átomo vermelho; torres/planetas sem
 rosa/magenta — nebulosa vermelho profundo; multidão 5.000 em
 silhueta preta com rim vermelho leve e celulares discretos.
-Site publicado segue v0.25.0 até as aprovações de publicação.)
+Site publicado segue v0.29.0 até as aprovações de publicação.)
 Fase anterior: **Fase 27 — iteração rumo à referência (material/densidade)**
 (críticos multiagente rebaixaram a Fase 26: densidade percebida
 ~44%, material ~36%, cor/luz ~40%, composição ~52%): densidade
