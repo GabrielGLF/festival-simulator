@@ -5,7 +5,17 @@ entardecer/noite) que, nas próximas fases, reagirá à música do Gabriel
 no VirtualDJ: público chegando, luzes sincronizadas, hype subindo e
 descendo com o set.
 
-**Estado atual: Fase 24 — lasers legíveis, névoa/CO2 e flare de câmera**
+**Estado atual: Fase 25 — telão gigante torre a torre, sem dirigível**
+(pedido do Gabriel: "tira esse zepelim ele ficou horrível, e
+aumenta a porra do telão, olha essas 2 faixas pretas no palco
+que não ta servindo pra nada"): o **dirigível foi removido por
+completo** (entidade, animação, material) e o **telão cresceu
+de 41,2x18,2 m para 68x21,4 m**, ocupando a largura útil
+inteira entre as torres — as duas faixas pretas laterais do
+backdrop viraram telão. Conteúdo panorâmico full-bleed nos 12
+programas (textura 768x240, matriz 128x40), moldura LED na
+borda nova, faixas de tecido laterais fora, espiras
+flanqueando o painel. Fase anterior: **Fase 24 — lasers legíveis, névoa/CO2 e flare de câmera**
 (pedido do Gabriel: lasers "muito fraquinhos, quase invisível",
 sem exagerar; névoa/CO2 p/ o laser atravessar; mais lasers na
 estrutura; laser batendo na câmera como em show de verdade):
