@@ -439,6 +439,7 @@ struct RigState {
 
     flare_collapsed: bool,
     laser_state: [([f32; 3], f32, Vec3, Vec3); LASER_COUNT],
+    vertical_lasers: bool,
     fixture_mat: Option<Handle<StandardMaterial>>,
     beam_texes: Option<[Handle<Image>; 4]>,
     cone_meshes: Option<[Handle<Mesh>; 3]>,
@@ -502,6 +503,7 @@ impl Default for RigState {
 
             flare_collapsed: true,
             laser_state: [([0.0; 3], 0.0, Vec3::ZERO, Vec3::NEG_Y); LASER_COUNT],
+            vertical_lasers: false,
             fixture_mat: None,
             beam_texes: None,
             cone_meshes: None,
@@ -1740,6 +1742,7 @@ fn light_director(
 enum LaserPattern {
     Fan,
     Sweep,
+    Vertical,
     Tunnel,
     CrossX,
     Parallel,
@@ -1761,9 +1764,9 @@ fn laser_segment(st: Show) -> (f32, f32, &'static [LaserPattern]) {
         Show::Buildup => (
             4.0,
             0.35,
-            &[Fan, Parallel, Sweep, Tunnel, Fan, Wave, Fan, Parallel],
+            &[Fan, Parallel, Vertical, Tunnel, Fan, Wave, Vertical, Parallel],
         ),
-        Show::High => (8.0, 0.5, &[Fan, Fan, Wave, Sweep, Tunnel, Parallel]),
+        Show::High => (8.0, 0.5, &[Fan, Fan, Wave, Sweep, Vertical, Parallel]),
         Show::Drop => (
             4.0,
             0.35,
@@ -1805,6 +1808,8 @@ fn laser_period(pat: LaserPattern, st: Show) -> f32 {
         (CrossX, Show::Drop | Show::Buildup) => 4.0,
         (CrossX, Show::High) => 8.0,
         (CrossX, _) => 16.0,
+        (Vertical, Show::Buildup) => 4.0,
+        (Vertical, _) => 8.0,
         (Wave, Show::Drop | Show::Buildup) => 2.0,
         (Wave, _) => 4.0,
         (Tunnel, Show::Drop | Show::Buildup) => 16.0,
@@ -1862,6 +1867,20 @@ fn laser_pattern_figure(
                 u * 18.0 * amp * width_var + off,
                 2.2 + (1.0 - u.abs()) * 2.0,
                 zbase + u.abs() * 3.0,
+            )
+        }
+        Vertical => {
+            // Paired ribbons travel together, lifting the fan above the roof
+            // and bringing it back down instead of only panning sideways.
+            let phase = (local / period - pair as f32 * 0.031) * 2.0 * PI;
+            let lift = (0.5 - 0.5 * phase.cos()).clamp(0.0, 1.0);
+            let stagger = (1.0 - u.abs()) * 3.0;
+            gate *= 0.90;
+            pulse = 0.76 + 0.24 * beat_env;
+            Vec3::new(
+                u * (14.0 + 8.0 * lift) * width_var,
+                2.0 + (38.0 + 6.0 * energy) * lift + stagger,
+                zbase + 11.0 - lift * 3.0,
             )
         }
         Tunnel => {
@@ -2316,8 +2335,11 @@ fn beams_and_lasers(
         Show::Drop => (0.78, 0.50),
     };
     let laser_mt = if music.playing { mt } else { t * 0.30 };
-    let (seg_len, _, _) = laser_segment(st);
+    let (seg_len, _, patterns) = laser_segment(st);
     let laser_seg = (laser_mt / seg_len).floor() as i64;
+    rig.vertical_lasers = music.playing
+        && !music.silence
+        && patterns[laser_seg.rem_euclid(patterns.len() as i64) as usize] == LaserPattern::Vertical;
     let phrase_k = match st {
         Show::Buildup => 0.90 + 0.10 * laser_seg.rem_euclid(4) as f32,
         Show::Drop => match laser_seg.rem_euclid(4) {
