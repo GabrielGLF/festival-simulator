@@ -105,6 +105,50 @@
   #drone-panel .foot button { flex: 1; padding: 9px 6px; font-size: 13px; }
   #drone-panel .status { font-size: 12px; color: #7dffcb; min-height: 16px; margin-top: 8px; }
   #drone-panel .close { float: right; }
+
+  /* TikTok is a local, opt-in event source, not a second stage. */
+  #tt-labels, #tt-panel, #tt-toggle { font-family: system-ui, sans-serif; }
+  #tt-labels { position: fixed; inset: 0; z-index: 4; pointer-events: none; user-select: none; overflow: hidden; }
+  .tt-tag {
+    position: absolute; transform: translate(-50%, -114%); max-width: min(155px, 31vw);
+    border: 1px solid #72f8f2aa; border-radius: 999px; padding: 3px 8px;
+    background: #061921e8; color: #d4fffb; font-size: clamp(10px, 1.2vw, 13px); font-weight: 750;
+    white-space: nowrap; overflow: hidden; text-overflow: ellipsis;
+  }
+  .tt-tag[data-kind=gift] { border-color: #ffd784; background: #271b0cf0; color: #fff0c4; }
+  #tt-toggle {
+    position: fixed; right: 64px; bottom: 12px; z-index: 7; padding: 5px 9px;
+    cursor: pointer; border-radius: 999px; border: 1px solid #8884ae7a; background: #0b0523bf; color: #f3eeff;
+    font-size: 11px; font-weight: 750; line-height: 1.4;
+  }
+  #tt-toggle::before { content: ''; display: inline-block; width: 6px; height: 6px; margin-right: 6px;
+    border-radius: 50%; background: #77758c; vertical-align: 1px; }
+  #tt-toggle[data-state=connected]::before, #tt-toggle[data-state=live]::before { background: #67ecc9; }
+  #tt-toggle[data-state=demo]::before, #tt-toggle[data-state=connecting]::before,
+  #tt-toggle[data-state=retrying]::before { background: #ffcf73; }
+  body.hud-hidden #tt-toggle { opacity: .16; }
+  body.hud-hidden #tt-toggle:hover, body.hud-hidden #tt-toggle:focus-visible { opacity: 1; }
+  #tt-panel {
+    position: fixed; right: 12px; bottom: 46px; z-index: 8; box-sizing: border-box;
+    width: min(330px, calc(100vw - 24px)); max-height: calc(100dvh - 58px); overflow: auto;
+    padding: 15px 16px; border: 1px solid #4da6a978; border-radius: 14px;
+    background: #090524f5; color: #ece8ff; box-shadow: 0 10px 32px #0008;
+  }
+  #tt-panel h2 { margin: 0 32px 8px 0; font-size: 16px; }
+  #tt-panel p { margin: 8px 0; font-size: 13px; line-height: 1.46; }
+  #tt-panel a { color: #82f1e2; }
+  #tt-panel button {
+    border: 1px solid #83bcbf76; border-radius: 8px; padding: 7px 8px; background: #132834; color: #def9f7;
+    font: 700 12px system-ui, sans-serif; cursor: pointer;
+  }
+  #tt-panel button:disabled { opacity: .4; cursor: default; }
+  #tt-panel #tt-connect { background: #79f1d3; color: #092b29; }
+  #tt-close { float: right; padding: 3px 7px !important; }
+  #tt-panel label { font-size: 12px; display: flex; gap: 6px; align-items: center; }
+  #tt-panel input { accent-color: #79f1d3; }
+  #tt-panel #tt-status { color: #97e6d9; }
+  #tt-panel #tt-count { color: #bdb4db; font-size: 12px; }
+  .tt-actions { display: flex; gap: 7px; flex-wrap: wrap; margin: 13px 0 10px; }
 </style>
 </head>
 <body>
@@ -544,6 +588,23 @@
 </script>
 
 <canvas id="bevy"></canvas>
+<div id="tt-labels" aria-hidden="true"></div>
+<button id="tt-toggle" type="button" aria-controls="tt-panel" aria-expanded="false" data-state="off">TikTok LIVE</button>
+<section id="tt-panel" aria-labelledby="tt-title" hidden>
+  <button type="button" id="tt-close" aria-label="Fechar painel TikTok LIVE">✕</button>
+  <h2 id="tt-title">Plateia do TikTok LIVE</h2>
+  <p>Quem comentar ou mandar presente ganha um lugar na plateia. Presentes acendem um destaque dourado.</p>
+  <p>Abra o <a href="https://tikfinity.zerody.one/tiktok/dapi" target="_blank" rel="noopener noreferrer">TikFinity Desktop</a> neste PC e conecte seu canal quando estiver ao vivo.</p>
+  <div class="tt-actions">
+    <button type="button" id="tt-connect">Conectar ao TikFinity</button>
+    <button type="button" id="tt-demo">Testar sem live</button>
+  </div>
+  <label><input type="checkbox" id="tt-names" checked> Mostrar @ na plateia</label>
+  <p id="tt-status" role="status">Desconectado.</p>
+  <p id="tt-count">Ninguém na plateia da live ainda</p>
+</section>
+<script type="module" src="./public/tiktok_live_ui.mjs"></script>
+
 <script>
   // Opt-in only. Keep an in-memory ring; no frame-time DOM mutations or network.
   (() => {

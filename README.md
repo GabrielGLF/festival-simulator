@@ -806,6 +806,15 @@ show3d/
 - Pacote de teste: `show3d-crowd.zip` (dist/ + bridge/ +
   LEIA-ME-CROWD.txt, porta 8000 como padrão).
 
+## Plateia do TikTok LIVE
+
+1. Instale e abra o [TikFinity Desktop](https://tikfinity.zerody.one/tiktok/dapi) no mesmo PC que roda o festival. Configure sua conta do TikFinity e o `@` do canal no aplicativo.
+2. Inicie a live no TikTok e, no TikFinity, clique em **Connect to TikTok LIVE**.
+3. No festival, abra **TikTok LIVE** no canto inferior direito e clique em **Conectar ao TikFinity**. Permita o acesso local se o navegador pedir. O festival se conecta ao WebSocket local do app; não precisa de senha, chave do TikTok ou alteração no Festival Bridge. A aba lembra a opção ao recarregar.
+4. Quem comentar ou mandar presente recebe um NPC com um `@` temporário, se disponível. Presentes ganham um acento dourado mais longo. **Testar sem live** usa nomes fictícios no mesmo show. Para transmissão limpa, desmarque **Mostrar @ na plateia**. O corpo do chat não aparece e os eventos não são armazenados nem enviados pelo festival a um servidor.
+
+Se o painel não conectar, confirme que é o aplicativo Desktop, não só o site do TikFinity, e que o browser permite acesso local ao festival. Se o app já estiver conectado mas ainda não há ninguém na plateia, confirme a conexão da live no TikFinity e teste com um comentário. Não é necessário pagar nem enviar presente para entrar.
+
 ## Status de publicação
 
 Publicado em 14/12/2026 no endereço fixo

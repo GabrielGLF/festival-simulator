@@ -1,3 +1,6 @@
+#[path = "tiktok_crowd.rs"]
+mod tiktok_crowd;
+
 use crate::light::FieldColors;
 use crate::music::Music;
 use bevy::asset::embedded_asset;
@@ -186,6 +189,7 @@ impl Plugin for CrowdPlugin {
             .init_resource::<CrowdState>()
             .add_systems(Startup, spawn_crowd)
             .add_systems(Update, update_crowd);
+        tiktok_crowd::register(app);
     }
 }
 fn seg_dist(p: Vec2, a: Vec2, b: Vec2) -> f32 {
@@ -688,6 +692,33 @@ fn spawn_crowd(
         }
         placed += 1;
     }
+    // Match reserved LIVE slots to actual citizens. Only early cohorts are
+    // eligible, so the selected NPCs remain present at low dance-floor density.
+    let mut candidates = [(f32::INFINITY, None); tiktok_crowd::SLOT_COUNT];
+    for slot in 0..tiktok_crowd::SLOT_COUNT {
+        let mut candidate = (f32::INFINITY, None);
+        let row = slot / 6;
+        let lane = slot % 6;
+        let sign = if lane % 2 == 0 { -1.0 } else { 1.0 };
+        let target = Vec3::new(sign * (11.0 + (lane / 2) as f32 * 5.7), 0.0,
+                               [18.5, 7.0, -6.5, 30.0][row]);
+        for (phase, by_arrival) in body.iter().enumerate() {
+            for (arrival, cards) in by_arrival.iter().take(2).enumerate() {
+                for card in cards {
+                    let d = card.center.distance_squared(target);
+                    if d < candidate.0 {
+                        let head = card.center + Vec3::Y * (card.height * 0.92);
+                        if !candidates[..slot].iter().any(|(_, used)|
+                            used.is_some_and(|(_, _, p): (usize, usize, Vec3)| p == head)) {
+                            candidate = (d, Some((phase, arrival, head)));
+                        }
+                    }
+                }
+            }
+        }
+        candidates[slot] = candidate;
+    }
+    let mut avatar_sites = [None; tiktok_crowd::SLOT_COUNT];
     for (phase, by_arrival) in body.into_iter().enumerate() {
         for (arrival, mut cards) in by_arrival.into_iter().enumerate() {
             if cards.is_empty() {
@@ -714,7 +745,7 @@ fn spawn_crowd(
                     true,
                 );
             }
-            body_mat.attach(&mut commands.spawn((
+            let mut chunk = commands.spawn((
                 Chunk {
                     phase,
                     arrival,
@@ -722,9 +753,19 @@ fn spawn_crowd(
                 },
                 Mesh3d(meshes.add(b.finish())),
                 Transform::default(),
-            )));
+            ));
+            body_mat.attach(&mut chunk);
+            let id = chunk.id();
+            for (slot, (_, candidate)) in candidates.iter().enumerate() {
+                if let Some((p, a, head)) = *candidate {
+                    if p == phase && a == arrival {
+                        avatar_sites[slot] = Some(tiktok_crowd::Site { chunk: id, head });
+                    }
+                }
+            }
         }
     }
+    tiktok_crowd::spawn(&mut commands, &mut meshes, &mut materials, avatar_sites);
     for (phase, b) in arms.into_iter().enumerate() {
         if b.pos.is_empty() {
             continue;
