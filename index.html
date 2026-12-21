@@ -152,6 +152,9 @@
   })();
 </script>
 <script>
+  // Comparação sem reduzir a densidade/qualidade: baseline = material anterior.
+  // off existe exclusivamente para isolar o custo do público no diagnóstico.
+  window.__festivalCrowdMode = new URLSearchParams(location.search).get('crowd') || '';
   // Parametro ?qa= da URL, lido pelo jogo.
   window.__festivalQa = (function () {
     try {
@@ -275,7 +278,7 @@
       document.getElementById('hud-extra').textContent = m.extra || '';
       var diagEl = document.getElementById('diag');
       diagEl.style.display = m.diag_on ? 'block' : 'none';
-      if (m.diag_on) diagEl.textContent = (m.diag || '') + '\nrender ' + Math.round(innerWidth * devicePixelRatio) + 'x' + Math.round(innerHeight * devicePixelRatio) + ' (DPR ' + devicePixelRatio.toFixed(2) + ')';
+      if (m.diag_on) diagEl.textContent = (m.diag || '') + '\npúblico ' + ({ baseline: 'original', off: 'desligado (teste)' }[window.__festivalCrowdMode] || 'otimizado') + '\nrender ' + Math.round(innerWidth * devicePixelRatio) + 'x' + Math.round(innerHeight * devicePixelRatio) + ' (DPR ' + devicePixelRatio.toFixed(2) + ')';
       document.getElementById('hud-offset').textContent =
         'sincronia da luz: ' + (m.offset > 0 ? '+' : '') + (m.offset || 0) + ' ms';
     } catch (e) { /* HUD nunca quebra o jogo */ }

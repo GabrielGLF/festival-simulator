@@ -574,3 +574,27 @@ publicados da v0.30.0; line array local era 35.953.708).
 Nada publicado nesta fase: pacote v0.31.0 preparado local.
 FPS real continua sendo o número do D no PC do Gabriel
 (RTX 5060) — sem promessa de 60.
+
+## Público: teste A/B sem mudar a cena
+
+A multidão normal continua com 5.000 silhuetas no campo e 268
+no primeiro plano, com os mesmos planos cruzados, atlas, braços,
+celulares, névoa e reação à música. As silhuetas opacas com recorte
+usam um material específico: amostra o atlas, descarta o fundo e
+aplica a mesma cor e névoa, sem montar o material completo de PBR.
+Os corpos também são emitidos da frente para trás dentro de cada
+lote (favorece a câmera principal). Não alteramos a quantidade de
+luzes, bloom, MSAA, resolução ou a ponte com o VirtualDJ.
+
+- `?look=eclipse&backend=webgpu`: render do público otimizado.
+- `?look=eclipse&backend=webgpu&crowd=baseline`: render do público com o
+  material original, mesma densidade e qualidade.
+- `?look=eclipse&backend=webgpu&crowd=off`: isolamento do custo da
+  multidão. Não é um preset para jogar. Use `backend=webgl2` para testar
+  esse outro renderizador separadamente.
+
+Aguarde o aquecimento, use a mesma resolução/zoom e a mesma câmera, e
+aperte **D**. Compare FPS, tempo em ms e 1% low nas mesmas partes do
+demo (ou da mesma faixa no VirtualDJ). Não compare números do
+SwiftShader com os da RTX 5060. O script `tools/crowd_benchmark.py`
+automatiza o teste no demo com os builds servidos por HTTP.
