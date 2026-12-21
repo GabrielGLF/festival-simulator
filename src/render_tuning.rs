@@ -1,13 +1,9 @@
-//! Browser rendering profiles. Full quality remains available; the 60 FPS
-//! profile changes only pixel cost/anti-aliasing, never show or music logic.
-use bevy::anti_alias::fxaa::Fxaa;
+//! Browser diagnostics; gameplay always uses its native-resolution scene.
 use bevy::prelude::*;
 use std::sync::OnceLock;
 
 #[derive(Clone, Copy, Default)]
 pub struct Settings {
-    pub fxaa: bool,
-    pub msaa_off: bool,
     pub skip_blackhole: bool,
     pub freeze_particles: bool,
     pub skip_volumes: bool,
@@ -19,11 +15,6 @@ impl Settings {
         let mut options = Self::default();
         for token in value.split(',') {
             match token {
-                "fxaa" => {
-                    options.fxaa = true;
-                    options.msaa_off = true;
-                }
-                "aaoff" => options.msaa_off = true,
                 "no-bh" => options.skip_blackhole = true,
                 "freeze-bh" => options.freeze_particles = true,
                 "no-vol" => options.skip_volumes = true,
@@ -56,18 +47,10 @@ pub fn settings() -> &'static Settings {
 }
 
 pub fn msaa() -> Msaa {
-    if crate::qa_light() || settings().msaa_off {
+    if crate::qa_light() {
         Msaa::Off
     } else {
         Msaa::Sample4
-    }
-}
-
-pub fn attach_fxaa(mut commands: Commands, cameras: Query<Entity, Added<Camera3d>>) {
-    if settings().fxaa {
-        for entity in &cameras {
-            commands.entity(entity).insert(Fxaa::default());
-        }
     }
 }
 
@@ -75,18 +58,13 @@ pub fn attach_fxaa(mut commands: Commands, cameras: Query<Entity, Added<Camera3d
 mod tests {
     use super::*;
     #[test]
-    fn defaults_preserve_quality() {
-        let o = Settings::parse("");
-        assert!(
-            !o.fxaa && !o.msaa_off && !o.freeze_particles && !o.skip_blackhole && !o.skip_volumes
-        );
+    fn defaults_keep_all_effects() {
+        let o = Settings::parse("fxaa,aaoff");
+        assert!(!o.skip_blackhole && !o.freeze_particles && !o.skip_volumes && !o.skip_new_lighting);
     }
     #[test]
-    fn independent_switches() {
-        let o = Settings::parse("fxaa,freeze-bh,no-vol,unknown");
-        assert!(o.fxaa && o.msaa_off && o.freeze_particles && o.skip_volumes && !o.skip_blackhole);
-        assert!(!Settings::parse("aaoff").fxaa);
-        assert!(Settings::parse("no-cue-rig").skip_new_lighting);
-        assert!(!Settings::parse("no-vol").skip_new_lighting);
+    fn diagnostic_switches_remain_independent() {
+        let o = Settings::parse("freeze-bh,no-vol,unknown");
+        assert!(o.freeze_particles && o.skip_volumes && !o.skip_blackhole && !o.skip_new_lighting);
     }
 }

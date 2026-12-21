@@ -6,9 +6,7 @@
 <title>Festival Simulator — Show3D</title>
 <style>
   html, body { margin: 0; padding: 0; height: 100%; background: #07031a; overflow: hidden; }
-  #bevy { width: var(--festival-canvas-width, 100%) !important;
-    height: var(--festival-canvas-height, 100%) !important; display: block;
-    outline: none; transform-origin: top left; transform: scale(var(--festival-canvas-zoom, 1)); }
+  #bevy { width: 100%; height: 100%; display: block; outline: none; }
   #loading {
     position: fixed; inset: 0; display: flex; flex-direction: column;
     align-items: center; justify-content: center; gap: 14px;
@@ -26,9 +24,9 @@
   #hud {
     position: fixed; top: 14px; left: 14px; z-index: 5;
     font-family: system-ui, sans-serif; color: #e9e4ff;
-    background: rgba(10, 4, 32, .55); border: 1px solid rgba(122,43,255,.45);
+    background: rgba(10, 4, 32, .72); border: 1px solid rgba(122,43,255,.45);
     border-radius: 12px; padding: 10px 14px; min-width: 190px; max-width: 300px;
-    backdrop-filter: blur(6px); user-select: none; pointer-events: none;
+    user-select: none; pointer-events: none;
   }
   #hud .bpm { font-size: 30px; font-weight: 800; line-height: 1; }
   #hud .bpm small { font-size: 12px; font-weight: 600; opacity: .7; letter-spacing: .12em; }
@@ -72,7 +70,7 @@
     overflow-y: auto; display: none; font-family: system-ui, sans-serif;
     color: #e9e4ff; background: rgba(8, 3, 28, .88);
     border: 1px solid rgba(25,211,255,.45); border-radius: 14px;
-    padding: 14px 16px; backdrop-filter: blur(8px);
+    padding: 14px 16px;
     box-shadow: 0 12px 40px rgba(0,0,0,.55);
   }
   #drone-panel.open { display: block; }
@@ -107,7 +105,6 @@
   #drone-panel .foot button { flex: 1; padding: 9px 6px; font-size: 13px; }
   #drone-panel .status { font-size: 12px; color: #7dffcb; min-height: 16px; margin-top: 8px; }
   #drone-panel .close { float: right; }
-  .performance-hud #hud, .performance-hud #diag { backdrop-filter: none; }
 </style>
 </head>
 <body>
@@ -544,41 +541,63 @@
 
 <canvas id="bevy"></canvas>
 <script>
-  // Pixel budget is separate from scene quality. Keeping CSS dimensions
-  // unchanged preserves the camera framing, interaction and HUD sharpness.
+  // Opt-in only. Keep an in-memory ring; no frame-time DOM mutations or network.
   (() => {
     const params = new URLSearchParams(location.search);
-    const quality = params.get('perfil') === '60' ? '60' : 'fiel';
-    const initialDpr = window.devicePixelRatio || 1;
-    const queryScale = params.get('escala');
-    const requested = Number(queryScale);
-    const scale = queryScale !== null && Number.isFinite(requested)
-      ? Math.min(1, Math.max(0.45, requested)) : quality === '60' ? 0.75 : 1;
-    const queryAA = params.get('aa');
-    const aa = ['msaa', 'fxaa', 'off'].includes(queryAA) ? queryAA : quality === '60' ? 'fxaa' : 'msaa';
+    const enabled = params.get('traceRender') === '1';
+    window.__festivalTraceRender = () => enabled;
+    const fastWebGpu = () => window.__festivalBackend === 'webgpu';
+    // The normal WebGPU game uses the tested exact-buffer paths. The query
+    // switches only disable a path for diagnostics, not scene quality.
+    window.__festivalStreamMaterials = () => fastWebGpu() && params.get('streamMaterials') !== '0';
+    window.__festivalExtraMaterialStreams = () => fastWebGpu() && params.get('extraStreams') !== '0';
+    window.__festivalReuseMeshBuffers = () => fastWebGpu() && params.get('reuseMeshes') !== '0';
+    if (!enabled) return;
+    const timeline = params.get('traceMarks') === '1';
+    const labels = ['frame:begin', 'app:last', 'render:begin', 'assets:done',
+      'views:done', 'queue+sort:done', 'prepare:done',
+      'graph:begin', 'prepass:begin', 'opaque:begin', 'opaque:done',
+      'transparent:done', 'post-process:done', 'graph:before-submit', 'graph:done',
+      'render+present:done',
+      'cleanup:done'];
+    let current = null, head = 0, size = 0, id = 0;
+    const capacity = 720;
+    const ring = new Array(capacity);
+    window.__festivalRenderMark = (phase) => {
+      const now = performance.now();
+      if (phase === 0) current = { id: ++id, phases: new Array(labels.length).fill(null) };
+      if (!current) return;
+      current.phases[phase] = now;
+      if (timeline) performance.mark('festival:' + labels[phase], {detail: current.id});
+      if (phase === labels.length - 1) {
+        ring[head] = current;
+        head = (head + 1) % capacity;
+        size = Math.min(size + 1, capacity);
+        current = null;
+      }
+    };
+    window.__festivalRenderTrace = () => ({
+      labels, frames: Array.from({ length: size }, (_, i) =>
+        ring[(head - size + i + capacity) % capacity]),
+      state: window.__festivalLastHud?.state,
+      backend: window.__festivalBackend,
+      canvas: [document.getElementById('bevy').width, document.getElementById('bevy').height]
+    });
+  })();
+</script>
+
+<script>
+  // One native-resolution mode. Old quality-profile links remain compatible.
+  (() => {
+    const params = new URLSearchParams(location.search);
     const isolate = new Set((params.get('isolar') || '').split(','));
-    const flags = [aa === 'fxaa' ? 'fxaa' : aa === 'off' ? 'aaoff' : ''];
+    const flags = [];
     if (isolate.has('buraco')) flags.push('no-bh');
     if (isolate.has('particulas')) flags.push('freeze-bh');
     if (isolate.has('volumes')) flags.push('no-vol');
     if (isolate.has('feixes')) flags.push('no-cue-rig');
     window.__festivalRenderFlags = () => flags.join(',');
-    window.__festivalProfile = Object.freeze({ quality, scale, aa, isolate: [...isolate].filter(Boolean) });
-    // Winit tracks the canvas layout's device-pixel box, not a patched
-    // devicePixelRatio getter. Layout a smaller surface, then upscale it
-    // to the same final screen area. The overlay stays at native resolution.
-    const resizeSurface = () => {
-      const realDpr = window.devicePixelRatio || initialDpr;
-      const fraction = Math.min(1, 1.25 / realDpr,
-        Math.sqrt(2350000 / Math.max(1, innerWidth * innerHeight)) / realDpr) * scale;
-      const canvas = document.getElementById('bevy');
-      canvas.style.setProperty('--festival-canvas-width', (innerWidth * fraction) + 'px');
-      canvas.style.setProperty('--festival-canvas-height', (innerHeight * fraction) + 'px');
-      canvas.style.setProperty('--festival-canvas-zoom', String(1 / fraction));
-    };
-    resizeSurface();
-    window.addEventListener('resize', resizeSurface, {passive: true});
-    if (quality === '60') document.body.classList.add('performance-hud');
+    window.__festivalProfile = Object.freeze({ quality: 'unico', scale: 1, aa: 'msaa', isolate: [...isolate].filter(Boolean) });
   })();
 </script>
 <script type="module">

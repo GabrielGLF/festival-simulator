@@ -72,12 +72,24 @@ jobs:
         if: steps.modules.outputs.compile == 'yes'
         run: |
           curl -fsSL https://github.com/wasm-bindgen/wasm-bindgen/releases/download/0.2.130/wasm-bindgen-0.2.130-x86_64-unknown-linux-musl.tar.gz | tar xz
-          for name in show3d show3d_webgpu; do
-            flags=()
-            if [ "$name" = show3d_webgpu ]; then flags=(--features webgpu); fi
-            cargo build --locked --release --target wasm32-unknown-unknown "${flags[@]}"
-            ./wasm-bindgen-0.2.130-x86_64-unknown-linux-musl/wasm-bindgen --target web --out-dir modules --out-name "$name" target/wasm32-unknown-unknown/release/show3d.wasm
-          done
+          root="$PWD"
+          bindgen="$root/wasm-bindgen-0.2.130-x86_64-unknown-linux-musl/wasm-bindgen"
+          cargo build --locked --release --target wasm32-unknown-unknown
+          "$bindgen" --target web --no-typescript --out-dir "$root/modules" --out-name show3d \
+            "$root/target/wasm32-unknown-unknown/release/show3d.wasm"
+
+          # WebGPU uses the tested per-device capabilities and persistent
+          # buffers. Leave the fallback's dependencies/path unchanged.
+          stage="$RUNNER_TEMP/festival-webgpu-stage"
+          python3 tools/prepare_wgpu_web_cache.py --stage "$stage" \
+            --cache-limits --reuse-materials --direct-uniforms
+          (
+            cd "$stage"
+            CARGO_TARGET_DIR="$root/target" CARGO_PROFILE_RELEASE_CODEGEN_UNITS=16 \
+              cargo build --locked --release --target wasm32-unknown-unknown --features webgpu,fast_material_data
+          )
+          "$bindgen" --target web --no-typescript --out-dir "$root/modules" --out-name show3d_webgpu \
+            "$root/target/wasm32-unknown-unknown/release/show3d.wasm"
 
       - name: Montar o site com URLs por revisão
         run: |
