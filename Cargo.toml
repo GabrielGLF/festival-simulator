@@ -10,6 +10,7 @@ default = []
 # `cargo build --features webgpu` liga bevy/webgpu, que sobrescreve
 # o webgl2 no mesmo build. Sem a flag, build WebGL2 de sempre.
 webgpu = ["bevy/webgpu"]
+fast_material_data = []
 
 [dependencies]
 # Bevy fixado na estavel atual (0.20.1, out/2026). default-features=false +

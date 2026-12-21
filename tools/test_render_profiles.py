@@ -9,8 +9,9 @@ cli.add_argument("--software", action="store_true")
 args = cli.parse_args()
 
 cases = [
-    ("perfil=fiel&escala=1&aa=msaa", (640, 360), "msaa"),
-    ("perfil=60", (480, 270), "fxaa"),
+    ("", (640, 360), "msaa"),
+    ("perfil=fiel&escala=0.75&aa=fxaa", (640, 360), "msaa"),
+    ("perfil=60", (640, 360), "msaa"),
 ]
 with sync_playwright() as p:
     flags = ["--disable-dev-shm-usage"]
@@ -51,6 +52,7 @@ with sync_playwright() as p:
         })""")
         assert browser_state["backend"] == "webgl2", browser_state
         assert browser_state["aa"] == aa, browser_state
+        assert "fxaa" not in browser_state["flags"], browser_state
         assert (aa == "fxaa") == ("fxaa" in browser_state["flags"]), browser_state
         assert browser_state["inGameFrameMs"] > 0, browser_state
         assert all(abs(x-y) < 1 for x,y in zip(browser_state["visible"], (640,360))), browser_state

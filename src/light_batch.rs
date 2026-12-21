@@ -86,6 +86,7 @@ pub(super) fn spawn(
         [(tile + 0.5) / w, v, (tile + TILE as f32 - 0.5) / w, 1.0 - v]
     });
     let mesh = meshes.add(quad_mesh(&rects));
+    crate::vertex_stream::register(&mesh);
     commands.spawn((
         RibbonRig(mesh.clone()),
         Mesh3d(mesh),

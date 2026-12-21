@@ -797,7 +797,7 @@ fn write_mat(
         .max((state[2] - cur.blue).abs())
         .max((state[3] - cur.alpha).abs());
     if delta > 0.0004 {
-        if let Some(mut m) = materials.get_mut(handle) {
+        if let Some(mut m) = crate::material_stream::animated_uniform_mut(materials, handle) {
             m.base_color = Color::linear_rgba(state[0], state[1], state[2], state[3]);
         }
     }
@@ -915,7 +915,7 @@ fn dyn_pos_color<'a>(
     meshes: &'a mut Assets<Mesh>,
     handle: &Handle<Mesh>,
 ) -> Option<(&'a mut Vec<[f32; 3]>, &'a mut Vec<[f32; 4]>)> {
-    let mesh = meshes.get_mut(handle)?.into_inner();
+    let mesh = crate::vertex_stream::mesh_mut(meshes, handle)?;
     let (mut pos, mut color) = (None, None);
     for (attr, values) in mesh.attributes_mut() {
         match values {
@@ -944,7 +944,7 @@ fn set_emissive(
         .max((target.green - cur.green).abs())
         .max((target.blue - cur.blue).abs());
     if delta > 0.0015 {
-        if let Some(mut m) = materials.get_mut(handle) {
+        if let Some(mut m) = crate::material_stream::animated_uniform_mut(materials, handle) {
             m.base_color = Color::linear_rgba(target.red, target.green, target.blue, target.alpha);
         }
     }
@@ -1072,6 +1072,7 @@ fn spawn_light_rig(
         }
         meshes.add(quad_mesh(&rects))
     };
+    crate::vertex_stream::register(&spot_mesh);
     rig.spot_mesh = Some(spot_mesh.clone());
     let spot_mat = materials.add(additive_vertex_mat(Some(images.add(spot_atlas()))));
     commands.spawn((
@@ -1085,6 +1086,7 @@ fn spawn_light_rig(
         NoFrustumCulling,
     ));
     let halo_mesh = meshes.add(quad_mesh(&[[0.0, 0.0, 1.0, 1.0]; 80]));
+    crate::vertex_stream::register(&halo_mesh);
     rig.halo_mesh = Some(halo_mesh.clone());
     let halo_mat = materials.add(additive_vertex_mat(Some(images.add(glow_texture()))));
     commands.spawn((
@@ -1169,6 +1171,7 @@ fn spawn_light_rig(
         NoFrustumCulling,
     ));
     let flare_mesh = meshes.add(quad_mesh(&[[0.0, 0.0, 1.0, 1.0]; 1]));
+    crate::vertex_stream::register(&flare_mesh);
     rig.flare_mesh = Some(flare_mesh.clone());
     let flare_mat = materials.add(additive_vertex_mat(Some(images.add(glow_texture()))));
     commands.spawn((
@@ -2503,7 +2506,7 @@ fn led_chase_and_blinders(
                 })
                 .unwrap_or(0.0);
             if delta > 0.0015 || uv_delta > 0.0005 {
-                if let Some(mut m) = materials.get_mut(&led.mat) {
+                if let Some(mut m) = crate::material_stream::animated_uniform_mut(&mut materials, &led.mat) {
                     m.base_color =
                         Color::linear_rgba(target.red, target.green, target.blue, target.alpha);
                     if let Some(y) = uv_y {

@@ -79,9 +79,9 @@ with sync_playwright() as p:
     page.evaluate(frame, ["DROP", True, False, 64])
     page.wait_for_function("window.__festivalLastHud?.state === 'DROP'", timeout=30_000)
     assert page.locator("#look-switch").text_content() == "Voltar ao show original"
-    assert page.evaluate("[bevy.width, bevy.height]") == [672, 378]
+    assert page.evaluate("[bevy.width, bevy.height]") == [896, 504]
     if args.shots:
         page.screenshot(path=args.shots/"eclipse-drop.png", timeout=120_000)
     assert not problems, problems
-    print("Eclipse real: drop, WebGL2, 672 × 378", flush=True)
+    print("Eclipse real: drop, WebGL2, 896 × 504", flush=True)
     browser.close()
