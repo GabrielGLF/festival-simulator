@@ -84,7 +84,7 @@ function parseEnvelope(envelope) {
   // Keep missing/invalid values at the safe audience-only route. For a
   // completed streak repeatCount is cumulative, not a second receipt.
   const giftWeight = diamonds === null ? 0 : count * diamonds;
-  const visualWeight = Math.max(1, giftWeight);
+  const visualWeight = diamonds === null ? count : Math.max(1, giftWeight);
   const strength = visualWeight >= 32 ? 3 : visualWeight >= 4 ? 2 : 1;
   return {event: {key, name, kind, strength, giftWeight}, ids};
 }
