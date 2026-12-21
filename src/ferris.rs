@@ -66,9 +66,16 @@ pub(super) fn spawn(
     let glass = materials.add(StandardMaterial {
         // Opaque baked glazing: soft interior light without transparent overdraw.
         base_color: Color::srgb(0.18, 0.38, 0.48),
-        emissive: LinearRgba::rgb(0.10, 0.26, 0.32),
+        emissive: LinearRgba::rgb(0.16, 0.36, 0.45),
         metallic: 0.31,
         perceptual_roughness: 0.25,
+        ..default()
+    });
+    // Give the ride a readable safety-light outline even in dark phrases.
+    // Low-output opaque emissive strips, not additional real lights.
+    let rim_cyan = materials.add(StandardMaterial {
+        base_color: Color::linear_rgb(0.15, 0.74, 0.96),
+        unlit: true,
         ..default()
     });
     let brass = materials.add(StandardMaterial {
@@ -181,7 +188,10 @@ pub(super) fn spawn(
                 Quat::from_rotation_z(a));
             for j in 0..6 {
                 let a = a + (j as f32 + 0.35) * TAU / (FERRIS_CABINS * 6) as f32;
-                let mat = if (i + j) % 6 < 2 { &mats.accent_led } else if j == 5 { &mats.warm } else { &mats.field_led };
+                let mat = if j == 5 { &mats.warm }
+                    else if (i+j) % 6 == 0 { &mats.accent_led }
+                    else if j % 2 == 0 { &rim_cyan }
+                    else { &mats.field_led };
                 put(&mut rim, &kit.cube, mat, p(a, FERRIS_R, z*1.23),
                     Vec3::new(0.11, 0.82, 0.055), Quat::from_rotation_z(a));
             }

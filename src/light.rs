@@ -3386,10 +3386,10 @@ fn shot_pose(idx: usize, age_beats: f32, t: f32, drone_side: f32) -> (Vec3, Vec3
     static PARK_VIEW: std::sync::OnceLock<Option<(Vec3, Vec3)>> = std::sync::OnceLock::new();
     if let Some(pose) = *PARK_VIEW.get_or_init(|| {
         Some(match crate::qa_value("parkview").as_deref()? {
-            "wheel" => (Vec3::new(61.0, 13.0, 8.0), Vec3::new(84.0, 22.0, -53.0)),
-            "midway" => (Vec3::new(73.0, 5.4, -19.0), Vec3::new(87.0, 5.4, -48.5)),
+            "wheel" => (Vec3::new(86.0, 12.5, 8.0), Vec3::new(84.0, 22.0, -53.0)),
+            "midway" => (Vec3::new(81.0, 8.5, -32.0), Vec3::new(85.0, 5.4, -49.0)),
             "coaster" => (Vec3::new(-35.0, 18.0, 66.0), Vec3::new(-65.0, 10.0, 7.0)),
-            "rocket" => (Vec3::new(-65.0, 13.0, -27.0), Vec3::new(-91.0, 15.0, -74.0)),
+            "rocket" => (Vec3::new(-118.0, 9.5, -52.0), Vec3::new(-92.0, 12.5, -74.0)),
             "flight" => (Vec3::new(-60.0, 19.0, -29.0), Vec3::new(-98.0, 46.0, -82.0)),
             _ => return None,
         })
