@@ -1,3 +1,5 @@
+import { screenComment } from './tiktok_screen_chat.mjs';
+
 // Read-only adapter for TikFinity Desktop's documented local Event API:
 // https://tikfinity.zerody.one/tiktok/dapi
 // Cumulative gifts: https://ttlc.docs.isaackogan.com/events/gifts-and-goals/
@@ -57,7 +59,12 @@ function parseEnvelope(envelope) {
     stableId(common.msgId) || stableId(common.msgIdStr) || stableId(envelope.id);
   const ids = messageId ? [kind + ':' + messageId] : [];
 
-  if (kind === 'chat') return {event: {key, name, kind, strength: 1}, ids};
+  if (kind === 'chat') {
+    const screened = screenComment(data.comment);
+    const event = {key, name, kind, strength: 1};
+    if (screened) event.screenText = screened;
+    return {event, ids};
+  }
   const gift = record(data.gift) ?? {};
   const giftType = integer(data.giftType ?? gift.type, 100, null);
   const end = marker(data.repeatEnd);
@@ -73,11 +80,13 @@ function parseEnvelope(envelope) {
     : '';
   if (group) ids.push('streak:' + JSON.stringify([key, giftId, group]));
   const count = Math.max(1, integer(data.repeatCount, 1000, 1));
-  const coins = Math.max(1, integer(data.diamondCount ?? gift.diamondCount, 1000, 1));
-  // Purely visual intensity, not a representation or ledger of real value.
-  const visualWeight = count * coins;
+  const diamonds = integer(data.diamondCount ?? gift.diamondCount, 1_000_000, null);
+  // Keep missing/invalid values at the safe audience-only route. For a
+  // completed streak repeatCount is cumulative, not a second receipt.
+  const giftWeight = diamonds === null ? 0 : count * diamonds;
+  const visualWeight = diamonds === null ? count : Math.max(1, giftWeight);
   const strength = visualWeight >= 32 ? 3 : visualWeight >= 4 ? 2 : 1;
-  return {event: {key, name, kind, strength}, ids};
+  return {event: {key, name, kind, strength, giftWeight}, ids};
 }
 
 /** Pure one-event fixture helper. Does not open a socket or retain input. */

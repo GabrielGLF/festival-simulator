@@ -30,7 +30,7 @@ jobs:
           fetch-depth: 2
 
       - name: Testar eventos e assentos da plateia LIVE
-        run: node --test tests/tiktok_crowd_slots.test.mjs tests/tiktok_live_events.test.mjs
+        run: node --test tests/tiktok_*.test.mjs
 
       # Reutilize somente os binários testados do mesmo código Rust.
       - name: Conferir se a prévia corresponde ao código deste deploy

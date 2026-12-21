@@ -38,7 +38,7 @@ test('gift streak updates do not emit, delivered final streak dedups group and m
   assert.equal(decode(gift({msgId: '1', repeatEnd: false, repeatCount: 1}), 0), null);
   assert.equal(decode(gift({msgId: '2', repeatEnd: 0, repeatCount: 20}), 20), null);
   const final = gift({msgId: '2', repeatEnd: '1', repeatCount: '30', diamondCount: 25});
-  assert.deepEqual(decode(final, 31), {key: 'id:432', name: '@gabi', kind: 'gift', strength: 3});
+  assert.deepEqual(decode(final, 31), {key: 'id:432', name: '@gabi', kind: 'gift', strength: 3, giftWeight: 750});
   assert.equal(decode(final, 32), null);
   assert.equal(decode(gift({msgId: '3', repeatEnd: true, repeatCount: 30}), 33), null);
   assert.equal(decode(gift({msgId: '4', repeatEnd: true, repeatCount: 1, groupId: '8002'}), 40).strength, 1);

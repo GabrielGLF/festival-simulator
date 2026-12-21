@@ -1,17 +1,25 @@
 import { TikTokLiveSource } from './tiktok_live_events.mjs';
 import { TikTokCrowd, CAPACITY } from './tiktok_crowd_slots.mjs';
+import { TikTokGiftCues } from './tiktok_gift_cues.mjs';
+import { ScreenChatSample } from './tiktok_screen_chat.mjs';
 
 const $ = id => document.getElementById(id);
 const crowd = new TikTokCrowd();
+const giftCues = new TikTokGiftCues();
+const screenChat = new ScreenChatSample();
 const toggle = $('tt-toggle');
 const panel = $('tt-panel');
 const status = $('tt-status');
 const connect = $('tt-connect');
 const demo = $('tt-demo');
 const names = $('tt-names');
+const showCues = $('tt-show-cues');
+const screenComments = $('tt-screen-comments');
+const cueState = $('tt-cue-state');
 const count = $('tt-count');
 let active = false;
 let realEvent = false;
+let preview = false;
 let demoGeneration = 0;
 let demoHandles = [];
 let countFrame = 0;
@@ -41,6 +49,13 @@ const present = event => {
   const label = (viewer.kind === 'gift' ? '✦ ' : '') + viewer.name;
   // Never render comments, remote images or HTML from livestream traffic.
   if (el.textContent !== label) el.textContent = label;
+  if (event.kind === 'gift') {
+    el.dataset.giftRev = String(viewer.rev);
+    el.dataset.giftFresh = '1';
+  } else if (viewer.kind !== 'gift') {
+    delete el.dataset.giftRev;
+    delete el.dataset.giftFresh;
+  }
   if (el.dataset.kind !== viewer.kind) el.dataset.kind = viewer.kind;
   updateCount();
 };
@@ -50,12 +65,15 @@ const setState = (state, line) => {
 };
 const clearCrowd = () => {
   crowd.clear();
+  giftCues.clear();
+  screenChat.clear();
   latest = [];
   hide();
   updateCount();
 };
 const stopDemo = () => {
   demoGeneration++;
+  preview = false;
   for (const timer of demoHandles) clearTimeout(timer);
   demoHandles = [];
 };
@@ -67,6 +85,10 @@ const source = new TikTokLiveSource({
       setState('live', 'Recebendo chat e presentes da live.');
     }
     present(event);
+    if (!document.hidden) {
+      if (showCues.checked) giftCues.request(event);
+      if (screenComments.checked) screenChat.request(event);
+    }
   },
   onStatus({state}) {
     if (!active) return;
@@ -113,25 +135,34 @@ function setActive(next) {
 connect.addEventListener('click', () => setActive(!active));
 const sample = [
   {key:'preview1', name:'@demo_lua', kind:'chat', strength:1},
-  {key:'preview2', name:'@demo_nova', kind:'gift', strength:3},
+  {key:'preview2', name:'@demo_nova', kind:'gift', strength:2, giftWeight:100},
   {key:'preview3', name:'@demo_orbita', kind:'chat', strength:1},
-  {key:'preview4', name:'@demo_solar', kind:'gift', strength:1},
+  {key:'preview4', name:'@demo_solar', kind:'gift', strength:1, giftWeight:1},
   {key:'preview5', name:'@demo_astra', kind:'chat', strength:1},
-  {key:'preview6', name:'@demo_aurora', kind:'chat', strength:1}
+  {key:'preview6', name:'@demo_aurora', kind:'gift', strength:3, giftWeight:1000}
 ];
 demo.addEventListener('click', () => {
   if (active) return;
   stopDemo();
   clearCrowd();
+  giftCues.clear(true);
+  preview = true;
   setState('demo', 'Prévia local: nomes fictícios. Nenhuma live foi conectada.');
   const generation = demoGeneration;
   sample.forEach((event, i) => {
     demoHandles.push(setTimeout(() => {
-      if (generation === demoGeneration && !active) present(event);
+      if (generation !== demoGeneration || active || document.hidden) return;
+      present(event);
+      if (showCues.checked) giftCues.request(event);
     }, i * 220));
   });
   demoHandles.push(setTimeout(() => {
+    if (generation === demoGeneration && !active && !document.hidden)
+      screenChat.request({kind:'chat', name:'@demo_orbita', screenText:'QUE FESTIVAL!'}, true);
+  }, 1700));
+  demoHandles.push(setTimeout(() => {
     if (generation === demoGeneration && !active) {
+      preview = false;
       clearCrowd();
       setState('off', 'Prévia encerrada. Conecte ao TikFinity quando quiser.');
     }
@@ -160,12 +191,35 @@ function paint() {
     const top = (point.y * 100).toFixed(2) + '%';
     if (el.style.left !== left) el.style.left = left;
     if (el.style.top !== top) el.style.top = top;
+    const viewer = crowd.slots[point.slot];
+    if (el.dataset.giftFresh && (viewer.kind !== 'gift' || performance.now() - viewer.at > 3200)) delete el.dataset.giftFresh;
     if (el.hidden) el.hidden = false;
   }
   for (let i=0; i<CAPACITY; i++) if (!selected.has(i) && !labels[i].hidden) labels[i].hidden = true;
 }
 names.addEventListener('change', paint);
-document.addEventListener('visibilitychange', () => { if (document.hidden) hide(); });
+showCues.addEventListener('change', () => {
+  if (!showCues.checked) {
+    giftCues.clear();
+    cueState.textContent = '';
+  }
+  try { sessionStorage.setItem('festivalTikTokGiftShow', showCues.checked ? '1' : '0'); } catch (_) {}
+});
+try {
+  if (sessionStorage.getItem('festivalTikTokGiftShow') === '0') showCues.checked = false;
+  screenComments.checked = sessionStorage.getItem('festivalTikTokScreenComments') !== '0';
+} catch (_) {}
+screenComments.addEventListener('change', () => {
+  if (!screenComments.checked) screenChat.clear();
+  try { sessionStorage.setItem('festivalTikTokScreenComments', screenComments.checked ? '1' : '0'); } catch (_) {}
+});
+document.addEventListener('visibilitychange', () => {
+  if (document.hidden) {
+    hide();
+    giftCues.clear();
+    screenChat.clear();
+  }
+});
 window.__festivalTikTokSceneNext = () => {
   const next = crowd.next();
   if (next) {
@@ -182,6 +236,28 @@ window.__festivalTikTokSceneLabels = json => {
     paint();
   } catch (_) {}
 };
+
+// Read access only: scene code requests the next cue when a musical window opens.
+window.__festivalTikTokGiftPreviewActive = () => preview && !active && !document.hidden;
+const cueNext = venue => !document.hidden && showCues.checked ? giftCues.take(venue) : '';
+window.__festivalTikTokGiftScreenNext = () => cueNext('screen') ||
+  (!document.hidden && (screenComments.checked || preview) ?
+    giftCues.takeScreenComment(() => screenChat.take()) : '');
+window.__festivalTikTokGiftDroneNext = () => cueNext('drone');
+const readCueState = (venue, state) => {
+  if (typeof state !== 'string' || state.length > 64) return;
+  const match = /^shown(-comment)?:(@?[A-Za-z0-9_.]{1,18})$/.exec(state);
+  if (match && (match[1] ? screenComments.checked || preview : showCues.checked)) {
+    cueState.dataset.venue = venue;
+    cueState.textContent = (venue === 'screen' ? 'No telão: ' : 'Nos drones: ') +
+      (match[2].startsWith('@') ? match[2] : '@' + match[2]);
+  } else if (state === 'idle' && cueState.dataset.venue === venue) {
+    cueState.textContent = '';
+    delete cueState.dataset.venue;
+  }
+};
+window.__festivalTikTokGiftScreenState = state => readCueState('screen', state);
+window.__festivalTikTokGiftDroneState = state => readCueState('drone', state);
 
 // Reconnect only if this tab explicitly enabled the local source, including after F5.
 try { if (sessionStorage.getItem('festivalTikTokEnabled') === '1') setActive(true); } catch (_) {}
