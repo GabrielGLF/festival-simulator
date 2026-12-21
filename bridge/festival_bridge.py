@@ -39,6 +39,7 @@ Ambiente (tudo opcional):
  VDJ_PASSWORD          senha do plugin, se configurada
  FESTIVAL_FORCE_DEMO   "1" força demo
  FESTIVAL_NO_AUDIO     "1" desliga captura de áudio
+ FESTIVAL_AUDIO_DEVICE nome exato do dispositivo WASAPI (opcional)
  FESTIVAL_NO_PIP       "1" desliga auto-instalação dos pacotes
  FESTIVAL_NO_UPDATE    "1" desliga auto-atualização pelo GitHub
 Endpoints:
@@ -76,9 +77,10 @@ VDJ_PORT = int(os.environ.get("VDJ_PORT", "8080"))
 VDJ_PASSWORD = os.environ.get("VDJ_PASSWORD", "")
 FORCE_DEMO = os.environ.get("FESTIVAL_FORCE_DEMO", "") == "1"
 NO_AUDIO = os.environ.get("FESTIVAL_NO_AUDIO", "") == "1"
+AUDIO_DEVICE = os.environ.get("FESTIVAL_AUDIO_DEVICE", "")
 NO_PIP = os.environ.get("FESTIVAL_NO_PIP", "") == "1"
 PROTOCOL_VERSION = 3
-BRIDGE_VERSION = "0.14.0"
+BRIDGE_VERSION = "0.15.0"
 UPDATE_URL = ("https://raw.githubusercontent.com/GabrielGLF/"
    "festival-simulator/main/bridge/festival_bridge.py")
 DEMO_BPM = 126.0
@@ -1926,6 +1928,7 @@ class MusicState:
    "silence": False,
    "silence_stage": 0,
    "instruments": {k: 0.0 for k in INSTRUMENTS},
+   "audio_detail": None,
    "hand": {"filter": None, "eq_low": None, "eq_mid": None,
      "eq_high": None, "crossfader": None,
      "deck_volume": None},
@@ -1951,7 +1954,7 @@ class MusicState:
      "mid": 0.0, "high": 0.0, "overall": 0.0, "rms": 0.0,
      "flux": 0.0, "bpm": 0.0, "beat_phase": 0.0,
      "beat_number": 0, "last_kick_ts": 0.0,
-     "updated_at": 0.0,
+     "updated_at": 0.0, "detail": None, "detail_at": None,
      "fine_levels": {"low": 0.0, "bass": 0.0, "mid": 0.0,
          "snare": 0.0, "hat": 0.0},
      "fine_fluxes": {"kick": 0.0, "snare": 0.0,
@@ -2436,6 +2439,98 @@ def _spectrum_band_stats(spectrum, prev_spectrum, mask):
   return (level, 0.0)
  flux = float((seg - prev_spectrum[mask]).clip(min=0.0).mean())
  return (level, flux)
+AUDIO_DETAIL_RANGES_HZ = ((20, 60), (60, 150), (150, 350), (350, 900),
+                          (900, 2200), (2200, 5000), (5000, 10000), (10000, 18000))
+AUDIO_DETAIL_WAVE_SIZE = 16
+AUDIO_SILENCE_RMS = 0.004
+AUDIO_DETAIL_MAX_AGE_S = 0.25
+
+def _audio_unit(value):
+ value = float(value)
+ return round(max(0.0, min(1.0, value)), 4) if math.isfinite(value) else 0.0
+
+def _audio_detail_payload(audio, now_mono):
+ detail = audio.get("detail")
+ sampled_at = audio.get("detail_at")
+ if not audio.get("available") or detail is None or sampled_at is None:
+  return None
+ age = now_mono - sampled_at
+ if not math.isfinite(age) or not 0.0 <= age <= AUDIO_DETAIL_MAX_AGE_S:
+  return None
+ return dict(detail, sample_age_ms=round(age * 1000.0, 1))
+
+def _analysis_samples(np, block, previous_channel):
+ # A soma L+R pode zerar quando o estéreo está em oposição de fase.
+ # Conserva uma referência estável para o detector de kick legado.
+ if block.shape[1] == 1:
+  return 0, float(np.sqrt(np.mean(block[:, 0] ** 2)))
+ power = np.mean(block ** 2, axis=0)
+ strongest = int(np.argmax(power))
+ chosen = previous_channel if power[previous_channel] * 1.25 >= power[strongest] else strongest
+ return chosen, float(np.sqrt(power[strongest]))
+
+def _capture_spectra(np, buffer, window, windowed, selected_channel):
+ # Cada canal recebe a mesma janela. O máximo por bin mantém uma
+ # banda que só existe num lado no seu nível original, sem cancelamento
+ # de fase ou penalidade se o endpoint tiver canais vazios.
+ np.multiply(buffer, window, out=windowed)
+ spectra = np.abs(np.fft.rfft(windowed, axis=1))
+ if spectra.shape[0] == 1:
+  return spectra[0], spectra[0]
+ return spectra[selected_channel], spectra.max(axis=0)
+
+class AudioDetailAnalyzer:
+ def __init__(self, np, freqs, window):
+  self.np = np
+  self.masks = [slice(int(a), int(b)) for a, b in zip(
+   np.searchsorted(freqs, [lo for lo, _ in AUDIO_DETAIL_RANGES_HZ]),
+   np.searchsorted(freqs, [hi for _, hi in AUDIO_DETAIL_RANGES_HZ]))]
+  # Hann-windowed rFFT -> approximate per-band full-scale RMS (dBFS).
+  self.fft_rms_scale = math.sqrt(2.0 / (window.size * float(np.sum(window ** 2))))
+  self.previous = [0.0] * len(self.masks)
+  self.transients = [0.0] * len(self.masks)
+
+ def update(self, spectrum, samples, rms, dt):
+  np = self.np
+  silence = not math.isfinite(rms) or rms <= AUDIO_SILENCE_RMS
+  bands = []
+  hits = []
+  decay = math.exp(-_clamp(dt, 0.001, 0.25) / 0.065)
+  for i, mask in enumerate(self.masks):
+   band_rms = float(np.linalg.norm(spectrum[mask])) * self.fft_rms_scale
+   db = 20.0 * math.log10(max(1e-8, band_rms)) if math.isfinite(band_rms) else -160.0
+   value = 0.0 if silence else _audio_unit((db + 60.0) / 48.0)
+   rise = max(0.0, value - self.previous[i] - 0.035)
+   hit = 0.0 if silence else _audio_unit(max(self.transients[i] * decay, rise * 2.5))
+   self.previous[i] = value
+   self.transients[i] = hit
+   bands.append(value)
+   hits.append(hit)
+  # Dezesseis picos retificados; nenhuma amostra PCM é publicada.
+  peaks = np.abs(samples).reshape(AUDIO_DETAIL_WAVE_SIZE, -1).max(axis=1)
+  return {"bands": bands, "transients": hits,
+          "wave": [_audio_unit(p) for p in peaks],
+          "level": _audio_unit(rms), "silence": silence}
+
+def _select_loopback(pa, wasapi, name):
+ if name:
+  matches = []
+  for device in pa.get_loopback_device_info_generator():
+   device_name = device["name"]
+   suffix = " [Loopback]"
+   output_name = device_name[:-len(suffix)] if device_name.endswith(suffix) else device_name
+   if name in (device_name, output_name):
+    matches.append(device)
+  if len(matches) != 1:
+   raise ValueError("FESTIVAL_AUDIO_DEVICE não corresponde a um único loopback WASAPI: %r" % name)
+  return matches[0]
+ speakers = pa.get_device_info_by_index(wasapi["defaultOutputDevice"])
+ if not speakers.get("isLoopbackDevice"):
+  for loopback in pa.get_loopback_device_info_generator():
+   if speakers["name"] in loopback["name"]:
+    return loopback
+ return speakers
+
 def audio_thread():
  if NO_AUDIO or FORCE_DEMO:
   log("Captura de áudio desligada por configuração.")
@@ -2466,15 +2561,11 @@ def audio_thread():
     pass
  _audio_capture_loop(np, pyaudio)
 def _audio_capture_loop(np, pyaudio):
+ pa = None
  try:
   pa = pyaudio.PyAudio()
   wasapi = pa.get_host_api_info_by_type(pyaudio.paWASAPI)
-  speakers = pa.get_device_info_by_index(wasapi["defaultOutputDevice"])
-  if not speakers.get("isLoopbackDevice"):
-   for loopback in pa.get_loopback_device_info_generator():
-    if speakers["name"] in loopback["name"]:
-     speakers = loopback
-     break
+  speakers = _select_loopback(pa, wasapi, AUDIO_DEVICE)
   rate = int(speakers["defaultSampleRate"])
   channels = max(1, int(speakers["maxInputChannels"]))
   stream = pa.open(format=pyaudio.paInt16, channels=channels,
@@ -2488,14 +2579,23 @@ def _audio_capture_loop(np, pyaudio):
  except Exception as exc:
   log("Não consegui abrir o loopback de áudio (%s); seguindo sem ele."
    % exc)
+  if pa is not None:
+   try:
+    pa.terminate()
+   except Exception:
+    pass
   with STATE.lock:
-   STATE.audio["reason"] = "loopback não abriu: %s" % exc
+   STATE.audio.update(available=False, signal=False, detail=None,
+       detail_at=None, reason="loopback não abriu: %s" % exc)
   return
  with STATE.lock:
   STATE.audio["available"] = True
  peaks = {"low": 1e-6, "mid": 1e-6, "high": 1e-6}
  smooth = {"low": 0.0, "mid": 0.0, "high": 0.0}
- buffer = np.zeros(2048, dtype=np.float32)
+ buffer = np.zeros((channels, 2048), dtype=np.float32)
+ windowed = np.empty_like(buffer)
+ previous_block = np.zeros((1024, channels), dtype=np.float32)
+ previous_channel = 0
  prev_spectrum = None
  flux_avg = 1e-6
  low_avg = 0.0
@@ -2507,6 +2607,7 @@ def _audio_capture_loop(np, pyaudio):
  last_t = time.time()
  window = np.hanning(2048).astype(np.float32)
  freqs = np.fft.rfftfreq(2048, d=1.0 / rate)
+ detail_analyzer = AudioDetailAnalyzer(np, freqs, window)
  def band_slice(lo, hi):
   return slice(int(np.searchsorted(freqs, lo)),
      int(np.searchsorted(freqs, hi)))
@@ -2526,27 +2627,35 @@ def _audio_capture_loop(np, pyaudio):
   except Exception as exc:
    log("Captura de áudio interrompida (%s)." % exc)
    with STATE.lock:
-    STATE.audio["available"] = False
-    STATE.audio["signal"] = False
+    STATE.audio.update(available=False, signal=False, detail=None,
+        detail_at=None, reason="captura interrompida: %s" % exc)
+   try:
+    stream.close()
+   finally:
+    pa.terminate()
    return
+  sampled_at = time.monotonic()
   now = time.time()
   dt = max(1e-3, now - last_t)
   last_t = now
-  samples = np.frombuffer(raw, dtype=np.int16).astype(np.float32)
-  if channels > 1:
-   samples = samples.reshape(-1, channels).mean(axis=1)
+  samples = np.frombuffer(raw, dtype=np.int16).astype(np.float32).reshape(-1, channels)
   samples /= 32768.0
-  if samples.size < 1024:
-   samples = np.pad(samples, (0, 1024 - samples.size))
-  buffer = np.concatenate([buffer[1024:], samples[:1024]])
-  rms = float(np.sqrt(np.mean(samples ** 2)))
-  spectrum = np.abs(np.fft.rfft(buffer * window))
-  if prev_spectrum is not None:
+  if samples.shape[0] < 1024:
+   samples = np.pad(samples, ((0, 1024 - samples.shape[0]), (0, 0)))
+  samples = samples[:1024]
+  channel, rms = _analysis_samples(np, samples, previous_channel)
+  channel_changed = channel != previous_channel
+  buffer[:, :1024] = previous_block.T
+  buffer[:, 1024:] = samples.T
+  previous_block, previous_channel = samples, channel
+  spectrum, detail_spectrum = _capture_spectra(np, buffer, window, windowed, channel)
+  detail = detail_analyzer.update(detail_spectrum, samples, rms, dt)
+  if prev_spectrum is not None and not channel_changed:
    flux = float(np.sum(np.maximum(
     spectrum - prev_spectrum, 0.0))) / (2048.0)
   else:
    flux = 0.0
-  prev_for_fine = prev_spectrum
+  prev_for_fine = None if channel_changed else prev_spectrum
   prev_spectrum = spectrum
   flux_avg += (flux - flux_avg) * 0.05
   fine_levels = {}
@@ -2575,7 +2684,7 @@ def _audio_capture_loop(np, pyaudio):
    smooth[name] += (norm - smooth[name]) * alpha
   overall = min(1.0, 0.55 * smooth["low"] + 0.30 * smooth["mid"]
      + 0.15 * smooth["high"])
-  signal = rms > 0.004
+  signal = rms > AUDIO_SILENCE_RMS
   low_now = raw_bands["low"]
   low_avg += (low_now - low_avg) * 0.06
   kick_ts = now - 1024.0 / rate
@@ -2599,7 +2708,7 @@ def _audio_capture_loop(np, pyaudio):
     high=smooth["high"], overall=overall if signal else 0.0,
     rms=rms, flux=flux, bpm=bpm_est, beat_phase=beat_phase,
     beat_number=beat_number, last_kick_ts=last_onset,
-    updated_at=now, fine_levels=fine_levels,
+    updated_at=now, detail=detail, detail_at=sampled_at, fine_levels=fine_levels,
     fine_fluxes=fine_fluxes)
 def _demo_cues(beatpos):
  base = math.floor(beatpos / DEMO_CYCLE_BEATS) * DEMO_CYCLE_BEATS
@@ -2669,16 +2778,17 @@ def fusion_thread():
  last_analysis_request = 0.0
  last_tick = time.time()
  while True:
-  now = time.time()
-  dt = _clamp(now - last_tick, 0.001, 0.25)
-  last_tick = now
   with STATE.lock:
+   now = time.time()
+   signal_now_mono = time.monotonic()
    vdj = dict(STATE.vdj)
    vdj["decks"] = {d: dict(info)
        for d, info in STATE.vdj["decks"].items()}
    vdj["spectrum"] = list(STATE.vdj["spectrum"])
    audio = dict(STATE.audio)
    demo = dict(STATE.demo)
+  dt = _clamp(now - last_tick, 0.001, 0.25)
+  last_tick = now
   audio_fresh = audio["available"] and audio["signal"]\
    and now - audio["updated_at"] < 1.0
   audio_present = audio["available"]\
@@ -2974,6 +3084,7 @@ def fusion_thread():
        "audio_reason": audio.get("reason")})
   def rnd(v, digits=4):
    return round(float(v), digits) if v is not None else None
+  detail = _audio_detail_payload(audio, signal_now_mono) if source != "demo" else None
   with STATE.lock:
    STATE.data.update(
     timestamp=now, source=source, signal_quality=quality,
@@ -3006,6 +3117,7 @@ def fusion_thread():
     silence=snap["silence"],
     silence_stage=snap["silence_stage"],
     instruments={k: rnd(inst[k]) for k in INSTRUMENTS},
+    audio_detail=detail,
     hand={"filter": rnd(filt), "eq_low": rnd(eq_low),
      "eq_mid": rnd(eq_mid), "eq_high": rnd(eq_high),
      "crossfader": rnd(crossfader),
@@ -3113,6 +3225,10 @@ class Handler(BaseHTTPRequestHandler):
      "vdj_connected": STATE.vdj["connected"],
      "audio_available": STATE.audio["available"],
      "audio_signal": STATE.audio["signal"],
+     "audio_device": STATE.audio["device"],
+     "audio_requested_device": AUDIO_DEVICE or None,
+     "audio_reason": STATE.audio["reason"],
+     "audio_detail_available": snap["audio_detail"] is not None,
      "protocol_version": PROTOCOL_VERSION,
      "bridge_version": BRIDGE_VERSION,
      "state_reason": snap.get("state_reason"),
