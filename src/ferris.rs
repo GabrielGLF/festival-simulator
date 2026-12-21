@@ -12,8 +12,8 @@ use std::f32::consts::{PI, TAU};
 fn marquee() -> Image {
     const W: u32 = 384;
     const H: u32 = 96;
-    let title = crate::text_mask("ORBIT", W, H, 10, W / 2, 32);
-    let subtitle = crate::text_mask("SKY DECK", W, H, 4, W / 2, 73);
+    let title = crate::text_mask("ORBIT", W, H, 7, W / 2, 31);
+    let subtitle = crate::text_mask("SKY DECK", W, H, 3, W / 2, 74);
     let mut rgba = Vec::with_capacity((W * H * 4) as usize);
     for y in 0..H {
         for x in 0..W {
