@@ -16,6 +16,9 @@ pub(super) struct CueRay {
     pub tint: [f32; 3],
     pub strength: f32,
     pub width: f32,
+    // For a visual figure only: matched cross sections at neighboring
+    // vertices keep the rendered ribbon continuous between its segments.
+    curve_tangents: Option<[Vec3; 2]>,
 }
 impl CueRay {
     pub const OFF: Self = Self {
@@ -24,6 +27,7 @@ impl CueRay {
         tint: [0.0; 3],
         strength: 0.0,
         width: 0.0,
+        curve_tangents: None,
     };
 }
 
@@ -83,7 +87,12 @@ pub(super) fn spawn(
         } else {
             TILE as f32
         };
-        [(tile + 0.5) / w, v, (tile + TILE as f32 - 0.5) / w, 1.0 - v]
+        let sync_slot = (LASER_COUNT..LASER_COUNT + BEAT_RAY_COUNT).contains(&i);
+        // Sync slots can become adjoining quads. Sample a constant atlas
+        // row to prevent the texture's end taper from repeating at every join.
+        // Straight sync hits get their fade in vertex alpha instead.
+        let (v0, v1) = if sync_slot { (0.18, 0.18) } else { (v, 1.0 - v) };
+        [(tile + 0.5) / w, v0, (tile + TILE as f32 - 0.5) / w, v1]
     });
     let mesh = meshes.add(quad_mesh(&rects));
     crate::vertex_stream::register(&mesh);
@@ -129,6 +138,19 @@ pub(super) fn choreograph(
     let bass = music.instruments.bass.clamp(0.0, 1.0);
     let hi = music.hand.eq_high_k().clamp(0.0, 1.25);
     let is_drop = stage == Show::Drop;
+    let local = music.beat_total.rem_euclid(4.0) - 2.0;
+    let figure = if is_drop && !music.resuming_view && (0.0..2.0).contains(&local) {
+        match bar {
+            2 => Some(Figure::Iris),
+            6 => Some(Figure::Wave),
+            _ => None,
+        }
+    } else {
+        None
+    };
+    if let Some(figure) = figure {
+        draw_figure(&mut rays[..BEAT_RAY_COUNT], figure, local, field, accent, master * hi, kick);
+    } else {
     for (i, ray) in rays[..BEAT_RAY_COUNT].iter_mut().enumerate() {
         let pair = i / 2;
         let side = if i % 2 == 0 { -1.0 } else { 1.0 };
@@ -171,7 +193,9 @@ pub(super) fn choreograph(
             tint: [tint.red + 0.12, tint.green + 0.12, tint.blue + 0.12],
             strength,
             width: if is_drop { 0.30 } else { 0.25 },
+            curve_tangents: None,
         };
+    }
     }
     if skip_washes {
         return rays;
@@ -222,12 +246,82 @@ pub(super) fn choreograph(
             } else {
                 2.0 + 0.5 * f
             },
+            curve_tangents: None,
         };
     }
     rays
 }
 
+#[derive(Clone, Copy)]
+enum Figure {
+    Iris,
+    Wave,
+}
+
+// A screen-style light graphic in the virtual scene, not rays from a
+// physical emitter. Two strokes share the twelve straight-sync slots.
+fn draw_figure(
+    rays: &mut [CueRay], figure: Figure, local: f32, field: [f32; 3], accent: [f32; 3],
+    master: f32, kick: f32,
+) {
+    const SEGMENTS: usize = BEAT_RAY_COUNT / 2;
+    let envelope = smooth01(0.04, 0.25, local) * (1.0 - smooth01(1.62, 1.98, local));
+    let strength = (0.61 + 0.30 * kick) * envelope * master;
+    if strength <= 0.017 {
+        return;
+    }
+    let span = 23.0 + 3.0 * envelope;
+    let drift = (local * PI).sin() * 0.20;
+    for (rail, pair) in rays.chunks_exact_mut(SEGMENTS).enumerate() {
+        let sign = if rail == 0 { 1.0 } else { -1.0 };
+        let tint = emissive(mix(field, accent, if rail == 0 { 0.76 } else { 0.25 }), 2.7);
+        let nodes: [(Vec3, Vec3); SEGMENTS + 1] = std::array::from_fn(|i| {
+            let part = i as f32 / SEGMENTS as f32;
+            let x = (part * 2.0 - 1.0) * span;
+            let (height, dydt) = match figure {
+                Figure::Iris => {
+                    let (s, c) = (PI * part).sin_cos();
+                    let amplitude = if rail == 0 { 9.4 } else { -6.2 };
+                    (amplitude * s, amplitude * PI * c)
+                }
+                Figure::Wave => {
+                    let (s, c) = (2.0 * PI * part - local * PI * 0.92).sin_cos();
+                    (4.8 * s + sign * 2.2, 9.6 * PI * c)
+                }
+            };
+            (
+                Vec3::new(x, 24.0 + height + envelope * 1.2, -9.0 + x * drift + rail as f32 * 0.14),
+                Vec3::new(2.0 * span, dydt, 2.0 * span * drift),
+            )
+        });
+        for (i, ray) in pair.iter_mut().enumerate() {
+            let (origin, from) = nodes[i];
+            let (end, to) = nodes[i + 1];
+            *ray = CueRay {
+                origin, end,
+                tint: [tint.red + 0.24, tint.green + 0.24, tint.blue + 0.24],
+                strength,
+                width: 0.36,
+                curve_tangents: Some([from, to]),
+            };
+        }
+    }
+}
+fn view_side(tangent: Vec3, position: Vec3, view: Vec3) -> Vec3 {
+    let side = tangent.cross(view - position);
+    if side.length_squared() < 1e-6 {
+        tangent.cross(if tangent.y.abs() > tangent.x.abs() { Vec3::X } else { Vec3::Y })
+            .normalize_or_zero()
+    } else {
+        side.normalize_or_zero()
+    }
+}
 fn corners(ray: CueRay, view: Vec3, wide: bool) -> [Vec3; 4] {
+    if let Some([from, to]) = ray.curve_tangents {
+        let start = view_side(from, ray.origin, view) * ray.width;
+        let end = view_side(to, ray.end, view) * ray.width;
+        return [ray.origin - start, ray.origin + start, ray.end + end, ray.end - end];
+    }
     let dir = (ray.end - ray.origin).normalize_or_zero();
     let mut side = dir.cross(view - ray.origin);
     // When viewed almost down the beam axis choose a non-degenerate basis.
@@ -266,6 +360,7 @@ pub(super) fn draw_ribbons(
             tint: [rgba[0], rgba[1], rgba[2]],
             strength: rgba[3],
             width: 0.28,
+            curve_tangents: None,
         });
     let rays = lasers.chain(rig.beat_lights).map(|ray| {
         if ray.tint.into_iter().fold(0.0, f32::max) * ray.strength > 0.002 {
@@ -279,7 +374,7 @@ pub(super) fn draw_ribbons(
     let now = time.elapsed_secs();
     if *qa_on && now >= *next {
         *next = now + 0.12;
-        let mut counts = [0; 3];
+        let mut counts = [0; 5];
         for (i, ray) in rays.clone().enumerate() {
             if ray.strength > 0.0 {
                 counts[if i < LASER_COUNT {
@@ -289,6 +384,12 @@ pub(super) fn draw_ribbons(
                 } else {
                     2
                 }] += 1;
+                if i < 18 && rig.vertical_lasers {
+                    counts[3] += 1;
+                }
+                if ray.curve_tangents.is_some() {
+                    counts[4] += 1;
+                }
             }
         }
         report(counts);
@@ -321,19 +422,27 @@ pub(super) fn draw_ribbons(
                 ray.strength.clamp(0.0, 1.0),
             ],
         );
+        if (LASER_COUNT..LASER_COUNT + BEAT_RAY_COUNT).contains(&slot)
+            && ray.curve_tangents.is_none()
+        {
+            // Approximate the straight beam's optical falloff in the
+            // existing vertices; curved strips keep matching alpha at joins.
+            color[slot * 4 + 2][3] *= 0.12;
+            color[slot * 4 + 3][3] *= 0.12;
+        }
     }
     set_vis(&mut vis, Visibility::Inherited);
 }
 
 #[cfg(target_arch = "wasm32")]
-fn report(counts: [u32; 3]) {
+fn report(counts: [u32; 5]) {
     #[wasm_bindgen::prelude::wasm_bindgen]
     extern "C" {
         #[wasm_bindgen(js_namespace = window, js_name = __festivalTestLighting)]
-        fn test_lighting(base: u32, sync: u32, washes: u32);
+        fn test_lighting(base: u32, sync: u32, washes: u32, vertical: u32, curve: u32);
     }
-    test_lighting(counts[0], counts[1], counts[2]);
+    test_lighting(counts[0], counts[1], counts[2], counts[3], counts[4]);
 }
 
 #[cfg(not(target_arch = "wasm32"))]
-fn report(_: [u32; 3]) {}
+fn report(_: [u32; 5]) {}

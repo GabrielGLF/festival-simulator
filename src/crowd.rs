@@ -15,7 +15,10 @@ use std::f32::consts::{PI, TAU};
 pub const CROWD_COUNT: usize = 5000;
 const PHASES: usize = 8;
 const ARRIVALS: usize = 4;
-const PHONE_BANDS: usize = 12;
+const PHONE_CHUNKS: usize = PHASES;
+// Selection is stratified in depth with stable independent random offsets.
+// Caps protect both readability and transparent fill.
+const PHONE_ZONE_CAPS: [usize; 3] = [90, 130, 90];
 struct Rng(u64);
 impl Rng {
     fn next(&mut self) -> u64 {
@@ -60,7 +63,6 @@ struct Chunk {
     phase: usize,
     arrival: usize,
     kind: u8,
-    band: usize,
 }
 #[derive(Resource)]
 struct CrowdMats {
@@ -274,17 +276,31 @@ fn atlas_image() -> Image {
                 let top_w = 0.25 + 0.75 * ((v - 0.70) / 0.30).clamp(0.0, 1.0);
                 shade = 0.04 + 0.04 * v + 0.80 * rim * top_w;
             } else if col == 4 {
-                let q = (p - Vec2::new(0.5, 0.5)).abs();
-                let rect = (q.x - 0.09).max(q.y - 0.18);
-                alpha = ((0.015 - rect) / 0.04).clamp(0.0, 1.0);
-                let halo = (1.0 - (p - Vec2::new(0.5, 0.5)).length() / 0.5).clamp(0.0, 1.0);
-                alpha = alpha.max(halo * halo * 0.02);
-                shade = 1.0;
+                // One small rounded chassis + camera preview. Texture mips
+                // naturally merge the screen into a pinprick at wide angles.
+                let q = (p - Vec2::splat(0.5)).abs();
+                let corner = (q - Vec2::new(0.40, 0.43)).max(Vec2::ZERO);
+                let bezel = corner.length() - 0.043;
+                alpha = ((0.012 - bezel) / 0.024).clamp(0.0, 1.0);
+                let glass = (q.x - 0.370).max(q.y - 0.402);
+                let active = ((0.009 - glass) / 0.02).clamp(0.0, 1.0);
+                let diagonal = (v - (u * 0.25 + 0.33)).abs() < 0.060;
+                let os_strip = v < 0.15 || v > 0.85;
+                let preview = if os_strip { 0.48 } else if diagonal { 0.88 } else { 0.79 };
+                let shutter = (p - Vec2::new(0.50, 0.155)).length() < 0.046;
+                let notch = q.x < 0.105 && (0.864..0.895).contains(&v);
+                shade = 0.065 + 0.87 * active * if notch { 0.24 } else if shutter { 1.0 } else { preview };
             } else if col == 5 {
                 let d = ellipse(p, Vec2::new(0.5, 0.5), Vec2::new(0.46, 0.34));
                 alpha = ((0.014 - d) / 0.028).clamp(0.0, 1.0);
                 let rim = (1.0 - (d.abs() / 0.030)).clamp(0.0, 1.0).powf(1.5);
                 shade = 0.03 + 0.035 * (1.0 - (p - Vec2::new(0.5, 0.5)).length()) + 0.30 * rim;
+            } else if col == 6 {
+                // Only the nearest handsets need their holder's silhouette.
+                let r = 0.29 - 0.14 * v;
+                let arm = (u - 0.5).abs() - r;
+                alpha = ((0.016 - arm) / 0.035).clamp(0.0, 1.0);
+                shade = 0.36 + 0.24 * v;
             }
             if eclipse && (row == 0 || col < 4 || col == 5) {
                 shade = (shade * 1.65 + 0.14).min(1.);
@@ -479,6 +495,63 @@ const TINTS: &[[f32; 3]] = &[
     [0.175, 0.165, 0.165],
     [0.16, 0.165, 0.17],
 ];
+fn add_phone(
+    batch: &mut Builder,
+    spectator: Vec3,
+    body_width: f32,
+    height: f32,
+    rng: &mut Rng,
+    counts: &mut [usize; 3],
+    foreground: bool,
+) {
+    let zone = if spectator.z >= 25.0 { 0 } else if spectator.z >= -1.0 { 1 } else { 2 };
+    let p = if foreground { 0.23 } else { [0.13, 0.088, 0.10][zone] };
+    if rng.f32() >= p || counts[zone] >= PHONE_ZONE_CAPS[zone] {
+        return;
+    }
+    counts[zone] += 1;
+    let side = if rng.f32() < 0.5 { -1.0 } else { 1.0 };
+    let portrait = rng.f32() < 0.78;
+    let held_high = rng.f32() < 0.66;
+    let pc = spectator + Vec3::new(
+        side * body_width * rng.range(0.22, 0.36),
+        height * if held_high { rng.range(0.96, 1.12) } else { rng.range(0.78, 0.93) },
+        rng.range(-0.22, -0.12),
+    );
+    // About the size of a phone. The slight far boost counters tiny
+    // projected footprints without rendering large balloons of glow.
+    let k = rng.range(0.89, 1.09) * [1.0, 1.12, 1.23][zone];
+    let turn = Quat::from_rotation_y(rng.range(-1.13, 1.13))
+        * Quat::from_rotation_x(rng.range(-0.31, 0.09))
+        * Quat::from_rotation_z(rng.range(-0.22, 0.22) + if portrait { 0.0 } else { side * PI * 0.5 });
+    let x = turn * Vec3::X * (0.039 * k);
+    let y = turn * Vec3::Y * (0.075 * k);
+    let normal = turn * Vec3::Z;
+    let rgb = match rng.pick(9) {
+        0 => [0.78, 0.88, 1.0],
+        1 => [0.72, 0.92, 1.0],
+        2 => [1.0, 0.87, 0.71],
+        3 => [1.0, 0.94, 0.84],
+        _ => [0.94, 0.96, 1.0],
+    };
+    let peak = rng.range(0.55, 0.96) * [1.0, 0.94, 0.89][zone];
+    if zone == 0 {
+        let shoulder = spectator + Vec3::new(side * body_width * 0.17, height * 0.75, pc.z - spectator.z);
+        let grip = pc - Vec3::Y * 0.040 + Vec3::Z * 0.004;
+        let across = Vec3::new(grip.y - shoulder.y, shoulder.x - grip.x, 0.0)
+            .normalize_or_zero() * (height * 0.047);
+        // The arm is part of the same near handset batch, not another entity.
+        batch.quad(
+            [shoulder - across, shoulder + across, grip + across, grip - across],
+            Vec3::Z, (6, 1), [0.43, 0.35, 0.33, 0.82],
+        );
+    }
+    batch.quad(
+        [pc - x - y, pc + x - y, pc + x + y, pc - x + y],
+        normal, (4, 1), [rgb[0], rgb[1], rgb[2], peak],
+    );
+}
+
 fn spawn_crowd(
     mut commands: Commands,
     mut meshes: ResMut<Assets<Mesh>>,
@@ -508,10 +581,10 @@ fn spawn_crowd(
         unlit: true,
         ..default()
     });
-    let phones_mats: Vec<Handle<StandardMaterial>> = (0..PHONE_BANDS)
+    let phones_mats: Vec<Handle<StandardMaterial>> = (0..PHONE_CHUNKS)
         .map(|_| {
             materials.add(StandardMaterial {
-                base_color: Color::srgba(0.88, 0.86, 0.82, 0.0),
+                base_color: Color::srgba(1.0, 1.0, 1.0, 0.0),
                 base_color_texture: Some(atlas.clone()),
                 alpha_mode: AlphaMode::Blend,
                 cull_mode: None,
@@ -531,7 +604,9 @@ fn spawn_crowd(
     let mut body: [[Vec<BodyCard>; ARRIVALS]; PHASES] =
         std::array::from_fn(|_| std::array::from_fn(|_| Vec::new()));
     let mut arms: Vec<Builder> = (0..PHASES).map(|_| Builder::default()).collect();
-    let mut phones: Vec<Builder> = (0..PHONE_BANDS).map(|_| Builder::default()).collect();
+    let mut phones: Vec<Builder> = (0..PHONE_CHUNKS).map(|_| Builder::default()).collect();
+    let mut phone_rng = Rng(0x5048_4F4E_4553_2026);
+    let mut phone_counts = [0usize; 3];
     let mut placed = 0usize;
     let mut guard = 0usize;
     while placed < count && guard < count * 30 {
@@ -603,34 +678,13 @@ fn spawn_crowd(
                 [0.08, 0.70, 0.92, 1.0],
             );
         }
+        // Preserve the established location/arrival sequence in the primary
+        // crowd RNG; the handset design has its own independent stream.
         if rng.f32() < 0.09 {
-            let band = (((x + 22.0) / 44.0) * PHONE_BANDS as f32) as usize;
-            let band = band.min(PHONE_BANDS - 1);
-            let pc = c + Vec3::new(rng.range(0.25, 0.45), h * rng.range(1.02, 1.16), -0.05);
-            let s = rng.range(0.020, 0.032);
-            let pa = rng.range(0.30, 0.85);
-            phones[band].quad(
-                [
-                    pc + Vec3::new(-s, -s, 0.0),
-                    pc + Vec3::new(s, -s, 0.0),
-                    pc + Vec3::new(s, s, 0.0),
-                    pc + Vec3::new(-s, s, 0.0),
-                ],
-                Vec3::Z,
-                (4, 1),
-                [1.0, 1.0, 1.0, pa],
-            );
-            phones[band].quad(
-                [
-                    pc + Vec3::new(0.0, -s, s),
-                    pc + Vec3::new(0.0, -s, -s),
-                    pc + Vec3::new(0.0, s, -s),
-                    pc + Vec3::new(0.0, s, s),
-                ],
-                Vec3::X,
-                (4, 1),
-                [1.0, 1.0, 1.0, pa],
-            );
+            for _ in 0..4 { rng.next(); }
+        }
+        if arrival <= 1 {
+            add_phone(&mut phones[phase], c, w, h, &mut phone_rng, &mut phone_counts, false);
         }
         placed += 1;
     }
@@ -665,7 +719,6 @@ fn spawn_crowd(
                     phase,
                     arrival,
                     kind: 0,
-                    band: 0,
                 },
                 Mesh3d(meshes.add(b.finish())),
                 Transform::default(),
@@ -681,26 +734,9 @@ fn spawn_crowd(
                 phase,
                 arrival: usize::MAX,
                 kind: 1,
-                band: 0,
             },
             Mesh3d(meshes.add(b.finish())),
             MeshMaterial3d(arms_mat.clone()),
-            Transform::default(),
-        ));
-    }
-    for (band, b) in phones.into_iter().enumerate() {
-        if b.pos.is_empty() {
-            continue;
-        }
-        commands.spawn((
-            Chunk {
-                phase: band % PHASES,
-                arrival: usize::MAX,
-                kind: 2,
-                band,
-            },
-            Mesh3d(meshes.add(b.finish())),
-            MeshMaterial3d(phones_mats[band].clone()),
             Transform::default(),
         ));
     }
@@ -713,7 +749,10 @@ fn spawn_crowd(
         let h = 1.85 * scale;
         let g = rng.range(0.13, 0.19);
         let tint = [g, g * 0.97, g * 1.02, 1.0];
-        fg[rng.pick(PHASES)].impostor(Vec3::new(x, -0.15, z), h * 0.62, h, rng.pick(8), tint, true);
+        let phase = rng.pick(PHASES);
+        let c = Vec3::new(x, -0.15, z);
+        fg[phase].impostor(c, h * 0.62, h, rng.pick(8), tint, true);
+        add_phone(&mut phones[phase], c, h * 0.62, h, &mut phone_rng, &mut phone_counts, true);
     }
     for side in [-1.0f32, 1.0] {
         for _ in 0..24 {
@@ -733,11 +772,26 @@ fn spawn_crowd(
                 phase,
                 arrival: usize::MAX,
                 kind: 3,
-                band: 0,
             },
             Mesh3d(meshes.add(b.finish())),
             Transform::default(),
         )));
+    }
+    info!("Audience screens (near/mid/far): {:?}; {} motion cohorts", phone_counts, PHONE_CHUNKS);
+    for (phase, b) in phones.into_iter().enumerate() {
+        if b.pos.is_empty() {
+            continue;
+        }
+        commands.spawn((
+            Chunk {
+                phase,
+                arrival: usize::MAX,
+                kind: 2,
+            },
+            Mesh3d(meshes.add(b.finish())),
+            MeshMaterial3d(phones_mats[phase].clone()),
+            Transform::default(),
+        ));
     }
     let haze_tex = images.add({
         let (w, h) = (128u32, 64u32);
@@ -841,13 +895,16 @@ fn update_crowd(
         }
     };
     let phones_target = if silence {
-        0.45
-    } else if st == "BREAKDOWN" || energy < 0.55 || !music.playing {
-        0.38
-    } else if st == "DROP" || st == "HIGH_ENERGY" {
-        0.10
+        0.68
+    } else if !music.playing {
+        0.27
     } else {
-        0.16
+        match st {
+            "BREAKDOWN" => 0.68,
+            "BUILDUP" => 0.42,
+            "DROP" | "HIGH_ENERGY" => 0.25,
+            _ => 0.34 + 0.13 * (1.0 - energy),
+        }
     };
     let k = (dt * 2.4).min(1.0);
     state.hands += (hands_target - state.hands) * k;
@@ -913,17 +970,19 @@ fn update_crowd(
                 mat.base_color = arms;
             }
         }
-        let wave_pos = (music.beat_total / 8.0).fract() * (PHONE_BANDS as f32 + 4.0) - 2.0;
-        for (band, handle) in m.phones.iter().enumerate() {
-            let d = (band as f32 - wave_pos).abs();
-            let wave = (1.0 - d / 3.0).clamp(0.0, 1.0);
-            let a = (want[4] * (0.72 + 0.28 * wave * wave)).clamp(0.0, 1.0);
+        for (phase, handle) in m.phones.iter().enumerate() {
+            let seed = phase as f32;
+            // Spatially scrambled cohorts drift independently, not as a wave
+            // across the crowd. No fast flash or beat-synchronized turning off.
+            let held = (t * (0.35 + 0.042 * seed) + seed * 2.39996).sin();
+            let drift = (t * (0.76 + 0.031 * seed) + seed * 4.03).sin();
+            let a = (want[4] * (0.82 + 0.12 * held + 0.055 * drift)).clamp(0.0, 1.0);
             if materials
                 .get(handle)
-                .is_some_and(|mat| (a - mat.base_color.alpha()).abs() > 0.004)
+                .is_some_and(|mat| (a - mat.base_color.alpha()).abs() > 0.006)
             {
-                if let Some(mut mat) = materials.get_mut(handle) {
-                    mat.base_color = Color::srgba(0.88, 0.86, 0.82, a);
+                if let Some(mat) = crate::material_stream::animated_uniform_extra_mut(&mut materials, handle) {
+                    mat.base_color = Color::srgba(1.0, 1.0, 1.0, a);
                 }
             }
         }

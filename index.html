@@ -158,8 +158,8 @@
   // Keep explicit numeric QA fixtures for testing controls and effects.
   const qa = new URLSearchParams(location.search).get('qa') || '';
   window.__festivalQa = qa === '1' || qa.startsWith('1,') ? qa : '';
-  window.__festivalTestLighting = function (base, sync, washes) {
-    window.__festivalLighting = {base, sync, washes};
+  window.__festivalTestLighting = function (base, sync, washes, vertical, curve) {
+    window.__festivalLighting = {base, sync, washes, vertical, curve};
   };
   // Calibracao fina de sincronia (teclas [ ] 0 no jogo), persistida.
   window.__festivalOffsetGet = function () {
