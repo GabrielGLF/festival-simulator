@@ -153,7 +153,18 @@
 <script>
   // Parametro ?qa= da URL, lido pelo jogo.
   window.__festivalQa = (function () {
-    try { return new URLSearchParams(location.search).get('qa') || ''; }
+    try {
+      const url = new URL(location.href);
+      const qa = url.searchParams.get('qa');
+      const link = document.getElementById('look-switch');
+      const eclipse = url.searchParams.get('look') === 'eclipse';
+      if (qa) { link.hidden = true; return qa; }
+      if (eclipse) url.searchParams.delete('look');
+      else url.searchParams.set('look', 'eclipse');
+      link.href = url.href;
+      link.textContent = eclipse ? 'Voltar ao show original' : 'Abrir palco Eclipse';
+      return eclipse ? 'eclipse' : '';
+    }
     catch (e) { return ''; }
   })();
   // Calibracao fina de sincronia (teclas [ ] 0 no jogo), persistida.

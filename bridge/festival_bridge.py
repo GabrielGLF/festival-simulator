@@ -78,7 +78,7 @@ FORCE_DEMO = os.environ.get("FESTIVAL_FORCE_DEMO", "") == "1"
 NO_AUDIO = os.environ.get("FESTIVAL_NO_AUDIO", "") == "1"
 NO_PIP = os.environ.get("FESTIVAL_NO_PIP", "") == "1"
 PROTOCOL_VERSION = 3
-BRIDGE_VERSION = "0.13.1"
+BRIDGE_VERSION = "0.14.0"
 UPDATE_URL = ("https://raw.githubusercontent.com/GabrielGLF/"
    "festival-simulator/main/bridge/festival_bridge.py")
 DEMO_BPM = 126.0
@@ -1428,7 +1428,20 @@ def analyze_samples(samples, rate, bpm, anchor_beat, anchor_time_s):
    seg = samples[i * hop:(i + 1) * hop:4]
    rms.append(math.sqrt(sum(v * v for v in seg)
         / max(1, len(seg))))
-  low = list(rms)
+  # Sem NumPy, separar grave do RMS total. Dois polos em cascata
+  # após remoção de DC. Estado contínuo entre janelas de 1/4 de beat.
+  result["bass_filter"] = 1
+  dc = first = second = 0.0
+  hp = 1.0 - math.exp(-2 * math.pi * 20 / rate)
+  lp = 1.0 - math.exp(-2 * math.pi * 155 / rate)
+  for i in range(n_frames):
+   power = 0.0
+   for sample in samples[i * hop:(i + 1) * hop]:
+    dc += hp * (sample - dc)
+    first += lp * (sample - dc - first)
+    second += lp * (first - second)
+    power += second * second
+   low.append(math.sqrt(power / hop))
  p90_rms = _percentile(sorted(rms), 0.90)
  p90_low = _percentile(sorted(low), 0.90)
  if p90_rms < 0.01:
@@ -1610,7 +1623,8 @@ class TrackAnalyzer:
    if isinstance(stored, dict):
     self._cache = {tuple(k.split("|")): v
        for k, v in stored.items()
-       if isinstance(v, dict)}
+       if isinstance(v, dict) and (not v.get("low_estimated", True)
+          or v.get("bass_filter") == 1)}
   except Exception:
    self._cache = {}
  @staticmethod
@@ -1940,6 +1954,21 @@ class MusicState:
   self.metadata_refresh = threading.Event()
   self.payload_json = "{}"
   self.payload_seq = -1
+  self.frames = threading.Condition(self.lock)
+  self.frame_id = 0
+  self.sse_frame = b""
+ def publish_locked(self):
+  # Um pacote por tick para todos os clientes, sem fila por conexão.
+  self.payload_json = json.dumps(self.data, separators=(",", ":"))
+  self.payload_seq = self.data["event_seq"]
+  self.sse_frame = ("data: " + self.payload_json + "\n\n").encode("utf-8")
+  self.frame_id += 1
+  self.frames.notify_all()
+ def next_frame(self, previous, timeout=10.0):
+  with self.frames:
+   if not self.frames.wait_for(lambda: self.frame_id != previous, timeout):
+    return previous, b": heartbeat\n\n"
+   return self.frame_id, self.sse_frame
  def snapshot(self):
   with self.lock:
    return copy.deepcopy(self.data)
@@ -2997,8 +3026,7 @@ def fusion_thread():
      "deck": deck,
      "log_file": os.path.basename(_diag_log_path()),
     })
-   STATE.payload_json = json.dumps(STATE.data)
-   STATE.payload_seq = STATE.data["event_seq"]
+   STATE.publish_locked()
   time.sleep(max(0.0, 1.0 / 30.0 - (time.time() - now)))
 class Handler(BaseHTTPRequestHandler):
  protocol_version = "HTTP/1.1"
@@ -3035,24 +3063,13 @@ class Handler(BaseHTTPRequestHandler):
   self.send_header("Connection", "keep-alive")
   self.send_header("X-Accel-Buffering", "no")
   self.end_headers()
-  last_seq = -1
-  last_send = 0.0
-  last_heartbeat = time.time()
+  cursor = 0
   try:
+   self.connection.settimeout(5.0)
    while True:
-    payload_json, seq = STATE.snapshot_json()
-    now = time.time()
-    if seq != last_seq or now - last_send >= 1.0 / 30.0:
-     payload = "data: %s\n\n" % payload_json
-     self.wfile.write(payload.encode("utf-8"))
-     self.wfile.flush()
-     last_seq = seq
-     last_send = now
-    if now - last_heartbeat >= 10.0:
-     self.wfile.write(b": heartbeat\n\n")
-     self.wfile.flush()
-     last_heartbeat = now
-    time.sleep(0.02)
+    cursor, frame = STATE.next_frame(cursor)
+    self.wfile.write(frame)
+    self.wfile.flush()
   except (BrokenPipeError, ConnectionResetError, OSError):
    pass
  def do_GET(self):
