@@ -1556,6 +1556,16 @@ fn light_director(
 ) {
     let dt = time.delta_secs().min(0.05);
     let now = time.elapsed_secs();
+    if music.resuming_view {
+        // A tab that missed the original cue should not catch up by showing
+        // a delayed strobe, fire or impact, especially in a tight booth shot.
+        show.strobe_until_beat = -1000.0;
+        show.flame_until_beat = -1000.0;
+        show.co2_until_beat = -1000.0;
+        show.impact_beat = -1000.0;
+        show.pending_confetti = false;
+        show.pending_fireworks = false;
+    }
     let energy = (music.festival_energy / 100.0).clamp(0.0, 1.0);
     let ek = if energy > show.smooth_energy {
         dt * 14.0
@@ -1697,6 +1707,7 @@ fn light_director(
         0.0
     };
     if music.fired(CueKind::PhraseBoundary)
+        && !music.resuming_view
         && !music.silence
         && energy > 0.72
         && music.beat_total > show.co2_cooldown_until_beat
