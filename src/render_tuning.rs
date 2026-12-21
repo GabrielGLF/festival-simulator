@@ -11,6 +11,7 @@ pub struct Settings {
     pub skip_blackhole: bool,
     pub freeze_particles: bool,
     pub skip_volumes: bool,
+    pub skip_new_lighting: bool,
 }
 
 impl Settings {
@@ -26,6 +27,7 @@ impl Settings {
                 "no-bh" => options.skip_blackhole = true,
                 "freeze-bh" => options.freeze_particles = true,
                 "no-vol" => options.skip_volumes = true,
+                "no-cue-rig" => options.skip_new_lighting = true,
                 _ => {}
             }
         }
@@ -84,5 +86,7 @@ mod tests {
         let o = Settings::parse("fxaa,freeze-bh,no-vol,unknown");
         assert!(o.fxaa && o.msaa_off && o.freeze_particles && o.skip_volumes && !o.skip_blackhole);
         assert!(!Settings::parse("aaoff").fxaa);
+        assert!(Settings::parse("no-cue-rig").skip_new_lighting);
+        assert!(!Settings::parse("no-vol").skip_new_lighting);
     }
 }

@@ -26,7 +26,7 @@ de pessoas, não removemos luzes e não mudamos o Bridge.
 | `perfil=fiel&aa=fxaa` | Isola a suavização, mantém a resolução. |
 | `isolar=buraco` | Oculta somente o buraco negro, para teste. |
 | `isolar=particulas` | Congela somente a simulação das partículas do buraco negro, sem apagar as geometrias. |
-| `isolar=volumes` | Oculta cones locais e seus acessórios de poeira, para teste. Não retira o leque no céu nem a iluminação do piso. |
+| `isolar=volumes` | Oculta cones locais e os novos projetores, para teste. Não retira o leque no céu nem a iluminação do piso. |
 | `crowd=off` | Teste separado sem plateia. |
 | `backend=webgpu` / `backend=webgl2` | Fixar o renderizador durante o A/B. |
 
