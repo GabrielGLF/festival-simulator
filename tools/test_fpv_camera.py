@@ -45,6 +45,18 @@ with sync_playwright() as playwright:
     # No QA override: music reaches the director as real Bridge-shaped JSON,
     # and the build holds the flight through the transition into the drop.
     page, errors = open_view()
+    # Pin safely before starting the timed replay. Restarting a running
+    # fixture at a lower beat can leave the player's local clock ahead.
+    page.evaluate("""() => {
+        window.__festivalMusicJson = JSON.stringify({
+            protocol_version: 2, source: 'VirtualDJ', signal_quality: 'LIVE',
+            timestamp: Date.now() / 1000, bpm: 120, playing: false,
+            beat_number: 60, beat_phase: 0.5, musical_state: 'IDLE',
+            drop_detected: false, festival_energy: 0
+        });
+        window.__festivalMusicSeq++;
+    }""")
+    page.wait_for_function("window.__festivalLastHud?.playing === false", timeout=15_000)
     page.evaluate("""() => {
         const t0 = performance.now();
         const update = () => {
