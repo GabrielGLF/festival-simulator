@@ -547,3 +547,30 @@ saturado por momento coerente entre telão/LEDs/feixes/lasers/
 asas, acento de contraste +3 na roda. Big Room gira a roda
 inteira (vermelho, laranja, magenta, roxo, azul, ciano, verde,
 dourado). Dentro de 800/300; FPS real é o D no PC do Gabriel.
+
+## 21. Fase 31 — remodelação completa (prancheta Sculta)
+
+Palco (A: reference.rs/mainstage.rs), parque (B: park.rs) e
+entorno (C: scenery.rs) remodelados desenhando cada prop na
+Sculta (GPL-3.0, só prancheta em tools/sculta-*/; geometria
+traduzida p/ primitivas Batch/meshkit, sem .glb no jogo),
+mais o line array principal remodelado antes. Deltas
+declarados pelas frentes: line array -14 draws/+42k tri;
+A +1 draw/+49k tri; B +1 draw/+55k tri; C +6 draws/+105k
+tri. Líquido: -6 draws, +251k triângulos sobre a última
+medição real do D do Gabriel (Fase 20/21: ~539 draws, 226
+transparentes, ~1.800 entidades) = ~533 draws estimados,
+transparentes sem delta declarado (~226), entidades na
+mesma ordem (~1,8 mil, props fundidos em Batch). Medicao
+real no QA integrado (diagnostico D, groove hero cam17,
+SwiftShader): 1.448 entidades, ~547 draws, 189
+transparentes — abaixo do estimado e dos tetos; pico de
+drop pode variar. Tetos:
+800 draws / 300 transparentes / 1,5M tri / 4.000 entidades
+— dentro, com a ressalva de que draws/tri são soma de
+deltas declarados sobre medição antiga, não medição nova.
+Wasm local 36.065.747 bytes (+115.228 sobre os 35.950.519
+publicados da v0.30.0; line array local era 35.953.708).
+Nada publicado nesta fase: pacote v0.31.0 preparado local.
+FPS real continua sendo o número do D no PC do Gabriel
+(RTX 5060) — sem promessa de 60.
