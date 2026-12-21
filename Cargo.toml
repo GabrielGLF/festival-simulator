@@ -32,6 +32,7 @@ bevy = { version = "=0.20.1", default-features = false, features = [
     "bevy_render",
     "bevy_core_pipeline",
     "bevy_post_process",
+    "bevy_anti_alias",
     "bevy_pbr",
     "bevy_shader",
     "tonemapping_luts",
