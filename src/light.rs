@@ -2114,7 +2114,14 @@ fn beams_and_lasers(
     };
     let master = show.master;
     let impact = show.impact;
-    let beam_k = beam_k * master * (1.0 + 1.0 * impact);
+    let tuning = crate::render_tuning::settings();
+    let signature_motif = if tuning.skip_new_lighting {
+        None
+    } else {
+        light_batch::signature(st, &music, &show)
+    };
+    let moving_wash_k = light_batch::moving_wash_gain(signature_motif);
+    let beam_k = beam_k * master * (1.0 + impact) * moving_wash_k;
     let (field, accent) = field_colors(&show, &music, st);
     let rate = rate * preset.beam_rate;
     let flip = if st == Show::Drop {
@@ -2387,11 +2394,7 @@ fn beams_and_lasers(
     };
     let env = env_floor + (1.0 - env_floor) * kick.powf(1.3);
     let hat_k = 1.0 + 0.14 * (hat_i - 0.30);
-    let motif_gain = if crate::render_tuning::settings().skip_new_lighting {
-        1.0
-    } else {
-        light_batch::base_signature_gain(st, &music, &show)
-    };
+    let motif_gain = light_batch::base_signature_gain(signature_motif);
     let laser_k = laser_k
         * motif_gain
         * preset.laser_k
@@ -2475,7 +2478,7 @@ fn beams_and_lasers(
         laser_state[idx] = (c, k, pos, dir);
     }
     rig.laser_state = laser_state;
-    rig.beat_lights = if crate::render_tuning::settings().skip_new_lighting {
+    rig.beat_lights = if tuning.skip_new_lighting {
         [light_batch::CueRay::OFF; light_batch::EXTRA_COUNT]
     } else {
         light_batch::choreograph(
@@ -2484,7 +2487,8 @@ fn beams_and_lasers(
             &show,
             field,
             accent,
-            crate::render_tuning::settings().skip_volumes,
+            tuning.skip_volumes,
+            signature_motif,
         )
     };
     for idx in 0..light_batch::WASH_COUNT {

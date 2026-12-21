@@ -99,13 +99,35 @@ pub(super) fn signature(stage: Show, music: &Music, show: &LightShow) -> Option<
     }
 }
 
-pub(super) fn base_signature_gain(stage: Show, music: &Music, show: &LightShow) -> f32 {
-    match signature(stage, music, show) {
-        Some(Signature::Grid) => 0.27,
-        Some(Signature::Canopy) => 0.52,
-        Some(Signature::Arch) => 0.66,
+pub(super) fn base_signature_gain(motif: Option<Signature>) -> f32 {
+    match motif {
+        Some(Signature::Grid) => 0.18,
+        Some(Signature::Canopy) => 0.38,
+        Some(Signature::Arch) => 0.56,
         Some(Signature::Hold) => 0.30,
-        _ => 1.0,
+        Some(Signature::Fan) => 0.82,
+        None => 1.0,
+    }
+}
+
+pub(super) fn moving_wash_gain(motif: Option<Signature>) -> f32 {
+    match motif {
+        Some(Signature::Fan) => 0.82,
+        Some(Signature::Canopy) => 0.54,
+        Some(Signature::Grid) => 0.50,
+        Some(Signature::Arch) => 0.64,
+        Some(Signature::Hold) => 0.52,
+        None => 1.0,
+    }
+}
+
+fn floor_wash_gain(motif: Option<Signature>, pair: usize) -> f32 {
+    match motif {
+        Some(Signature::Fan) if matches!(pair, 1 | 3) => 0.73,
+        Some(Signature::Fan) => 0.0,
+        Some(Signature::Canopy | Signature::Grid | Signature::Arch) if pair == 3 => 0.49,
+        Some(Signature::Canopy | Signature::Grid | Signature::Arch | Signature::Hold) => 0.0,
+        None => 1.0,
     }
 }
 
@@ -197,6 +219,7 @@ pub(super) fn choreograph(
     field: [f32; 3],
     accent: [f32; 3],
     skip_washes: bool,
+    signature_motif: Option<Signature>,
 ) -> [CueRay; EXTRA_COUNT] {
     let mut rays = [CueRay::OFF; EXTRA_COUNT];
     if !music.playing || music.silence || music.silence_stage >= 2 || show.master < 0.01 {
@@ -217,7 +240,7 @@ pub(super) fn choreograph(
     let hi = music.hand.eq_high_k().clamp(0.0, 1.25);
     let is_drop = stage == Show::Drop;
     let local = music.beat_total.rem_euclid(4.0) - 2.0;
-    if let Some(motif) = signature(stage, music, show) {
+    if let Some(motif) = signature_motif {
         // The richest local beats articulate geometry, not stronger strobes.
         let audio = music.audio_detail.as_ref();
         let texture_gain = audio.map_or(1.0, |detail| {
@@ -315,7 +338,8 @@ pub(super) fn choreograph(
             Show::Drop if pair % 2 == beat % 2 => 0.30 + kick * 0.58,
             Show::Drop => 0.19,
             _ => 0.0,
-        } * master;
+        } * master
+            * floor_wash_gain(signature_motif, pair);
         if strength < 0.017 {
             continue;
         }
@@ -364,7 +388,7 @@ fn draw_signature(
     // architectural cold light, with warm cross-rails only in the grid.
     const CYAN: [f32; 3] = [0.21, 1.52, 2.65];
     const ICE: [f32; 3] = [0.76, 1.56, 2.48];
-    const GOLD: [f32; 3] = [2.34, 1.43, 0.39];
+    const GOLD: [f32; 3] = [2.08, 1.30, 0.38];
     let palette = mix(field, accent, 0.47);
     let violet = (palette[0] * 0.75 + palette[2] - palette[1]).clamp(0.0, 1.0);
     let cool = mix(CYAN, [0.95, 0.88, 2.65], violet * 0.35);
@@ -400,8 +424,8 @@ fn draw_signature(
                 if i < 2 {
                     // One quiet X-oriented plane per wing, entirely above
                     // crowd heads; its width and haze taper cost one quad.
-                    *ray = shape(origin, Vec3::new(side * 31.0, height, 52.0), cool,
-                        gain * (0.075 + 0.035 * spread) * stable, 13.0 + 7.5 * spread,
+                    *ray = shape(origin, Vec3::new(side * 23.5, height, 47.0), cool,
+                        gain * (0.098 + 0.035 * spread) * stable, 11.0 + 5.5 * spread,
                         Profile::Sheet);
                 } else {
                     let spoke = (i / 2 - 1) as f32 / 3.0;
@@ -668,6 +692,18 @@ mod tests {
         assert_eq!(drop_signature(11.0, 0.9), None);
         assert_eq!(drop_signature(13.0, 0.9), Some(Signature::Arch));
         assert_eq!(drop_signature(20.0, 0.9), None);
+    }
+
+    #[test]
+    fn foreground_washes_leave_space_for_each_motif() {
+        let count = |motif| (0..4).filter(|&pair| floor_wash_gain(motif, pair) > 0.0).count();
+        assert_eq!(count(None), 4);
+        assert_eq!(count(Some(Signature::Fan)), 2);
+        for motif in [Signature::Grid, Signature::Canopy, Signature::Arch] {
+            assert_eq!(count(Some(motif)), 1);
+            assert!(moving_wash_gain(Some(motif)) < 0.7);
+        }
+        assert_eq!(count(Some(Signature::Hold)), 0);
     }
 
     #[test]
