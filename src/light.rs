@@ -369,7 +369,7 @@ const LASER_POSITIONS: [Vec3; LASER_COUNT] = [
     Vec3::new(-41.0, 26.4, -28.2),
     Vec3::new(41.0, 26.4, -28.2),
     Vec3::new(-50.0, 20.4, -28.2),
-    Vec3::new(70.0, 20.4, -28.2),
+    Vec3::new(50.0, 20.4, -28.2),
     Vec3::new(-56.0, 25.8, -28.4),
     Vec3::new(56.0, 25.8, -28.4),
     Vec3::new(-34.0, 35.2, -29.0),
@@ -1770,40 +1770,61 @@ fn laser_segment(st: Show) -> (f32, f32, &'static [LaserPattern]) {
     use LaserPattern::*;
     match st {
         Show::Idle => (32.0, 2.0, &[Scan, Fan]),
-        Show::Low => (16.0, 1.0, &[Scan, Fan, Sweep, Fan]),
-        Show::Breakdown => (16.0, 1.0, &[Scan, Fan, Scan, Tunnel]),
-        Show::Groove => (16.0, 0.5, &[Fan, Parallel, Sweep, Fan]),
+        Show::Low => (16.0, 1.0, &[Scan, Parallel]),
+        Show::Breakdown => (16.0, 1.0, &[Parallel, Fan, Scan, Fan]),
+        Show::Groove => (8.0, 0.72, &[Parallel, Fan, CrossX, Sweep]),
         Show::Buildup => (
-            4.0,
-            0.35,
-            &[Fan, Parallel, Vertical, Tunnel, Fan, Wave, Vertical, Parallel],
+            4.0, 0.50,
+            &[Fan, Parallel, Vertical, CrossX, Fan, Vertical, CrossX, Vertical],
         ),
-        Show::High => (8.0, 0.5, &[Fan, Fan, Wave, Sweep, Vertical, Parallel]),
-        Show::Drop => (
-            4.0,
-            0.35,
-            &[Parallel, Fan, Fan, Sweep, Tunnel, Wave, Parallel, Fan],
-        ),
+        Show::High => (8.0, 0.60, &[Fan, Parallel, CrossX, Tunnel, Wave, Sweep]),
+        Show::Drop => (4.0, 0.50, &[Fan, CrossX, Parallel, Wave, Fan, CrossX, Parallel, Fan]),
     }
 }
-fn laser_pairs(st: Show, seg: i64, pat: LaserPattern) -> usize {
-    let _ = (pat, seg);
+fn laser_pairs(st: Show, pat: LaserPattern) -> usize {
     match st {
-        Show::Idle | Show::Low => 2,
-        Show::Breakdown => 3,
-        Show::Groove => 2,
-        Show::Buildup => 2,
-        Show::High => 2,
-        Show::Drop => 3,
+        Show::Idle | Show::Low => 1,
+        Show::Breakdown => 2,
+        Show::Groove => if pat == LaserPattern::Fan { 3 } else { 2 },
+        Show::Buildup => if pat == LaserPattern::Vertical { 4 } else { 3 },
+        Show::High => 4,
+        Show::Drop => 4,
     }
 }
-fn laser_pair_active(pairs: usize, pair: usize) -> bool {
+fn laser_pair_active(pairs: usize, pair: usize, seg: i64) -> bool {
+    // Each index is a mirrored pair. Leave a readable gap above the booth.
     match pairs {
-        3 => matches!(pair, 0 | 4 | 8),
-        4 => matches!(pair, 0 | 3 | 5 | 8),
-        5 => pair % 2 == 0,
-        6 => matches!(pair, 0 | 2 | 3 | 5 | 6 | 8),
-        _ => true,
+        1 => pair == if seg.rem_euclid(2) == 0 { 2 } else { 6 },
+        2 => matches!(pair, 1 | 5),
+        3 => matches!(pair, 0 | 3 | 6),
+        _ => matches!(pair, 0 | 2 | 4 | 6),
+    }
+}
+#[cfg(test)]
+mod laser_base_tests {
+    use super::*;
+    #[test]
+    fn base_pair_budget_is_exact_for_each_segment() {
+        for pairs in 1..=4 {
+            for segment in -4..=6 {
+                assert_eq!(
+                    (0..9).filter(|&p| laser_pair_active(pairs, p, segment)).count(),
+                    pairs,
+                );
+            }
+        }
+    }
+
+    #[test]
+    fn front_lasers_are_anchored_in_mirrored_pairs() {
+        for i in 0..9 {
+            let a = LASER_POSITIONS[i];
+            let b = LASER_POSITIONS[17 - i];
+            assert_eq!(a, Vec3::new(-b.x, b.y, b.z));
+        }
+        for pair in LASER_POSITIONS[18..].chunks_exact(2) {
+            assert_eq!(pair[0], Vec3::new(-pair[1].x, pair[1].y, pair[1].z));
+        }
     }
 }
 fn laser_period(pat: LaserPattern, st: Show) -> f32 {
@@ -1856,8 +1877,8 @@ fn laser_pattern_figure(
     let dir = if seg.rem_euclid(4) >= 2 { -1.0 } else { 1.0 };
     let (width_var, zbase, beat_env) = pre;
     let period = laser_period(pat, st);
-    let pairs = laser_pairs(st, seg, pat);
-    let mut gate = if laser_pair_active(pairs, pair) {
+    let pairs = laser_pairs(st, pat);
+    let mut gate = if laser_pair_active(pairs, pair, seg) {
         1.0
     } else {
         0.0
@@ -1865,34 +1886,34 @@ fn laser_pattern_figure(
     let mut pulse = 1.0;
     let target = match pat {
         Fan => {
-            let open = 0.5 + 0.5 * (local / period * PI * 2.0).cos();
-            let w = (3.0 + (34.0 * amp * width_var - 3.0) * open) * u;
+            let open = smooth01(0.0, period.max(1.0), local.max(0.0));
+            let shoulder = 18.0 + 12.0 * open;
+            let spread = (16.0 + 18.0 * open) * amp * width_var;
             Vec3::new(
-                w,
-                9.0 + (1.7 - 9.0) * open,
-                2.0 + (zbase + u.abs() * 4.0 - 2.0) * open,
+                u.signum() * shoulder + u * spread,
+                26.5 + 9.0 * open + 7.0 * u.abs(),
+                zbase + 22.0,
             )
         }
         Sweep => {
             let off = dir * 13.0 * amp * (local / period * PI * 2.0).cos();
             Vec3::new(
-                u * 18.0 * amp * width_var + off,
-                2.2 + (1.0 - u.abs()) * 2.0,
-                zbase + u.abs() * 3.0,
+                u.signum() * 11.5 + u * 29.0 * amp * width_var + off,
+                18.5 + (1.0 - u.abs()) * 5.0,
+                zbase + 24.0 + u.abs() * 4.0,
             )
         }
         Vertical => {
             // Paired ribbons travel together, lifting the fan above the roof
             // and bringing it back down instead of only panning sideways.
-            let phase = (local / period - pair as f32 * 0.031) * 2.0 * PI;
-            let lift = (0.5 - 0.5 * phase.cos()).clamp(0.0, 1.0);
-            let stagger = (1.0 - u.abs()) * 3.0;
-            gate *= 0.90;
-            pulse = 0.76 + 0.24 * beat_env;
+            let lift = smooth01(0.0, period.max(1.0), local - pair as f32 * 0.065);
+            let stagger = (1.0 - u.abs()) * 4.0;
+            gate *= 0.88;
+            pulse = 0.82 + 0.18 * beat_env;
             Vec3::new(
-                u * (14.0 + 8.0 * lift) * width_var,
-                2.0 + (38.0 + 6.0 * energy) * lift + stagger,
-                zbase + 11.0 - lift * 3.0,
+                u.signum() * 10.0 + u * (21.0 + 8.0 * lift) * width_var,
+                15.5 + (32.0 + 6.0 * energy) * lift + stagger,
+                zbase + 29.0 - lift * 3.0,
             )
         }
         Tunnel => {
@@ -1906,33 +1927,23 @@ fn laser_pattern_figure(
             let th =
                 idx as f32 / 18.0 * PI * 2.0 + dir * (local / period) * PI * 2.0 + seg as f32 * 0.7;
             let (sin_th, cos_th) = th.sin_cos();
-            Vec3::new(cos_th * r * 1.35, 8.5 + sin_th * r * 0.62, zbase + 4.0)
+            Vec3::new(cos_th * r * 1.75, 29.0 + sin_th * r * 0.55, zbase + 25.0)
         }
         CrossX => {
             let w = 24.0 * amp * width_var * (0.72 + 0.28 * (local / period * PI * 2.0).cos());
             Vec3::new(
-                -u * w,
-                1.7 + (1.0 - u.abs()) * 3.5,
-                zbase + (1.0 - u.abs()) * 6.0 - u.abs() * 2.0,
+                -u * (w + 30.0),
+                34.0 + (1.0 - u.abs()) * 8.0,
+                zbase + 23.0 + (1.0 - u.abs()) * 6.0,
             )
         }
         Parallel => {
-            let floor_p = match st {
-                Show::Drop => 0.38,
-                Show::High | Show::Buildup => 0.50,
-                _ => 0.65,
-            };
-            pulse = floor_p + (1.0 - floor_p) * beat_env.powf(1.4);
-            if matches!(st, Show::Drop | Show::High) {
-                let beat = local.floor() as i64;
-                if (pair as i64 + beat).rem_euclid(2) == 1 {
-                    pulse *= 0.55;
-                }
-            }
+            let floor_p = if st == Show::Drop { 0.69 } else { 0.78 };
+            pulse = floor_p + (1.0 - floor_p) * beat_env;
             Vec3::new(
-                u * 22.0 * amp * width_var + dir * 2.0 * (local / period * PI * 2.0).sin(),
-                2.0,
-                zbase + 4.0,
+                u * 36.0 + dir * 0.8 * (local / period * PI * 2.0).sin(),
+                20.5 + 4.5 * u.abs(),
+                zbase + 33.0,
             )
         }
         Wave => {
@@ -1940,14 +1951,14 @@ fn laser_pattern_figure(
             let (sin_w, cos_w) = w.sin_cos();
             pulse = 0.80 + 0.30 * sin_w.max(0.0);
             Vec3::new(
-                u * 21.0 * amp * width_var + dir * 5.0 * amp * sin_w,
-                2.5 + 1.8 * cos_w,
-                zbase + 2.0,
+                u.signum() * 10.0 + u * 29.0 * amp * width_var + dir * 4.0 * amp * sin_w,
+                28.0 + 6.0 * cos_w,
+                zbase + 24.0,
             )
         }
         Scan => {
             let off = dir * 16.0 * (local / period * PI * 2.0).cos();
-            Vec3::new(u * 9.0 * width_var + off, 2.4, zbase + 6.0)
+            Vec3::new(u.signum() * 17.0 + u * 15.0 * width_var + 0.45 * off, 17.0, zbase + 24.0)
         }
     };
     LaserFigure {
@@ -2078,7 +2089,13 @@ fn beams_and_lasers(
     let energy = show.smooth_energy;
     let preset = &PRESETS[show.preset];
     let kick = kick_env(&music);
-    let rig_k = if music.silence { 0.0 } else { 1.0 };
+    let rig_k = if music.silence || music.silence_stage >= 2 {
+        0.0
+    } else if music.audio_detail.as_ref().is_some_and(|audio| audio.silence) {
+        0.62
+    } else {
+        1.0
+    };
     let kick_i = music.instruments.kick;
     let hat_i = music.instruments.hat;
     let (rate, spread, depth, sweep_amp, beam_k) = match st {
@@ -2340,13 +2357,20 @@ fn beams_and_lasers(
     let (laser_k, env_floor) = match st {
         Show::Idle => (0.16, 0.88),
         Show::Low => (0.26, 0.85),
-        Show::Breakdown => (0.44, 0.82),
-        Show::Groove => (0.70, 0.68),
-        Show::Buildup => (0.52 + energy * 0.48, 0.72 - energy * 0.22),
-        Show::High => (0.92, 0.58),
-        Show::Drop => (0.78, 0.50),
+        Show::Breakdown => (0.38, 0.86),
+        Show::Groove => (0.73, 0.79),
+        Show::Buildup => (0.60 + energy * 0.38, 0.82 - energy * 0.14),
+        Show::High => (0.88, 0.70),
+        Show::Drop => (0.98, 0.66),
     };
-    let laser_mt = if music.playing { mt } else { t * 0.30 };
+    let since_impact = mt - show.impact_beat;
+    let laser_mt = if !music.playing {
+        t * 0.30
+    } else if st == Show::Drop && (0.0..32.0).contains(&since_impact) {
+        since_impact
+    } else {
+        mt
+    };
     let (seg_len, _, patterns) = laser_segment(st);
     let laser_seg = (laser_mt / seg_len).floor() as i64;
     rig.vertical_lasers = music.playing
@@ -2363,7 +2387,13 @@ fn beams_and_lasers(
     };
     let env = env_floor + (1.0 - env_floor) * kick.powf(1.3);
     let hat_k = 1.0 + 0.14 * (hat_i - 0.30);
+    let motif_gain = if crate::render_tuning::settings().skip_new_lighting {
+        1.0
+    } else {
+        light_batch::base_signature_gain(st, &music, &show)
+    };
     let laser_k = laser_k
+        * motif_gain
         * preset.laser_k
         * master
         * (1.0 + 0.7 * impact)
@@ -2372,6 +2402,10 @@ fn beams_and_lasers(
         * (0.90 + 0.25 * kick_i)
         * hat_k
         * music.hand.eq_high_k();
+    // Keep the existing color story; cool near-white highlights make thin
+    // lines readable without turning the entire wash white.
+    let laser_field = mix(field, [0.22, 0.59, 0.84], 0.15);
+    let laser_edge = mix(accent, [0.74, 0.88, 1.0], 0.28);
     let mut laser_state: [([f32; 3], f32, Vec3, Vec3); LASER_COUNT] =
         [([0.0; 3], 0.0, Vec3::ZERO, Vec3::NEG_Y); LASER_COUNT];
     let laser_local = laser_mt - laser_seg as f32 * seg_len;
@@ -2400,7 +2434,10 @@ fn beams_and_lasers(
         };
         let mut target = fig.target;
         if show.pre_drop > 0.0 {
-            target = target.lerp(Vec3::new(u * 3.0, 7.0, 4.0), show.pre_drop * 0.85);
+            target = target.lerp(
+                Vec3::new(u * 8.5, 36.0, 26.0),
+                show.pre_drop * 0.58,
+            );
         }
         let mut target = target;
         let mut fig_gate = fig.gate;
@@ -2420,11 +2457,11 @@ fn beams_and_lasers(
             _ => 0.0,
         };
         let c = mix(
-            field,
-            accent,
-            (music.hand.gradient(u) * 0.8 + accent_k).clamp(0.0, 1.0),
+            laser_field,
+            laser_edge,
+            (0.20 + music.hand.gradient(u) * 0.34 + accent_k * 0.40).clamp(0.0, 1.0),
         );
-        let bank_k = if idx < 18 { 1.0 } else { 0.38 };
+        let bank_k = if idx < 18 { 1.0 } else { 0.25 };
         let k = laser_k * rig_k * fig_gate * fig.pulse * bank_k;
         let ks = soft_k(k);
         let kn = ks.clamp(0.0, 1.4);
