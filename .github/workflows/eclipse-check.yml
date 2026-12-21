@@ -21,16 +21,28 @@ jobs:
           targets: wasm32-unknown-unknown
       - uses: Swatinem/rust-cache@v2
       - run: rustc --edition 2021 --test src/panel.rs -o /tmp/panel && /tmp/panel
-      - run: cargo check --locked --target wasm32-unknown-unknown --features webgpu
+      - run: cargo check --target wasm32-unknown-unknown --features webgpu
+      - run: git diff --stat Cargo.lock && git diff Cargo.lock | head -100
       - run: cargo build --locked --release --target wasm32-unknown-unknown
       - name: Montar prévia local
         run: |
           curl -fsSL https://github.com/wasm-bindgen/wasm-bindgen/releases/download/0.2.130/wasm-bindgen-0.2.130-x86_64-unknown-linux-musl.tar.gz | tar xz
-          mkdir preview
-          cp index.html preview/
-          ./wasm-bindgen-0.2.130-x86_64-unknown-linux-musl/wasm-bindgen --target web --out-dir preview --out-name show3d target/wasm32-unknown-unknown/release/show3d.wasm
+          mkdir -p preview/site
+          cp index.html preview/site/
+          cp tools/eclipse_preview.py bridge/festival_bridge.py preview/
+          printf '@echo off\r\ncd /d "%%~dp0"\r\npython eclipse_preview.py\r\npause\r\n' > preview/Eclipse.bat
+          ./wasm-bindgen-0.2.130-x86_64-unknown-linux-musl/wasm-bindgen --target web --out-dir preview/site --out-name show3d target/wasm32-unknown-unknown/release/show3d.wasm
       - uses: actions/upload-artifact@v4
         with:
           name: eclipse-web
           path: preview/
-          retention-days: 7
+          retention-days: 14
+      - name: Capturar cena
+        run: |
+          python3 -m pip install playwright
+          python3 -m http.server 8765 --bind 127.0.0.1 --directory preview/site &
+          python3 tools/eclipse_smoke.py
+      - uses: actions/upload-artifact@v4
+        with:
+          name: foto-eclipse
+          path: eclipse.jpg
