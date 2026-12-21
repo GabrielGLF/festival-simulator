@@ -295,7 +295,7 @@ explode em revelação; drones ativos enviesam p/ planos abertos
 que enquadram o enxame. Corte só em fronteira de compasso ou
 evento estrutural, voo com easing medido em beats, sem filtro de
 câmera. Manual soberano: **C** alterna diretor/manual, **V**
-troca o plano na hora e pausa o diretor por 8 compassos. QA:
+troca o plano na hora e pausa o diretor por 8 compassos; **F** chama o voo FPV. QA:
 `?qa=1,state=buildup,cam=6` (6 pista baixa, 8 crane, 11 aéreo
 calmo, 12 frontal aberto, 13 lateral dos drones, 14 celulares).
 Fase anterior: **Fase 15 — show de drones virtuais** (ideia do

@@ -7,7 +7,7 @@ Para o VirtualDJ, ative o NetworkControlPlugin na porta 8080. Sem sinal, há mod
 ## Show
 
 - H mostra ou esconde o HUD. O Festival tem um único palco: o original.
-- O show abre com o diretor de câmera automático. C alterna entre automático e manual, e V troca o plano. As teclas 1–4 mantêm os presets de movimento. Paletas rotativas e os 18 programas do telão acompanham a música.
+- O show abre com o diretor de câmera automático. C alterna entre automático e manual, V troca o plano e F chama o voo FPV. As teclas 1–4 mantêm os presets de movimento. Paletas rotativas e os 18 programas do telão acompanham a música.
 - G aciona drones e P abre o painel. Use [ e ] para ajustar a sincronia, 0 para zerar e A para aplicar a sugestão automática.
 - D mostra o diagnóstico. Para comparar renderizadores, use ?backend=webgl2 ou ?backend=webgpu na mesma janela. Remova backend para voltar à seleção automática. A escolha forçada desliga a recuperação automática.
 

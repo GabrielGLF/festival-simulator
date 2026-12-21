@@ -124,7 +124,7 @@
   <div class="auto" id="hud-auto" style="display:none"></div>
   <div class="src" id="hud-extra"></div>
   <div class="src" id="hud-offset"></div>
-  <div class="src" style="opacity:.55">teclas 1-4 preset · C diretor/manual · V plano · <b>G</b> show de drones · <b>P</b> painel dos drones · <b>H</b> esconde/mostra HUD<br>
+  <div class="src" style="opacity:.55">teclas 1-4 preset · C diretor/manual · V plano · <b>F</b> voo FPV · <b>G</b> show de drones · <b>P</b> painel dos drones · <b>H</b> esconde/mostra HUD<br>
   <b>D</b> diagnóstico · luz antes do kick? <b>]</b> atrasa · depois? <b>[</b> adianta · <b>0</b> zera · <b>A</b> aplica sincronia automática</div>
 </div>
 <button id="hud-toggle" type="button" aria-pressed="false"
@@ -517,7 +517,7 @@
       status('Padrão restaurado, aplicado e salvo.');
     });
     // abrir/fechar: tecla P, Esc, botao. Digitar no painel nao
-    // dispara as teclas do jogo (G/H/C/V...).
+    // dispara as teclas do jogo (G/H/C/V/F...).
     function toggle(open) {
       panel.classList.toggle('open', open);
       if (open) { render(); drawCanvas(); }
