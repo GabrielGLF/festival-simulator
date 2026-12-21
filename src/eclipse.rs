@@ -24,7 +24,7 @@ pub fn colors(m: &Music) -> ([f32; 3], [f32; 3]) {
 }
 
 // Arcos espelhados em coordenadas da grade. Uma senoide por coluna,
-// independentemente da altura. Linha zero corresponde à base do painel.
+// independentemente da altura. Linha zero corresponde ao topo do painel.
 pub fn arches(m: &Music, t: f32, cols: usize, rows: usize, grid: &mut Vec<[f32; 3]>) {
     grid.resize(cols * rows, [0.; 3]);
     let kick = m.instruments.kick.clamp(0., 1.);
@@ -35,12 +35,12 @@ pub fn arches(m: &Music, t: f32, cols: usize, rows: usize, grid: &mut Vec<[f32; 
         let u = (x as f32 + 0.5) / cols as f32;
         let r = (2. * u - 1.).abs();
         let arc = (PI * r).sin();
-        let crest = 0.085 + arc * (0.73 + 0.04 * wave + 0.1 * kick);
-        let inner = 0.045 + arc * (0.39 + 0.1 * bass);
+        let crest = 0.055 + arc * (0.69 + 0.04 * wave + 0.1 * kick);
+        let inner = 0.035 + arc * (0.36 + 0.1 * bass);
         let sweep = 1. - ((r - phase * 0.25).rem_euclid(1.) - 0.5).abs() * 2.;
         let gain = 0.72 + 0.23 * sweep + 0.22 * kick;
         for y in 0..rows {
-            let v = (y as f32 + 0.5) / rows as f32;
+            let v = 1.0 - (y as f32 + 0.5) / rows as f32;
             let d = (v - crest).abs();
             let core = (1. - d * 22.).max(0.);
             let gold = (1. - (v - inner).abs() * 18.).max(0.);

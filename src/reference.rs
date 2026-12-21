@@ -5,7 +5,7 @@ fn reflection_mask() -> Image {
         let u = (x as f32 + 0.5) / 256.0;
         let v = y as f32 / 511.0;
         let ripple = (noise(u*7.,v*135.,137)-0.5)*0.042;
-        let wet = 0.24+0.76*noise(u*16.,v*72.,139);
+        let wet = (0.24+0.76*noise(u*16.,v*72.,139)) * (0.28+0.72*hash(x/12,y,149));
         let d = (u-0.5+ripple).abs();
         let line = |center:f32, width:f32| 1.0/(1.0+((d-center)/width).powi(2));
         let edge = line(0.42,0.014);
