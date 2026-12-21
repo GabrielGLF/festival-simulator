@@ -91,7 +91,7 @@ with serve(fixture, '127.0.0.1', 21213) as server:
         page.wait_for_function("document.querySelector('#tt-count').textContent.startsWith('6 ')")
         if args.ui_only:
             slots = contract(page)
-            assert len(slots)==6 and sum(x['kind']=='gift' for x in slots)==2
+            assert len(slots)==6 and sum(x['kind']=='gift' for x in slots)==3
         else:
             page.wait_for_function("Array.from(document.querySelectorAll('.tt-tag')).some(e => !e.hidden && e.textContent.includes('@demo_'))", timeout=15000)
         assert not connects, 'demo must not open a socket'

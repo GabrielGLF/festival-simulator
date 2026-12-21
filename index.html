@@ -116,6 +116,18 @@
     white-space: nowrap; overflow: hidden; text-overflow: ellipsis;
   }
   .tt-tag[data-kind=gift] { border-color: #ffd784; background: #271b0cf0; color: #fff0c4; }
+  .tt-tag[data-gift-fresh="1"] { overflow: visible; }
+  .tt-tag[data-gift-fresh="1"]::after {
+    content: '✦ PRESENTE'; position: absolute; left: 50%; bottom: calc(100% + 5px);
+    transform: translateX(-50%); padding: 3px 7px; border-radius: 5px;
+    border: 1px solid #ffd78e; background: #3e250e; color: #fff3cc;
+    font-size: 9px; font-weight: 850; letter-spacing: .08em;
+    animation: tt-gift-enter .32s cubic-bezier(.2,.8,.3,1) both;
+  }
+  @keyframes tt-gift-enter { from { opacity: 0; transform: translate(-50%, 6px) scale(.92); } }
+  @media (prefers-reduced-motion: reduce) { .tt-tag[data-gift-fresh="1"]::after { animation: none; } }
+  #tt-cue-state:empty { display: none; }
+  #tt-cue-state { color: #ffd784; }
   #tt-toggle {
     position: fixed; right: 64px; bottom: 12px; z-index: 7; padding: 5px 9px;
     cursor: pointer; border-radius: 999px; border: 1px solid #8884ae7a; background: #0b0523bf; color: #f3eeff;
@@ -593,13 +605,16 @@
 <section id="tt-panel" aria-labelledby="tt-title" hidden>
   <button type="button" id="tt-close" aria-label="Fechar painel TikTok LIVE">✕</button>
   <h2 id="tt-title">Plateia do TikTok LIVE</h2>
-  <p>Quem comentar ou mandar presente ganha um lugar na plateia. Presentes acendem um destaque dourado.</p>
+  <p>Chat entra na plateia. Presentes aparecem perto do NPC; os maiores podem ir pro telão ou virar uma formação dos drones.</p>
   <p>Abra o <a href="https://tikfinity.zerody.one/tiktok/dapi" target="_blank" rel="noopener noreferrer">TikFinity Desktop</a> neste PC e conecte seu canal quando estiver ao vivo.</p>
   <div class="tt-actions">
     <button type="button" id="tt-connect">Conectar ao TikFinity</button>
     <button type="button" id="tt-demo">Testar sem live</button>
   </div>
   <label><input type="checkbox" id="tt-names" checked> Mostrar @ na plateia</label>
+  <label><input type="checkbox" id="tt-show-cues" checked> Presentes no telão e nos drones</label>
+  <label><input type="checkbox" id="tt-screen-comments" checked> Sortear comentários filtrados no telão</label>
+  <p id="tt-cue-state" role="status"></p>
   <p id="tt-status" role="status">Desconectado.</p>
   <p id="tt-count">Ninguém na plateia da live ainda</p>
 </section>
