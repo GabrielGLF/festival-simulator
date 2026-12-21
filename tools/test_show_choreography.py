@@ -14,16 +14,17 @@ args = parser.parse_args()
 if args.shots:
     args.shots.mkdir(parents=True, exist_ok=True)
 
-# Beat 10 is inside the showcase window in the drop, but the same
-# beat must not show curves in the breakdown or blackout.
+# Pin visual motifs independently from the Rust phrase-timing test. The
+# stock runtime still exercises normal groove, drop and blackout states.
 cases = (
-    ("buildup-sweep", "buildup", 9.1, 0, "l.base > 0 && l.vertical > 0 && l.curve === 0"),
-    ("buildup-sweep-return", "buildup", 11.1, 0, "l.base > 0 && l.vertical > 0 && l.curve === 0"),
-    ("drop-curve", "drop", 10.8, 0, "l.curve === 12 && l.sync === 12"),
-    ("drop-wave", "drop", 26.8, 0, "l.curve === 12 && l.sync === 12"),
-    ("drop-straight", "drop", 0.1, 0, "l.sync > 0 && l.curve === 0"),
-    ("breakdown-phones", "breakdown", 10.8, 14, "l.vertical === 0 && l.curve === 0"),
-    ("blackout", "silence", 10.8, 0, "l.base === 0 && l.sync === 0 && l.vertical === 0 && l.curve === 0"),
+    ("buildup-sweep", "buildup", 9.1, 0, None, "l.base > 0 && l.vertical > 0 && l.curve === 0"),
+    ("buildup-rise", "buildup", 11.1, 0, None, "l.base > 0 && l.vertical > 0 && l.curve === 0"),
+    ("drop-fan", "drop", 16.2, 0, "fan", "l.base <= 2 && l.sync === 12 && l.curve === 0"),
+    ("drop-canopy", "drop", 21.2, 2, "canopy", "l.sync === 10 && l.curve === 0"),
+    ("drop-grid", "drop", 24.2, 2, "grid", "l.base === 0 && l.sync === 12 && l.curve === 0"),
+    ("drop-arch", "drop", 28.8, 0, "arch", "l.curve === 12 && l.sync === 12"),
+    ("breakdown-phones", "breakdown", 10.8, 14, None, "l.vertical === 0 && l.curve === 0"),
+    ("blackout", "silence", 10.8, 0, None, "l.base === 0 && l.sync === 0 && l.vertical === 0 && l.curve === 0"),
 )
 
 with sync_playwright() as p:
@@ -31,7 +32,7 @@ with sync_playwright() as p:
     if args.software:
         flags.extend(["--enable-unsafe-swiftshader", "--use-angle=swiftshader"])
     browser = p.chromium.launch(executable_path=args.executable, args=flags)
-    for name, state, beat, cam, assertion in cases:
+    for name, state, beat, cam, motif, assertion in cases:
         page = browser.new_page(viewport={"width": 1280, "height": 720}, device_scale_factor=1)
         errors = []
         page.on("pageerror", lambda error: errors.append(str(error)))
@@ -40,7 +41,10 @@ with sync_playwright() as p:
         ) else None)
         page.route("http://127.0.0.1:5001/**", lambda route: route.abort())
         page.add_init_script("localStorage.setItem('festivalHudHidden','1')")
-        qs = urlencode({"qa": f"1,cam={cam},state={state},beat={beat},lights=1", "backend": args.backend})
+        fixture = f"1,cam={cam},state={state},beat={beat},lights=1"
+        if motif:
+            fixture += f",laser={motif}"
+        qs = urlencode({"qa": fixture, "backend": args.backend})
         page.goto(args.url + ("&" if "?" in args.url else "?") + qs, wait_until="domcontentloaded")
         page.wait_for_selector("#loading", state="detached", timeout=150_000)
         page.wait_for_function(
