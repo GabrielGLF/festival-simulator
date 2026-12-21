@@ -5,7 +5,38 @@ entardecer/noite) que, nas próximas fases, reagirá à música do Gabriel
 no VirtualDJ: público chegando, luzes sincronizadas, hype subindo e
 descendo com o set.
 
-**Estado atual: Fase 30 — telão de festival multicolorido**
+**Estado atual: Fase 31 — remodelação completa com prancheta Sculta**
+(v0.31.0 preparada localmente, ainda NÃO publicada; site segue
+v0.30.0 até o Gabriel aprovar): palco, parque e entorno
+remodelados em três frentes paralelas desenhando cada prop na
+Sculta (modelador 3D em Rust p/ agentes, GPL-3.0 — só prancheta
+de design em `tools/sculta-*/`, nenhum vértice/.glb entra no
+jogo) e traduzindo p/ primitivas Batch/meshkit. Frente A
+(palco, `src/reference.rs`+`src/mainstage.rs`): torre de truss
+com flanges/parafusos/lastro, moldura do telão com gussets/
+motores/cabos, cabine DJ detalhada, pilares cósmicos
+afunilados, barreira de contenção com grade real e escora,
+passarela molhada com guarda-corpo/drenagem. Frente B
+(parque, `src/park.rs`): foguete com anéis/rebites/raceway/
+RCS/boosters + torre de serviço com plataformas/elevador/
+guindaste/braços umbilicais, roda-gigante de aro duplo LED
+com cabines e embarque, montanha-russa de trilho duplo com
+carrinho/estação, torre de observação, fonte em níveis e
+arquibancada. Frente C (entorno, `src/scenery.rs`): delay
+towers com scaffold+line array+subs, tendas pavilhão de
+bar/merch, mastros floodlight telescópicos com gerador,
+gradis mojo com pés/escoras/degrau. Antes, o line array
+principal já tinha sido remodelado assim (módulos curvos com
+woofers legíveis, −14 draws). Regras do Gabriel conferidas
+nas capturas finais `qa/remodelacao-final-*`: palco rígido,
+preto de verdade, campo de cor único por momento, telão
+full-bleed multicolorido, buraco negro estável coroando sem
+tampa, multidão quase preta com celulares discretos, sem
+pirâmide e sem dirigível. Wasm local 36.065.747 bytes
+(+115.228 sobre a v0.30.0 publicada); draws estimados dentro
+dos tetos 800/300 (docs/PERFORMANCE.md §21); FPS real segue
+sendo o número do D no PC do Gabriel (RTX 5060).
+Fase anterior: **Fase 30 — telão de festival multicolorido**
 (pedido do Gabriel: vários formatos/desenhos/animações no telão
 de acordo com a batida e várias cores — a referência vermelha
 era só referência): 18 programas dotted LED full-bleed
