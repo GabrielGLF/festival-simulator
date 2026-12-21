@@ -62,6 +62,29 @@ Pré-requisito: Python instalado (o mesmo que já roda o DJ Remote).
 
 A fonte ativa aparece no HUD do jogo e na página de status do Bridge.
 
+### O que o palco escuta
+
+O VirtualDJ continua fornecendo a posição da batida, o BPM e os cues. A
+captura WASAPI mede o áudio que realmente sai pelo dispositivo de
+reprodução escolhido no Windows. Assim, os efeitos podem acompanhar um
+grave cortado no mixer ou um agudo que entra entre batidas, sem redetectar
+o tempo a cada mudança no som.
+
+As medições detalhadas são **oito bandas** (subgrave 20–60 Hz, grave
+60–150 Hz, médio-grave 150–350 Hz, médio 350–900 Hz, médio-alto
+900–2.200 Hz, presença 2.200–5.000 Hz, brilho 5.000–10.000 Hz e ar
+10.000–18.000 Hz), ataques, nível, silêncio acústico e um contorno de
+16 picos do bloco capturado. O contorno não é uma cópia do áudio, não
+é a forma de onda armazenada pelo VirtualDJ e não separa instrumentos.
+Só os resumos seguem para o navegador. O protocolo mantém os campos
+anteriores e usa `audio_detail: null` quando não há captura recente.
+
+Em [`/music`](http://127.0.0.1:5001/music), confira se `audio_detail`
+aparece e se as bandas mudam ao mexer no EQ. O relógio do VirtualDJ deve
+continuar andando mesmo no silêncio. Se o áudio sair pela controladora
+e o Bridge ouvir outro dispositivo, os dados podem faltar ou refletir
+outros aplicativos. Teste pausando outros sons do computador.
+
 ## Configurações opcionais (variáveis de ambiente)
 
 | Variável | Padrão | Para quê |
@@ -71,6 +94,7 @@ A fonte ativa aparece no HUD do jogo e na página de status do Bridge.
 | `VDJ_PASSWORD` | (vazia) | senha do plugin, se você configurou uma |
 | `FESTIVAL_FORCE_DEMO` | — | `1` força o modo demo |
 | `FESTIVAL_NO_AUDIO` | — | `1` desliga a captura de áudio |
+| `FESTIVAL_AUDIO_DEVICE` | saída padrão do Windows | nome exato da saída WASAPI para ouvir o master |
 | `FESTIVAL_NO_UPDATE` | — | `1` desliga a auto-atualização do Bridge |
 
 Exemplo no Windows (forçar demo para testar):
@@ -86,3 +110,9 @@ Exemplo no Windows (forçar demo para testar):
 - **Porta 5001 ocupada** — outro programa usando a porta; feche-o ou
   rode com `FESTIVAL_BRIDGE_PORT=5002` (e avise o jogo — por enquanto a
   porta do jogo é fixa em 5001).
+- **BPM certo mas as bandas não mudam** — confira o dispositivo por
+  onde sai o master do VirtualDJ. Se for diferente da saída padrão,
+  rode `set "FESTIVAL_AUDIO_DEVICE=Nome exato da saída"` no mesmo CMD
+  antes de iniciar o Bridge. Em `http://127.0.0.1:5001/health`,
+  `audio_detail_available` e `audio_reason` mostram se a captura abriu.
+  Se o nome não casar, o Bridge avisa em vez de ouvir a saída errada.
