@@ -11,6 +11,7 @@ on:
 
 permissions:
   contents: read
+  actions: read
   pages: write
   id-token: write
 
@@ -25,30 +26,68 @@ jobs:
       - name: Checkout
         uses: actions/checkout@v4
 
+        with:
+          fetch-depth: 2
+
+      # Reutilize somente os binários testados do mesmo código Rust.
+      - name: Conferir se a prévia corresponde ao código deste deploy
+        id: check
+        run: |
+          if [ "$(git rev-parse HEAD^)" = "ca4a97c2661df4aadc1d21ad9dfe6e3e8654a548" ] && git diff --quiet HEAD^ HEAD -- src Cargo.toml Cargo.lock .cargo build.rs; then
+            echo "reuse=yes" >> "$GITHUB_OUTPUT"
+          fi
+
+      - name: Obter módulos validados do Eclipse
+        if: steps.check.outputs.reuse == 'yes'
+        id: preview
+        continue-on-error: true
+        uses: actions/download-artifact@v4
+        with:
+          github-token: ${{ github.token }}
+          run-id: 50709143576
+          pattern: wasm-show3d*
+          merge-multiple: true
+          path: modules
+
+      - name: Verificar módulos
+        id: modules
+        run: |
+          for name in show3d show3d_webgpu; do
+            if [ ! -s "modules/$name.js" ] || [ ! -s "modules/${name}_bg.wasm" ]; then
+              echo "compile=yes" >> "$GITHUB_OUTPUT"
+              break
+            fi
+          done
+
       - name: Rust stable + target wasm
+        if: steps.modules.outputs.compile == 'yes'
         uses: dtolnay/rust-toolchain@stable
         with:
           targets: wasm32-unknown-unknown
 
-      - name: Cache de compilação
-        uses: Swatinem/rust-cache@v2
+      - uses: Swatinem/rust-cache@v2
+        if: steps.modules.outputs.compile == 'yes'
 
-      - name: wasm-bindgen CLI (mesma versão do Cargo.lock)
+      - name: Compilar WebGL2 e WebGPU se a prévia não estiver disponível
+        if: steps.modules.outputs.compile == 'yes'
         run: |
-          curl -sL https://github.com/wasm-bindgen/wasm-bindgen/releases/download/0.2.130/wasm-bindgen-0.2.130-x86_64-unknown-linux-musl.tar.gz | tar xz
-          echo "$PWD/wasm-bindgen-0.2.130-x86_64-unknown-linux-musl" >> "$GITHUB_PATH"
+          curl -fsSL https://github.com/wasm-bindgen/wasm-bindgen/releases/download/0.2.130/wasm-bindgen-0.2.130-x86_64-unknown-linux-musl.tar.gz | tar xz
+          for name in show3d show3d_webgpu; do
+            flags=()
+            if [ "$name" = show3d_webgpu ]; then flags=(--features webgpu); fi
+            cargo build --locked --release --target wasm32-unknown-unknown "${flags[@]}"
+            ./wasm-bindgen-0.2.130-x86_64-unknown-linux-musl/wasm-bindgen --target web --out-dir modules --out-name "$name" target/wasm32-unknown-unknown/release/show3d.wasm
+          done
 
-      - name: Compilar para WebAssembly
-        run: cargo build --release --target wasm32-unknown-unknown
-
-      - name: Montar o site
+      - name: Montar o site com URLs por revisão
         run: |
-          mkdir -p _site
-          cp index.html _site/
-          wasm-bindgen --target web --out-dir _site --out-name show3d \
-            target/wasm32-unknown-unknown/release/show3d.wasm
-          rm -f _site/*.d.ts
-          ls -lh _site
+          mkdir -p "_site/$GITHUB_SHA"
+          for name in show3d show3d_webgpu; do
+            cp "modules/$name.js" "modules/${name}_bg.wasm" "_site/$GITHUB_SHA/"
+          done
+          sed "s|\\./show3d|./$GITHUB_SHA/show3d|g" index.html > _site/index.html
+          grep -q "$GITHUB_SHA/show3d_webgpu.js" _site/index.html
+          ls -lh "_site/$GITHUB_SHA/"
 
       - name: Configurar Pages
         uses: actions/configure-pages@v5

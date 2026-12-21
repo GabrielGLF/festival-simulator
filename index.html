@@ -158,9 +158,9 @@
       const url = new URL(location.href);
       const qa = url.searchParams.get('qa');
       const link = document.getElementById('look-switch');
-      const eclipse = url.searchParams.get('look') === 'eclipse';
+      const eclipse = url.searchParams.get('look') !== 'original';
       if (qa) { link.style.display = "none"; return qa; }
-      if (eclipse) url.searchParams.delete('look');
+      if (eclipse) url.searchParams.set('look', 'original');
       else url.searchParams.set('look', 'eclipse');
       link.href = url.href;
       link.textContent = eclipse ? 'Voltar ao show original' : 'Abrir palco Eclipse';
