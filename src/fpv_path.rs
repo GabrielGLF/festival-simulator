@@ -8,7 +8,7 @@ pub(crate) const REVEAL_HOLD_BEATS: f32 = 4.0;
 type Point = [f32; 3];
 
 const BACK: Point = [-14.0, 6.3, 54.0];
-const AT_STAGE: Point = [2.0, 7.0, -12.0];
+const AT_STAGE: Point = [2.0, 7.0, -8.5];
 const CREST: Point = [11.0, 25.0, -2.0];
 const WIDE: Point = [1.0, 43.0, 77.0];
 
@@ -16,7 +16,7 @@ const WIDE: Point = [1.0, 43.0, 77.0];
 // endpoints ease from and to zero; the joins never stop or change direction
 // abruptly. Bézier weights also bound the route's minimum audience clearance.
 const SWEEP: [Point; 4] = [BACK, BACK, [-7.0, 4.4, 3.0], AT_STAGE];
-const LIFT: [Point; 4] = [AT_STAGE, [7.625, 8.625, -21.375], [12.0, 20.0, -14.0], CREST];
+const LIFT: [Point; 4] = [AT_STAGE, [7.625, 8.625, -15.6875], [12.0, 20.0, -14.0], CREST];
 const REVEAL: [Point; 4] = [CREST, [9.4, 33.0, 17.2], WIDE, WIDE];
 
 // Aim through the aisle, then toward the face of the stage. At the elevated
@@ -24,18 +24,18 @@ const REVEAL: [Point; 4] = [CREST, [9.4, 33.0, 17.2], WIDE, WIDE];
 const AIM_SWEEP: [Point; 4] = [
     [0.0, 13.5, -31.0],
     [0.0, 13.5, -31.0],
-    [0.0, 14.0, -31.0],
-    [0.0, 16.5, -33.0],
+    [0.0, 12.6, -31.0],
+    [0.0, 8.2, -31.0],
 ];
 const AIM_LIFT: [Point; 4] = [
-    [0.0, 16.5, -33.0],
-    [0.0, 18.0625, -34.25],
-    [0.0, 16.2, -33.0],
-    [0.0, 15.0, -29.5],
+    [0.0, 8.2, -31.0],
+    [0.0, 5.45, -31.0],
+    [0.0, 18.2, -33.0],
+    [0.0, 17.0, -29.5],
 ];
 const AIM_REVEAL: [Point; 4] = [
-    [0.0, 15.0, -29.5],
-    [0.0, 13.08, -23.9],
+    [0.0, 17.0, -29.5],
+    [0.0, 15.08, -23.9],
     [0.0, 10.0, -20.0],
     [0.0, 10.0, -20.0],
 ];
