@@ -122,6 +122,7 @@
   <div class="track" id="hud-track" style="display:none"></div>
   <div class="next" id="hud-next" style="display:none"></div>
   <div class="auto" id="hud-auto" style="display:none"></div>
+  <a id="look-switch" style="display:inline-block;pointer-events:auto;color:#ffd18c;font-size:12px;margin-top:8px;text-underline-offset:3px" title="Trocar de visual recarrega o palco"></a>
   <div class="src" id="hud-extra"></div>
   <div class="src" id="hud-offset"></div>
   <div class="src" style="opacity:.55">teclas 1-4 preset · C diretor/manual · V plano · <b>G</b> show de drones · <b>P</b> painel dos drones · <b>H</b> esconde/mostra HUD<br>
@@ -158,7 +159,7 @@
       const qa = url.searchParams.get('qa');
       const link = document.getElementById('look-switch');
       const eclipse = url.searchParams.get('look') === 'eclipse';
-      if (qa) { link.hidden = true; return qa; }
+      if (qa) { link.style.display = "none"; return qa; }
       if (eclipse) url.searchParams.delete('look');
       else url.searchParams.set('look', 'eclipse');
       link.href = url.href;
@@ -181,6 +182,8 @@
   // em /music e, sem Bridge, p/ demo interno.
   window.__festivalMusicJson = null;
   window.__festivalMusicSeq = 0;
+  window.__readFestivalSeq = () => window.__festivalMusicSeq;
+  window.__readFestivalJson = () => window.__festivalMusicJson;
   (function () {
     if (typeof EventSource === 'undefined') return;
     var delay = 500, timer = null, es = null;
