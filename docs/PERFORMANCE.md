@@ -586,10 +586,10 @@ Os corpos também são emitidos da frente para trás dentro de cada
 lote (favorece a câmera principal). Não alteramos a quantidade de
 luzes, bloom, MSAA, resolução ou a ponte com o VirtualDJ.
 
-- `?look=eclipse&backend=webgpu`: render do público otimizado.
-- `?look=eclipse&backend=webgpu&crowd=baseline`: render do público com o
+- `?backend=webgpu`: render do público otimizado.
+- `?backend=webgpu&crowd=baseline`: render do público com o
   material original, mesma densidade e qualidade.
-- `?look=eclipse&backend=webgpu&crowd=off`: isolamento do custo da
+- `?backend=webgpu&crowd=off`: isolamento do custo da
   multidão. Não é um preset para jogar. Use `backend=webgl2` para testar
   esse outro renderizador separadamente.
 

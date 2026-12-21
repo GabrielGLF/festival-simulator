@@ -122,7 +122,6 @@
   <div class="track" id="hud-track" style="display:none"></div>
   <div class="next" id="hud-next" style="display:none"></div>
   <div class="auto" id="hud-auto" style="display:none"></div>
-  <a id="look-switch" style="display:inline-block;pointer-events:auto;color:#ffd18c;font-size:12px;margin-top:8px;text-underline-offset:3px" title="Trocar de visual recarrega o palco"></a>
   <div class="src" id="hud-extra"></div>
   <div class="src" id="hud-offset"></div>
   <div class="src" style="opacity:.55">teclas 1-4 preset · C diretor/manual · V plano · <b>G</b> show de drones · <b>P</b> painel dos drones · <b>H</b> esconde/mostra HUD<br>
@@ -155,22 +154,10 @@
   // Comparação sem reduzir a densidade/qualidade: baseline = material anterior.
   // off existe exclusivamente para isolar o custo do público no diagnóstico.
   window.__festivalCrowdMode = new URLSearchParams(location.search).get('crowd') || '';
-  // Parametro ?qa= da URL, lido pelo jogo.
-  window.__festivalQa = (function () {
-    try {
-      const url = new URL(location.href);
-      const qa = url.searchParams.get('qa');
-      const link = document.getElementById('look-switch');
-      const eclipse = url.searchParams.get('look') !== 'original';
-      if (qa) { link.style.display = "none"; return qa; }
-      if (eclipse) url.searchParams.set('look', 'original');
-      else url.searchParams.set('look', 'eclipse');
-      link.href = url.href;
-      link.textContent = eclipse ? 'Voltar ao show original' : 'Abrir palco Eclipse';
-      return eclipse ? 'eclipse' : '';
-    }
-    catch (e) { return ''; }
-  })();
+  // The original show is the only stage. Old look parameters are inert.
+  // Keep explicit numeric QA fixtures for testing controls and effects.
+  const qa = new URLSearchParams(location.search).get('qa') || '';
+  window.__festivalQa = qa === '1' || qa.startsWith('1,') ? qa : '';
   window.__festivalTestLighting = function (base, sync, washes) {
     window.__festivalLighting = {base, sync, washes};
   };

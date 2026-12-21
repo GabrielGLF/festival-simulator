@@ -12,7 +12,7 @@ def main():
     root = Path(__file__).resolve().parent
     handler = partial(SimpleHTTPRequestHandler, directory=str(root / "site"))
     with ThreadingHTTPServer(("127.0.0.1", 0), handler) as server:
-        url = "http://127.0.0.1:%d/?look=eclipse" % server.server_port
+        url = "http://127.0.0.1:%d/" % server.server_port
         env = dict(os.environ, FESTIVAL_NO_UPDATE="1", FESTIVAL_BRIDGE_PORT="5001")
         bridge = subprocess.Popen([sys.executable, str(root / "festival_bridge.py")],
                                   cwd=root, env=env)

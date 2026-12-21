@@ -11,7 +11,8 @@ args = cli.parse_args()
 cases = [
     ("", (640, 360), "msaa"),
     ("perfil=fiel&escala=0.75&aa=fxaa", (640, 360), "msaa"),
-    ("perfil=60", (640, 360), "msaa"),
+    ("perfil=60&look=eclipse&qa=eclipse", (640, 360), "msaa"),
+    ("look=original", (640, 360), "msaa"),
 ]
 with sync_playwright() as p:
     flags = ["--disable-dev-shm-usage"]
@@ -32,12 +33,14 @@ with sync_playwright() as p:
 
         page.on("console", collect)
         page.route("http://127.0.0.1:5001/**", lambda route: route.abort())
-        page.goto(args.url + "?backend=webgl2&look=eclipse&" + query,
+        page.goto(args.url + "?backend=webgl2&" + query,
                   wait_until="domcontentloaded", timeout=120_000)
         page.wait_for_function(
             "([w,h]) => bevy.width === w && bevy.height === h && !!window.__festivalLastHud",
             arg=[w, h], timeout=160_000,
         )
+        assert page.locator("#look-switch").count() == 0
+        assert page.evaluate("window.__festivalQa") == ""
         page.keyboard.press("d")
         # A frame sent from Bevy proves the UI isn't just running an idle
         # browser rAF while the renderer is stopped.
