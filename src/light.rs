@@ -2144,6 +2144,7 @@ fn beams_and_lasers(
         Show::High => (0.20, 8.0),
         Show::Drop => (0.22, 4.0),
     };
+    let beam_density = light_batch::moving_wash_density(signature_motif, beam_density);
     let mut beam_state: [([f32; 3], f32, Vec3, Vec3, u8); 36] =
         [([0.0; 3], 0.0, Vec3::ZERO, Vec3::NEG_Y, 0); 36];
     for (beam, mut tr) in &mut beams {
@@ -2394,9 +2395,7 @@ fn beams_and_lasers(
     };
     let env = env_floor + (1.0 - env_floor) * kick.powf(1.3);
     let hat_k = 1.0 + 0.14 * (hat_i - 0.30);
-    let motif_gain = light_batch::base_signature_gain(signature_motif);
     let laser_k = laser_k
-        * motif_gain
         * preset.laser_k
         * master
         * (1.0 + 0.7 * impact)
@@ -2465,7 +2464,8 @@ fn beams_and_lasers(
             (0.20 + music.hand.gradient(u) * 0.34 + accent_k * 0.40).clamp(0.0, 1.0),
         );
         let bank_k = if idx < 18 { 1.0 } else { 0.25 };
-        let k = laser_k * rig_k * fig_gate * fig.pulse * bank_k;
+        let motif_gain = light_batch::base_signature_gain(signature_motif, pair, idx < 18);
+        let k = laser_k * motif_gain * rig_k * fig_gate * fig.pulse * bank_k;
         let ks = soft_k(k);
         let kn = ks.clamp(0.0, 1.4);
         smooth_state(

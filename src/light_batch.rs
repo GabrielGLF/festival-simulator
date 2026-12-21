@@ -99,14 +99,27 @@ pub(super) fn signature(stage: Show, music: &Music, show: &LightShow) -> Option<
     }
 }
 
-pub(super) fn base_signature_gain(motif: Option<Signature>) -> f32 {
+pub(super) fn base_signature_gain(motif: Option<Signature>, pair: usize, front_bank: bool) -> f32 {
     match motif {
-        Some(Signature::Grid) => 0.18,
+        // The separate signature fan already draws twelve high spokes. Keep
+        // just one symmetrical support pair instead of rendering a second
+        // full fan over the maximum-overdraw opening crane shot.
+        Some(Signature::Fan) if front_bank && pair == 0 => 0.64,
+        Some(Signature::Fan | Signature::Grid) => 0.0,
         Some(Signature::Canopy) => 0.38,
         Some(Signature::Arch) => 0.56,
         Some(Signature::Hold) => 0.30,
-        Some(Signature::Fan) => 0.82,
         None => 1.0,
+    }
+}
+
+pub(super) fn moving_wash_density(motif: Option<Signature>, full: f32) -> f32 {
+    if matches!(motif, Some(Signature::Fan | Signature::Grid)) {
+        // Gate actual broad translucent geometry: lowering alpha alone does
+        // not lower the number of covered pixels.
+        full * 0.60
+    } else {
+        full
     }
 }
 
@@ -704,6 +717,20 @@ mod tests {
             assert!(moving_wash_gain(Some(motif)) < 0.7);
         }
         assert_eq!(count(Some(Signature::Hold)), 0);
+    }
+
+    #[test]
+    fn dense_signatures_replace_instead_of_stacking_foreground_layers() {
+        for pair in 0..9 {
+            assert_eq!(base_signature_gain(Some(Signature::Fan), pair, true) > 0.0, pair == 0);
+            assert_eq!(base_signature_gain(Some(Signature::Fan), pair, false), 0.0);
+            assert_eq!(base_signature_gain(Some(Signature::Grid), pair, true), 0.0);
+            assert_eq!(base_signature_gain(None, pair, true), 1.0);
+        }
+        let full = 0.22;
+        assert!(moving_wash_density(Some(Signature::Fan), full) <= full * 0.61);
+        assert!(moving_wash_density(Some(Signature::Grid), full) <= full * 0.61);
+        assert_eq!(moving_wash_density(None, full), full);
     }
 
     #[test]
