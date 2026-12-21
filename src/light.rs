@@ -1222,13 +1222,16 @@ fn spawn_light_rig(
         Visibility::default(),
         NoFrustumCulling,
     ));
-    for pos in [
-        Vec3::new(-9.0, 6.0, -23.0),
-        Vec3::new(9.0, 6.0, -23.0),
-        Vec3::new(0.0, 7.0, -23.0),
+    // These are warm bounced-light proxies, not the flames' emissive cores.
+    // The fixtures are only a few metres from the deck. An identical
+    // 600k-lumen point source at all three positions clipped the deck and DJ.
+    for (pos, peak_lumens) in [
+        (Vec3::new(-9.0, 6.0, -23.0), 85_000.0),
+        (Vec3::new(9.0, 6.0, -23.0), 85_000.0),
+        (Vec3::new(0.0, 7.0, -23.0), 36_000.0),
     ] {
         commands.spawn((
-            FlameLight,
+            FlameLight { peak_lumens },
             PointLight {
                 color: Color::srgb(1.0, 0.52, 0.18),
                 intensity: 0.0,
@@ -1368,7 +1371,9 @@ const FLAME_RINGS: usize = 7;
 const FLAME_SEG: usize = 10;
 const FLAME_VERTS: usize = FLAME_RINGS * (FLAME_SEG + 1) + 1;
 #[derive(Component)]
-struct FlameLight;
+struct FlameLight {
+    peak_lumens: f32,
+}
 fn co2_cone_write(
     pos: &mut [[f32; 3]],
     color: &mut [[f32; 4]],
@@ -1551,6 +1556,16 @@ fn light_director(
 ) {
     let dt = time.delta_secs().min(0.05);
     let now = time.elapsed_secs();
+    if music.resuming_view {
+        // A tab that missed the original cue should not catch up by showing
+        // a delayed strobe, fire or impact, especially in a tight booth shot.
+        show.strobe_until_beat = -1000.0;
+        show.flame_until_beat = -1000.0;
+        show.co2_until_beat = -1000.0;
+        show.impact_beat = -1000.0;
+        show.pending_confetti = false;
+        show.pending_fireworks = false;
+    }
     let energy = (music.festival_energy / 100.0).clamp(0.0, 1.0);
     let ek = if energy > show.smooth_energy {
         dt * 14.0
@@ -1692,6 +1707,7 @@ fn light_director(
         0.0
     };
     if music.fired(CueKind::PhraseBoundary)
+        && !music.resuming_view
         && !music.silence
         && energy > 0.72
         && music.beat_total > show.co2_cooldown_until_beat
@@ -2834,7 +2850,7 @@ fn fx_particles(
     mut show: ResMut<LightShow>,
     mut rig: ResMut<RigState>,
     mut meshes: ResMut<Assets<Mesh>>,
-    mut flame_lights: Query<&mut PointLight, With<FlameLight>>,
+    mut flame_lights: Query<(&FlameLight, &mut PointLight)>,
 ) {
     let dt = time.delta_secs().min(0.05);
     let t = time.elapsed_secs();
@@ -2918,8 +2934,12 @@ fn fx_particles(
         }
         rig.flame_was_active = flame_active;
     }
-    for mut light in &mut flame_lights {
-        light.intensity = 600_000.0 * flame_env * (1.0 + (t * 17.0).sin() * 0.08);
+    let flame_bounce = flame_env * (1.0 + (t * 17.0).sin() * 0.08);
+    for (source, mut light) in &mut flame_lights {
+        let intensity = source.peak_lumens * flame_bounce;
+        if (light.intensity - intensity).abs() > 0.01 {
+            light.intensity = intensity;
+        }
     }
     if show.pending_confetti {
         show.pending_confetti = false;

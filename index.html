@@ -176,6 +176,23 @@
   window.__festivalMusicJson = null;
   window.__festivalMusicSeq = 0;
   window.__readFestivalSeq = () => window.__festivalMusicSeq;
+  // A browser may suspend rendering while the Bridge keeps playing.
+  // Tell the engine to resync instead of replaying unread show hits.
+  {
+    let hiddenAt = document.hidden ? performance.now() : null;
+    let resumeEpoch = 0;
+    window.__readFestivalResumeEpoch = () => resumeEpoch;
+    document.addEventListener('visibilitychange', () => {
+      if (document.hidden) {
+        hiddenAt = performance.now();
+      } else {
+        if (hiddenAt !== null && performance.now() - hiddenAt >= 250) {
+          resumeEpoch = (resumeEpoch + 1) >>> 0;
+        }
+        hiddenAt = null;
+      }
+    });
+  }
   window.__readFestivalJson = () => window.__festivalMusicJson;
   (function () {
     if (typeof EventSource === 'undefined') return;
