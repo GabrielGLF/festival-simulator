@@ -255,6 +255,13 @@ def parse_time_s(text):
  if unit_s:
   return (True, sign * v)
  return (True, sign * (v / 1000.0 if v >= 1000.0 else v))
+def parse_elapsed_s(text):
+ # get_time 'elapsed' devolve milissegundos inteiros no NetworkControl.
+ # Não interpretar os primeiros 999 ms como centenas de segundos.
+ raw = str(text).strip().strip('"').strip("'").strip()
+ if re.fullmatch(r"[+-]?[0-9]{1,3}", raw):
+  return True, int(raw) / 1000.0
+ return parse_time_s(text)
 def parse_filepath(text):
  pass
  if text is None:
@@ -1708,12 +1715,14 @@ class TrackAnalyzer:
   for seg in result.get("segments") or []:
    sb = grid_offset + seg.get("start_s", 0.0) / beat_dur
    sb = round(sb / 4.0) * 4.0
+   # Segmentos da mesma família já foram unidos na análise.
+   length = max(4.0, seg["end_beat"] - seg["start_beat"])
    segments.append(dict(seg, start_beat=float(sb),
-        end_beat=float(sb + 4.0)))
+        end_beat=float(sb + length)))
   merged = []
   for seg in segments:
    if merged and merged[-1]["kind"] == seg["kind"] and\
-     abs(merged[-1]["end_beat"] - seg["start_beat"]) < 4.01:
+     abs(merged[-1]["end_beat"] - seg["start_beat"]) < 0.01:
     merged[-1]["end_beat"] = seg["end_beat"]
    else:
     merged.append(seg)
@@ -1756,7 +1765,8 @@ class TrackAnalyzer:
     self._save_cache_locked()
    if key == self._current_key:
     self._result = result
-   if deck is not None:
+   # O DJ pode ter trocado de faixa durante a decodificação.
+   if deck is not None and self._by_deck.get(deck, (None,))[0] == key:
     self._by_deck[deck] = (key, result)
  def _retry_after_pip(self, key, path, bpm, anchor_beat,
       anchor_time_s, deck):
@@ -1785,12 +1795,12 @@ class TrackAnalyzer:
       daemon=True).start()
  def current_result(self, deck=None):
   with self._lock:
-   if deck is not None and deck in self._by_deck:
-    return self._by_deck[deck][1]
+   if deck is not None:
+    return self._by_deck.get(deck, (None, None))[1]
    return self._result
  def status(self, deck=None):
   with self._lock:
-   result = self._by_deck.get(deck, (None, self._result))[1]\
+   result = self._by_deck.get(deck, (None, None))[1]\
     if deck is not None else self._result
    deck_key = self._by_deck.get(deck, (None, None))[0]\
     if deck is not None else None
@@ -2213,7 +2223,7 @@ def vdj_slow_thread():
    if is_due("time_elapsed", 3.0):
     for d in (deck, 2 if deck == 1 else 1):
      value, read_ts = client.query(
-      "deck %d get_time 'elapsed'" % d, parse_time_s)
+      "deck %d get_time 'elapsed'" % d, parse_elapsed_s)
      if value is not None:
       with STATE.lock:
        STATE.vdj["decks"][d]["position_s"] = value
