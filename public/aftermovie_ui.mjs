@@ -1,4 +1,4 @@
-import {clipDuration, confirmedDrop, cueFor, keepMoment, canStartMoment, extendForConfirmedDrop, pendingDropCue} from './aftermovie_moments.mjs';
+import {clipDuration, confirmedDrop, cueFor, keepMoment, canStartMoment, extendForConfirmedDrop, pendingDropCue, captureHudFresh} from './aftermovie_moments.mjs';
 import {collect, recorderFor, renderAftermovie} from './aftermovie_export.mjs';
 
 const sheet = document.createElement('link');
@@ -34,6 +34,7 @@ const toggle = $('am-toggle');
 let capture = null, active = null, job = null, finishing = null, busy = false;
 let moments = [], previous = null, epoch = 0, lastCueAt = -Infinity, pendingDropAt = -Infinity, startAt, timer = 0;
 let urls = [];
+let lastHudTick = 0, resyncHud = false;
 
 function panel(open) {
   $('am-panel').hidden = !open;
@@ -118,7 +119,7 @@ async function stopCapture(note = '') {
   busy = true;
   setButtons();
   clearInterval(timer);
-  try { await finishClip(document.hidden); }
+  try { await finishClip(document.hidden || !captureHudFresh(window.__festivalLastHudAt, performance.now(), lastHudTick)); }
   finally {
     stopTracks(stream);
     document.body.classList.remove('am-capture');
@@ -134,9 +135,24 @@ async function stopCapture(note = '') {
 function trackHud() {
   if (!capture || document.hidden) return;
   const hud = window.__festivalLastHud;
-  if (!hud) return;
   const now = performance.now();
+  const fresh = captureHudFresh(window.__festivalLastHudAt, now, lastHudTick);
+  lastHudTick = now;
   try {
+    if (!hud || !fresh) {
+      // Never rank stale energy or a frozen image as a highlight.
+      pendingDropAt = -Infinity;
+      resyncHud = true;
+      if (active) void finishClip(true);
+      return;
+    }
+    if (resyncHud) {
+      // The first fresh sample is a baseline, not a replayed drop edge.
+      previous = hud;
+      resyncHud = false;
+      lastCueAt = -Infinity;
+      return;
+    }
     const live = hud.playing && !hud.silence && !(hud.silence_stage >= 2);
     const edge = confirmedDrop(hud, previous);
     if (!live) pendingDropAt = -Infinity;
@@ -221,6 +237,7 @@ $('am-start').addEventListener('click', async () => {
     panel(false);
     document.body.classList.add('am-capture');
     startAt = performance.now();
+    lastHudTick = startAt; resyncHud = !captureHudFresh(window.__festivalLastHudAt, startAt, startAt);
     timer = setInterval(trackHud, 80);
   } catch (err) {
     stopTracks(display); stopTracks(audio);

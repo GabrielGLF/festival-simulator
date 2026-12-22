@@ -938,3 +938,69 @@ sintaxe do roteiro aprovados. Testes cobrem cor por grupo, pico/alpha,
 resultados escuros sem luz inventada, ataques recentes e ausência de
 cauda. Não há medida RTX/FPS; ambos builds e inspeção visual pendentes.
 Candidata integrada #26, não publicada.
+
+
+### Validação integrada das rodadas 15–17, 19–20, 22–23, 25–26 — 22/12, 19h32 BRT
+
+PR #26 incorporada em main, commit `e6ea6e837470f27cda4a32385a39cef8c43e7433`;
+árvore idêntica à candidata `9f6bc074d4a1c9563c6958945eb68e8a6408f3b1`.
+CI 51178026092 aprovado (105 modelos Rust, 31 Node, 13 contratos,
+Chromium, CPU do pintor, WebGL2 e WebGPU). Artefato 17598256985 conferido
+pelo SHA256. RTX 5060 real, Chrome 159 WebGPU NVIDIA Blackwell, sem fallback,
+1920x1080, em sessão isolada com áudio sintético e sem VirtualDJ real.
+
+28 capturas distintas (10 programas do telão, 6 fogos, 2 público,
+4 feixes e 6 DJ). Inspeção: máscara e fênix centralizadas, fogos
+enquadrados, gesto DJ de braço confirmado em duas câmeras; medidor
+sutil nessa distância, plateia ainda escura em breakdown. Sem erro de runtime.
+Execução 20 s: aérea 58,40 FPS, FPV 60,00 FPS. Repetição all:
+aérea 57,65 FPS, abaixo do limiar de 58; por isso não liberada naquele ponto.
+A/B 30 s: estoque aérea 55,23 FPS (p95 33,3 ms, 1 intervalo >50 ms),
+candidata aérea 59,67 (16,8 ms, 0), FPV incluindo transições 53,80
+(33,3 ms, 0). Controle publicado separado: aérea 59,73 e FPV 59,50.
+Repetição final imediatamente após controle, strict por 30 s:
+**59,999 FPS aérea e 59,999 FPS FPV/transições; p95 16,8 ms e zero
+intervalos >50 ms em ambas**. Comparação indica variação entre
+sessões, não garantia universal de 60 FPS, especialmente com VirtualDJ
+real. Pipeline, resolução e palco preservados. Aprovada após repetição;
+deploy GitHub Pages 51187254229 iniciado.
+
+## Rodada 27 — 22/12/2026, 19h15 BRT — aftermovie sem imagens congeladas
+
+**Motivação:** [Aftermovie oficial EDC 2024](https://www.insomniac.com/video/edc-las-vegas-2024-aftermovie/):
+o destaque deve preservar o momento de verdade, não a tela parada.
+No simulador o HUD transmite cerca de 20 amostras/s, mas o extrator de
+momentos podia continuar usando energia e contagem antigas por tempo
+indefinido caso o render travasse. [MDN MediaRecorder](https://developer.mozilla.org/en-US/docs/Web/API/MediaRecorder/dataavailable_event)
+documenta que os intervalos e callbacks de captura podem sofrer atrasos.
+
+**Mudanças:** verifica monotonicamente a idade do HUD e do próprio
+intervalo de captura, com tolerância de 1,25 s para picos breves.
+Descarta somente o trecho ativo contaminado por congelamento,
+mantendo os trechos anteriores e a sessão de captura. Limpa a pendência
+de drop e reestabelece baseline no primeiro HUD da retomada, sem
+reexibir um drop histórico; a confirmação seguinte pode gravar
+normalmente. Encerramento manual também verifica a atualidade.
+Mantém seleção de três melhores momentos, exportação 1080p, áudio
+opt-in, cooldown e comportamento com silêncio. Nenhum recurso
+adicional de renderização; apenas uma marca temporal do HUD e
+verificação no timer já existente enquanto Aftermovie está ativo.
+
+**Arquivos:** `index.html`, `public/aftermovie_moments.mjs`,
+`public/aftermovie_ui.mjs`, `tests/aftermovie_moments.test.mjs`,
+`tests/test_aftermovie_browser.py`, `.github/workflows/candidate-aftermovie-fresh.yml`.
+**Testes locais:** 32 Node, bootstrap de visibilidade e sintaxe Python
+aprovados. Novo cenário Chromium congela HUD durante trecho com
+mais de 2 s, verifica descarte, não replay do drop durante retomada
+e captura do próximo drop confirmado; saída 1080p com áudio sintético
+será decodificada junto aos cenários anterior normal e drop tardio.
+Ambos builds e Chromium pendentes; sem teste de RTX/VirtualDJ real.
+Candidata isolada, não publicada.
+
+
+**CI da candidata isolada:** 51183976000 aprovado, incluindo Chromium real
+com HUD congelado e retomado, drop tardio e captura normal, exportação
+decodificável em 1920x1080 com áudio sintético; ambos builds aprovados.
+PR #31, revisão `3d6f5c767b8637a154d9c9a744dccd6fe7c8308a`.
+Reintegrada à main visual validada na RTX, sem mudança em Rust,
+com rerun de todos os testes e ambos builds.
