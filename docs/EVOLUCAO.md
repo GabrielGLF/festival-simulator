@@ -588,3 +588,11 @@ duas mensagens, mantém o socket aberto e travado, exige nova conexão
 entregando a terceira mensagem; verifica sequência e exatamente duas
 conexões. A nuvem local não contém Chromium executável, portanto o
 teste fica no CI. Sem conexão ao VirtualDJ ou uso do PC pessoal.
+
+**Verificação 16h15 BRT:** CI 51140161526 aprovou modelos, contrato,
+26 testes Node e bootstrap, mas o Chromium não recebeu as duas mensagens
+iniciais e os builds foram pulados. A fixture agora serve o HTML de teste
+por um servidor HTTP real sem interceptação Playwright, mantendo duas
+origens localhost, exatamente a rota /events, e registra erros/requisições
+e estado inicial em caso de falha. O runtime não foi alterado nesta
+correção de teste. Ainda não publicar; nova execução pendente.
