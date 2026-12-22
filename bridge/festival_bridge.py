@@ -80,7 +80,7 @@ NO_AUDIO = os.environ.get("FESTIVAL_NO_AUDIO", "") == "1"
 AUDIO_DEVICE = os.environ.get("FESTIVAL_AUDIO_DEVICE", "")
 NO_PIP = os.environ.get("FESTIVAL_NO_PIP", "") == "1"
 PROTOCOL_VERSION = 3
-BRIDGE_VERSION = "0.15.0"
+BRIDGE_VERSION = "0.16.0"
 UPDATE_URL = ("https://raw.githubusercontent.com/GabrielGLF/"
    "festival-simulator/main/bridge/festival_bridge.py")
 DEMO_BPM = 126.0
@@ -2512,6 +2512,112 @@ class AudioDetailAnalyzer:
           "wave": [_audio_unit(p) for p in peaks],
           "level": _audio_unit(rms), "silence": silence}
 
+class MicroRhythm:
+ # 5.3 ms hops at 48 kHz, independent of the 30 Hz visual bridge and beat grid.
+ # Log spectral flux with a neighboring-bin maximum (SuperFlux-inspired):
+ # a moving sustained pitch is not necessarily a new attack.
+ HOP = 256
+ WINDOW = 1024
+ GROUPS = ((45, 340), (340, 3200), (3200, 16000))
+ KEEP_S = 0.19
+
+ def __init__(self, np, rate, channels):
+  from collections import deque
+  self.np = np
+  self.rate = rate
+  self.dt = self.HOP / rate
+  self.buffer = np.zeros((channels, self.WINDOW), np.float32)
+  self.window = np.hanning(self.WINDOW).astype(np.float32)
+  freqs = np.fft.rfftfreq(self.WINDOW, 1.0 / rate)
+  self.groups = tuple(slice(*np.searchsorted(freqs, bounds))
+                      for bounds in self.GROUPS)
+  self.previous = None
+  self.level = np.zeros(3)
+  self.floor = np.full(3, 0.028)
+  self.release = np.zeros(3)
+  self.last_group = [-10.0] * 3
+  self.last = -10.0
+  self.ema_gap = 0.0
+  self.run = 0
+  self.seq = 0
+  self.last_capture = None
+  self.history = deque(maxlen=9)
+
+ def update(self, samples, end_at):
+  np = self.np
+  n = len(samples)
+  if self.last_capture is not None and end_at - self.last_capture > 0.15:
+   self.buffer.fill(0)
+   self.previous = None
+   self.level.fill(0)
+   self.release.fill(0)
+   self.history.clear()
+   self.run = 0
+  self.last_capture = end_at
+  for i in range(0, n, self.HOP):
+   block = samples[i:i + self.HOP]
+   at = end_at - (n - i - len(block)) / self.rate
+   self.buffer[:, :-self.HOP] = self.buffer[:, self.HOP:]
+   self.buffer[:, -self.HOP:] = block.T
+   energy = float(np.sqrt(np.max(np.mean(block ** 2, axis=0))))
+   if not math.isfinite(energy) or energy < 0.0025:
+    self.previous = None
+    self.level *= 0.62
+    self.release *= 0.60
+    continue
+   magnitude = np.abs(np.fft.rfft(self.buffer * self.window, axis=1)).max(axis=0)
+   spec = np.log1p(magnitude * 2.5)
+   prev = self.previous
+   self.previous = spec
+   if prev is None:
+    prev = np.zeros_like(spec)
+   near = np.maximum(np.maximum(prev[1:-1], prev[:-2]), prev[2:])
+   flux = np.maximum(spec[1:-1] - near, 0)
+   flux = np.pad(flux, (1, 1))
+   candidates = []
+   for g, group in enumerate(self.groups):
+    part = np.maximum(spec[group] - prev[group], 0.0) if g == 0 else flux[group]
+    if not part.size:
+     continue
+    level = float(np.linalg.norm(magnitude[group])) / 256.0
+    rise = max(0.0, level - self.level[g])
+    self.level[g] = level
+    # Top bins preserve a narrow synth transient; average flux retains drums.
+    novelty = 0.38 * float(part.max()) + 0.62 * float(part.mean()) + 4.8 * rise
+    threshold = max((0.19, 0.17, 0.19)[g], 2.75 * self.floor[g])
+    self.floor[g] += 0.035 * (min(novelty, threshold) - self.floor[g])
+    moving_up = novelty >= self.release[g] * 1.15
+    self.release[g] = max(novelty, self.release[g] * 0.61)
+    if (level >= (0.0038, 0.0032, 0.0025)[g] and novelty >= threshold
+        and (g != 0 or rise > 0.001)
+        and moving_up and at - self.last_group[g] >= 0.027):
+     strength = min(1.0, 0.26 + 0.46 * math.log(novelty / threshold))
+     # Prefer the body of a strong low hit over its faint spectral leakage.
+     priority = strength + (min(0.42, rise * 9.0) if g == 0 else 0.0)
+     candidates.append((priority, strength, g))
+   if candidates and at - self.last >= 0.031:
+    _, strength, group = max(candidates)
+    for _, _, g in candidates:
+     self.last_group[g] = at
+    gap = at - self.last
+    # Track actual inter-onset intervals, not quarter/half-beat guesses.
+    if 0.032 <= gap <= 0.30:
+     self.ema_gap = gap if self.run < 2 else 0.38 * self.ema_gap + 0.62 * gap
+     self.run += 1
+    else:
+     self.ema_gap = 0.0
+     self.run = 1
+    self.last = at
+    self.seq += 1
+    self.history.append((at, self.seq, group, strength,
+                         self.ema_gap if self.run >= 3 else 0.0))
+  while self.history and end_at - self.history[0][0] > self.KEEP_S:
+   self.history.popleft()
+  return [{"seq": seq, "band": band, "strength": _audio_unit(strength),
+           "age_ms": round(max(0.0, end_at - at) * 1000, 1),
+           "gap_ms": round(gap * 1000, 1)}
+          for at, seq, band, strength, gap in self.history]
+
 def _select_loopback(pa, wasapi, name):
  if name:
   matches = []
@@ -2608,6 +2714,7 @@ def _audio_capture_loop(np, pyaudio):
  window = np.hanning(2048).astype(np.float32)
  freqs = np.fft.rfftfreq(2048, d=1.0 / rate)
  detail_analyzer = AudioDetailAnalyzer(np, freqs, window)
+ micro = MicroRhythm(np, rate, channels)
  def band_slice(lo, hi):
   return slice(int(np.searchsorted(freqs, lo)),
      int(np.searchsorted(freqs, hi)))
@@ -2650,6 +2757,14 @@ def _audio_capture_loop(np, pyaudio):
   previous_block, previous_channel = samples, channel
   spectrum, detail_spectrum = _capture_spectra(np, buffer, window, windowed, channel)
   detail = detail_analyzer.update(detail_spectrum, samples, rms, dt)
+  if micro is not None:
+   try:
+    attacks = micro.update(samples, sampled_at)
+    detail["micro"] = attacks if not detail["silence"] else []
+   except Exception as exc:
+    # Optional choreography must not take down the audio/VirtualDJ bridge.
+    log("Análise de rajadas desligada; captura principal segue ativa (%s)." % exc)
+    micro = None
   if prev_spectrum is not None and not channel_changed:
    flux = float(np.sum(np.maximum(
     spectrum - prev_spectrum, 0.0))) / (2048.0)
@@ -3229,6 +3344,7 @@ class Handler(BaseHTTPRequestHandler):
      "audio_requested_device": AUDIO_DEVICE or None,
      "audio_reason": STATE.audio["reason"],
      "audio_detail_available": snap["audio_detail"] is not None,
+     "micro_rhythm_available": "micro" in (snap["audio_detail"] or {}),
      "protocol_version": PROTOCOL_VERSION,
      "bridge_version": BRIDGE_VERSION,
      "state_reason": snap.get("state_reason"),
