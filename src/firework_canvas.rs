@@ -7,7 +7,7 @@ pub(super) type V3 = [f32; 3];
 
 #[derive(Clone, Copy, Debug, Default, PartialEq, Eq)]
 pub(super) enum Style { #[default] Peony, Chrysanthemum, Willow, Palm, Comet, Cascade }
-pub(super) const STYLES: [Style; 6] = [Style::Peony,Style::Chrysanthemum,Style::Willow,Style::Palm,Style::Comet,Style::Cascade];
+pub(super) const STYLES: [Style; 6] = [Style::Chrysanthemum,Style::Willow,Style::Comet,Style::Palm,Style::Peony,Style::Cascade];
 
 impl Style {
     pub fn parse(s: &str) -> Option<Self> {
@@ -79,7 +79,7 @@ fn star(style:Style,i:usize,seed:u32,scale:f32,accent:V3)->Star {
     };
     let variation=if style==Style::Peony{0.91+0.18*rnd(1)}else{0.78+0.42*rnd(1)};
     Star{velocity:mul(v,speed*scale*variation),tint,life:life*(0.86+0.28*rnd(2)),drag,fall,
-        trail:trail*(0.78+0.44*rnd(3)),width:width*(0.8+0.4*rnd(4)),size:size*(0.78+0.38*rnd(5)),
+        trail:trail*(0.78+0.44*rnd(3)),width:width*2.70*(0.8+0.4*rnd(4)),size:size*2.25*(0.78+0.38*rnd(5)),
         phase:rnd(9)*6.283_185_3,glitter}
 }
 
@@ -114,16 +114,17 @@ impl Display {
         let beat=beat_seconds.clamp(0.33,0.73);
         for i in 0..SHELLS {
             let side=if i==0{-1.0}else if i==1{1.0}else if serial%2==0{-1.0}else{1.0};
-            let x=side*if i==2{62.0}else{35.0+4.0*(i as f32)};
-            let y=if i==2{45.0}else{49.0+4.0*i as f32};
-            let z=-78.0-9.0*i as f32;
+            let x=side*if i==2{83.0}else{58.0-4.0*i as f32};
+            let y=if i==2{63.0}else{73.0-3.0*i as f32};
+            let z=-74.0-5.0*i as f32;
             let seed=0x0ea2_2026u32.wrapping_add(serial.wrapping_mul(1337).wrapping_add(i as u32*941));
             // The third shell is a contrasting accent; QA shows each style alone.
             let style=forced.unwrap_or(if i==2{STYLES[(serial as usize+2)%6]}else{variant});
-            let mut shell=Shell {style,origin:[x*0.94,2.5,z-2.5],target:[x,y,z],
+            let origin=if style==Style::Comet {[side*if i==2{60.0}else{34.0},2.5,-45.0-3.0*i as f32]}else{[x*0.91,2.5,z-2.5]};
+            let mut shell=Shell {style,origin,target:[x,y,z],
                 launch_at:if i==0{0.0}else if i==1{beat*0.5}else{beat*1.5},
                 rise:beat*2.0, stars:[Star::default();STARS],canceled:false};
-            for j in 0..STARS{shell.stars[j]=star(style,j,seed,if i==2{0.78}else{1.0},accent);}
+            for j in 0..STARS{shell.stars[j]=star(style,j,seed,if style==Style::Comet{1.82}else if i==2{1.18}else{1.58},accent);}
             self.shells[i]=shell;
         }
         self.age=0.0;self.alive=true;
@@ -157,30 +158,30 @@ impl Display {
                     let fade=(1.0-ease((f-0.46)/0.54))*ease(age/0.10);
                     let flicker=1.0-p.glitter*(0.5-0.5*(age*(22.0+p.phase)+p.phase).sin());
                     let path=core::array::from_fn(|k|p.position(origin,(age-p.trail*(3-k)as f32/3.0).max(0.0)));
-                    let head=mul(WHITE,5.0);let tail=mul(GOLD,3.1);let a=fade*flicker;
-                    emit(slot+3+j,Stroke{path,colors:[EMBER,mul(GOLD,1.6),tail,head],
-                        alpha:[0.0,a*0.22,a*0.53,a*0.83],width:p.width,head_color:head,head_alpha:a,head_size:p.size});
+                    let head=mul(WHITE,10.0);let tail=mul(GOLD,7.2);let a=fade*flicker;
+                    emit(slot+3+j,Stroke{path,colors:[EMBER,mul(GOLD,3.2),tail,head],
+                        alpha:[0.0,a*0.35,a*0.72,a*0.95],width:p.width,head_color:head,head_alpha:a,head_size:p.size});
                 }
                 continue;
             }
             if local<s.rise {
                 let path=core::array::from_fn(|j|Self::rising(s,(local-(3-j)as f32*0.035).max(0.0)));
-                emit(slot,Stroke{path,colors:[EMBER,GOLD,GOLD,WHITE],alpha:[0.0,0.35,0.65,0.95],width:0.078,
-                    head_color:mul(WHITE,5.0),head_alpha:0.95,head_size:0.15});
+                emit(slot,Stroke{path,colors:[EMBER,mul(GOLD,3.0),mul(GOLD,6.0),mul(WHITE,8.0)],alpha:[0.0,0.42,0.80,0.98],width:0.17,
+                    head_color:mul(WHITE,9.0),head_alpha:0.95,head_size:0.27});
                 continue;
             }
             let age=local-s.rise;
             if age<0.18 {
                 let a=(1.0-age/0.18).powi(2);
-                emit(slot,Stroke::halo(s.target,mul(WHITE,4.0),1.65+age*4.0,a*0.72));
+                emit(slot,Stroke::halo(s.target,mul(WHITE,6.5),2.3+age*5.0,a*0.72));
             }
             // Subtle illuminated residual smoke; not opaque billboards.
             if age<3.7 {
                 for j in 0..2 {
                     let f=j as f32-0.5;
                     let p=add(s.target,[age*(0.23+f*0.20)+f*2.0,age*0.53,age*0.25+f]);
-                    let a=0.078*(1.0-age/3.7)*ease(age/0.28);
-                    emit(slot+1+j,Stroke::halo(p,[0.52,0.45,0.38],1.4+age*1.15,a));
+                    let a=0.10*(1.0-age/3.7)*ease(age/0.28);
+                    emit(slot+1+j,Stroke::halo(p,[0.52,0.45,0.38],2.1+age*1.50,a));
                 }
             }
             for (j,p) in s.stars.iter().enumerate(){
@@ -189,12 +190,12 @@ impl Display {
                 let fade=(1.0-ease((f-0.15)/0.85)).max(0.0);
                 let flicker=(age*(19.0+p.phase*1.3)+p.phase).sin();
                 let twinkle=1.0-p.glitter*(0.5-0.5*flicker);
-                let head=mul(mix(p.tint,EMBER,ease((f-0.62)/0.38)),3.8*(0.7+0.3*(1.0-f)));
-                let tail=mul(mix(GOLD,p.tint,if s.style==Style::Peony{0.76}else{0.36}),2.9);
+                let head=mul(mix(p.tint,EMBER,ease((f-0.62)/0.38)),8.8*(0.72+0.28*(1.0-f)));
+                let tail=mul(mix(GOLD,p.tint,if s.style==Style::Peony{0.76}else{0.36}),7.0);
                 let path=core::array::from_fn(|k| p.position(s.target,(age-p.trail*(3-k)as f32/3.0).max(0.0)));
                 let al=fade*twinkle;
-                emit(slot+3+j,Stroke{path,colors:[mul(EMBER,0.9),tail,tail,head],
-                    alpha:[0.0,al*0.26,al*0.53,al*0.82],width:p.width*(0.65+0.35*fade),
+                emit(slot+3+j,Stroke{path,colors:[mul(EMBER,2.6),tail,tail,head],
+                    alpha:[0.0,al*0.40,al*0.74,al*0.95],width:p.width*(0.65+0.35*fade),
                     head_color:head,head_alpha:al,head_size:p.size*(0.72+0.28*fade)});
             }
         }
@@ -208,7 +209,7 @@ mod tests{
    for _ in 0..180{d.advance(0.05);}assert!(!d.active());}
  #[test] fn fake_or_cancelled_rise_cannot_burst(){let mut d=Display::default();d.start(0.5,None);d.seek(0.3);d.cancel_unstarted();d.seek(2.0);let mut n=0;d.visit(|_,_|n+=1);assert_eq!(n,0);}
  #[test] fn all_six_styles_are_visually_distinct_and_finite(){let mut paths=vec![];for s in STYLES{let mut d=Display::default();d.start(0.5,Some(s));d.seek(2.3);let mut pts=vec![]; d.visit(|id,p|{assert!(id<SLOTS);assert!(p.path.iter().flatten().all(|v|v.is_finite()));pts.push((p.path,p.width));});assert!(pts.len()>0);paths.push(pts);}for i in 0..paths.len(){for j in i+1..paths.len(){assert_ne!(paths[i],paths[j]);}}}
- #[test] fn comet_fan_starts_at_stage_instead_of_materializing_in_sky(){let mut d=Display::default();d.start(0.5,Some(Style::Comet));d.seek(0.1);let mut n=0;d.visit(|_,s|{n+=1;assert!(s.path[3][1]<10.0);});assert!(n>0);}
+ #[test] fn comet_fan_starts_at_stage_instead_of_materializing_in_sky(){let mut d=Display::default();d.start(0.5,Some(Style::Comet));d.seek(0.1);let mut n=0;d.visit(|_,s|{n+=1;assert!(s.path[3][1]<13.0);});assert!(n>0);}
  #[test] fn successive_chapters_cycle_styles(){let mut d=Display::default();for s in STYLES{d.start(0.5,None);assert_eq!(d.shells[0].style,s);}}
  #[test] fn golden_strokes_keep_a_tail_as_the_head_falls(){let p=star(Style::Willow,0,42,1.0,GOLD);assert!(p.trail>0.5);assert!(p.position([0.;3],3.0)[1]<p.position([0.;3],2.0)[1]);}
 }

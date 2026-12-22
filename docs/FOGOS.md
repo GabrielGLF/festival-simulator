@@ -1,7 +1,7 @@
 # Fogos cinematográficos
 
 O espaço aéreo agora utiliza um efeito virtual em 3D com subida visível, halo rápido no auge,
-pontos incandescentes, rastros finos que esfriam, cintilação e pequenas nuvens iluminadas
+pontos incandescentes com escala e luminância calibradas acima das estruturas, rastros finos que esfriam, cintilação e pequenas nuvens iluminadas
 que se dissipam. A câmera não é restringida nem troca de palco.
 
 A direção inspira-se no contraste e nas culminâncias dos shows de [Tomorrowland Brasil](https://press.brasil.tomorrowland.com/alok-makes-history-at-tomorrowland-brazil-breaking-latin-american-record-with-drone-show) (incluindo [as fotografias de palco e cometas dourados de 2025](https://tomorrowlandbelgium.press.tomorrowland.com/this-was-weekend-1-of-tomorrowland-belgium-2025)) e na [coreografia musical de Fireworks by Grucci](https://www.grucci.com/services). As seis silhuetas são interpretações puramente gráficas:

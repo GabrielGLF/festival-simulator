@@ -15,9 +15,9 @@ fn atlas()->Image {
             let u=2.0*(x%HALF)as f32/(HALF-1)as f32-1.0;
             let a=if x<HALF {
                 let r2=u*u+v*v;
-                ((-24.0*r2).exp()+0.28*(-6.5*r2).exp())*(1.0-smooth01(0.60,1.0,r2))
+                ((-11.0*r2).exp()+0.38*(-4.5*r2).exp())*(1.0-smooth01(0.60,1.0,r2))
             } else {
-                ((-21.0*u*u).exp()+0.21*(-4.8*u*u).exp())*(1.0-smooth01(0.60,1.0,u.abs()))
+                ((-9.0*u*u).exp()+0.27*(-4.2*u*u).exp())*(1.0-smooth01(0.72,1.0,u.abs()))*(0.82+0.18*(y as f32*1.43).sin().abs())
             };
             out.extend_from_slice(&[255,255,255,(a.clamp(0.0,1.0)*255.0)as u8]);
         }
