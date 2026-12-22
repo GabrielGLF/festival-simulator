@@ -1,0 +1,165 @@
+#!/usr/bin/env python3
+"""Render the actual LED painter headlessly with a small Music test adapter.
+
+Usage: python tools/qa_led_layout.py --out /tmp/led-layout
+       python tools/qa_led_layout.py --revision BASELINE --out /tmp/led-baseline
+The output is raw PPM, ordered by program ID. No GPU/browser benchmark is
+implied: the timings below isolate only CPU composition and LED expansion.
+"""
+import argparse
+import pathlib
+import re
+import subprocess
+import tempfile
+
+ROOT = pathlib.Path(__file__).resolve().parents[1]
+parser = argparse.ArgumentParser()
+parser.add_argument("--revision")
+parser.add_argument("--out", type=pathlib.Path, required=True)
+parser.add_argument("--bench", type=int, default=40)
+args = parser.parse_args()
+out = args.out.resolve()
+out.mkdir(parents=True, exist_ok=True)
+
+def contents(name):
+    if args.revision:
+        return subprocess.check_output(["git", "-C", str(ROOT), "show", f"{args.revision}:{name}"], text=True)
+    return (ROOT / name).read_text()
+
+def extract(src, prefix):
+    begin = src.index(prefix)
+    pos = src.index("{", begin)
+    depth = 0
+    for ix in range(pos, len(src)):
+        if src[ix] == "{":
+            depth += 1
+        if src[ix] == "}":
+            depth -= 1
+            if depth == 0:
+                return src[begin:ix+1]
+    raise ValueError(prefix)
+
+s = contents("src/main.rs")
+body = s[s.index("const SCREEN_PROGRAMS"):s.index("fn micro_led_allowed")]
+support = extract(s, "fn hash2(") + "\n" + extract(s, "fn glyph(")
+fitted = "fn render_screen_art(" in body
+shim = """
+#![allow(dead_code,unused_imports)]
+use std::f32::consts::PI;
+#[derive(Clone,Copy)]
+struct Inst{kick:f32,bass:f32,snare:f32,hat:f32,vocal:f32}
+struct Hand;
+impl Hand {
+    fn eq_mid_k(&self)->f32{1.0}
+    fn gradient(&self,_:f32)->f32{0.0}
+}
+struct Detail{level:f32,silence:bool,phase:f32}
+impl Detail {
+    fn band(&self,i:usize)->f32{(0.50+0.34*(i as f32*0.77+self.phase*3.0).sin()).clamp(0.,1.)}
+    fn envelope(&self,u:f32)->f32{(0.56+0.40*(u*12.0+self.phase*5.0).sin()).clamp(0.,1.)}
+}
+pub(crate)struct Music {
+    playing:bool,drop:bool,musical_state:String,festival_energy:f32,beat_total:f32,
+    beat_phase:f32,beats_to_drop:Option<f32>,low:f32,mid:f32,high:f32,instruments:Inst,
+    hand:Hand,audio_detail:Option<Detail>,silence:bool,impact_edge:bool,resuming_view:bool,bpm:f32
+}
+impl Music { fn pulse(&self)->f32{(-self.beat_phase*5.5).exp()} }
+fn qa_value(_: &str)->Option<String>{None}
+mod eclipse{
+    pub fn active()->bool{false}
+    pub fn arches(_: &crate::Music,_:f32,_:usize,_:usize,_:&mut Vec<[f32;3]>){}
+}
+"""
+main = """
+fn example(n: usize, sample: usize) -> Music {
+    let beat=12.0 + sample as f32*0.1717;
+    let quiet=matches!(n,2|6|8|13|14|18|19);
+    Music {
+        playing:true,drop:!quiet && n%2==1,
+        musical_state:if quiet{"BREAKDOWN"}else{"GROOVE"}.into(),
+        festival_energy:if quiet{30.0}else{85.0},
+        beat_total:beat,beat_phase:beat.fract(),
+        beats_to_drop:Some(4.),low:0.82,mid:0.60,high:0.50,hand:Hand,
+        instruments:Inst{kick:0.84,bass:0.74,snare:0.63,hat:0.52,vocal:0.58},
+        audio_detail:Some(Detail{level:0.7,silence:false,phase:beat.fract()}),
+        silence:false,impact_edge:false,resuming_view:false,bpm:128.0,
+    }
+}
+fn main() {
+    let args:Vec<_>=std::env::args().collect();
+    let loops=args[2].parse::<usize>().unwrap();
+    let primary=[0.21,0.32,0.92];let accent=[0.98,0.31,0.42];
+    let mut out=Vec::new();
+    let mut art=Vec::new();
+    let mut mask=Vec::new();
+    let mut pcol=Vec::new();
+    let mut pixels=Vec::new();
+    let mut scratch=ScreenScratch::default();
+    for n in 0..SCREEN_PROGRAMS.len() {
+        let m=example(n,4);
+        let ctx=ScreenCtx::new(&m,2.0,screen_family(&m),2);
+        DRAW
+        assert_eq!(out.len(),128*40);
+        assert!(out.iter().flatten().all(|v|v.is_finite()));
+        panel::expand(&out,&mut pixels);
+        let mut ppm=b"P6\\n768 240\\n255\\n".to_vec();
+        for px in pixels.chunks_exact(4){ppm.extend_from_slice(&px[..3]);}
+        std::fs::write(format!("{}/{:02}-{}.ppm",args[1],n,SCREEN_PROGRAMS[n]),ppm).unwrap();
+    }
+    let mut time=Vec::new();
+    for n in 0..SCREEN_PROGRAMS.len() {
+        let started=std::time::Instant::now();
+        for j in 0..loops {
+            let m=example(n,j);
+            let ctx=ScreenCtx::new(&m,j as f32*0.08,screen_family(&m),2);
+            DRAW
+            panel::expand(&out,&mut pixels);
+            std::hint::black_box(&pixels);
+        }
+        time.push(started.elapsed().as_secs_f64()*1000.0 / loops as f64);
+        println!("{:02} {} {:.3} ms/frame",n,SCREEN_PROGRAMS[n],time[n]);
+    }
+    let mut total=0.0;
+    for (mode, state, energy) in [
+        (0,"BREAKDOWN",28.0),(1,"BUILDUP",65.0),(2,"GROOVE",54.0),
+        (3,"HIGH_ENERGY",85.0),(4,"DROP",90.0),(5,"IDLE",50.0),
+    ]{
+        let mut m=example(0,4);
+        m.playing=mode!=5;
+        m.drop=mode==4;
+        m.musical_state=state.into();m.festival_energy=energy;
+        let mut seen=[false;24];
+        let started=std::time::Instant::now();
+        for j in 0..360 {
+            m.beat_total=j as f32*0.51;
+            m.beat_phase=m.beat_total.fract();
+            let fam=screen_family(&m);
+            let slot=(m.beat_total/screen_family_table(fam).2).floor() as i64;
+            let program=screen_program_at(fam,slot);
+            seen[program]=true;
+            screen_grid(&m,j as f32*0.13,primary,accent,128,40,&mut scratch);
+            assert_eq!(scratch.grid.len(),128*40);
+            assert!(scratch.grid.iter().flatten().all(|v|v.is_finite()));
+            panel::expand(&scratch.grid,&mut pixels);
+            std::hint::black_box(&pixels);
+        }
+        let ms=started.elapsed().as_secs_f64()*1000.0/360.0;
+        total+=ms;
+        println!("cycle {}: {} programs {:.3} ms/frame",state,seen.into_iter().filter(|b|*b).count(),ms);
+    }
+    println!("mean over musical cycles {:.3} ms/frame",total/6.0);
+}
+"""
+drawing = "render_screen_program(n,&ctx,primary,accent,128,40,&mut out,ART&mut pcol,&mut mask);"
+drawing = drawing.replace("ART", "&mut art," if fitted else "")
+with tempfile.TemporaryDirectory() as d:
+    tmp = pathlib.Path(d)
+    for f in ("panel.rs", "led_layout.rs", "led_varied.rs"):
+        if f == "panel.rs" or fitted:
+            (tmp / f).write_text(contents("src/"+f))
+    modules = "mod panel;\n" + ("mod led_layout;mod led_varied;\n" if fitted else "")
+    shim = shim.replace('let mut art=Vec::new();','') if not fitted else shim
+    main = main.replace('let mut art=Vec::new();', '') if not fitted else main
+    (tmp / "screen.rs").write_text(shim + modules + support + body + main.replace("DRAW", drawing))
+    subprocess.run(["rustc","--edition","2021","-O",str(tmp/"screen.rs"),"-o", str(tmp/"render")],check=True)
+    subprocess.run([str(tmp/"render"),str(out),str(args.bench)],check=True)
