@@ -2,10 +2,11 @@ export function recorderFor(stream, preferMp4 = false) {
   const hasAudio = stream.getAudioTracks().length > 0;
   const mp4 = hasAudio ? 'video/mp4;codecs=avc1.420034,mp4a.40.2' : 'video/mp4;codecs=avc1.420034';
   const vp8 = hasAudio ? 'video/webm;codecs=vp8,opus' : 'video/webm;codecs=vp8';
+  const vp9 = hasAudio ? 'video/webm;codecs=vp9,opus' : 'video/webm;codecs=vp9';
   const compatibleMp4 = hasAudio ? 'video/mp4;codecs=avc1,mp4a.40.2' : 'video/mp4;codecs=avc1';
   // A bare video/mp4 may carry VP9/Opus on Chromium. Prefer an honest
   // WebM fallback instead of an MP4 likely to be rejected on upload.
-  const candidates = preferMp4 ? [mp4, compatibleMp4, vp8, 'video/webm'] : [vp8, 'video/webm', mp4, compatibleMp4];
+  const candidates = preferMp4 ? [mp4, compatibleMp4, vp9, vp8, 'video/webm'] : [vp8, 'video/webm', mp4, compatibleMp4];
   for (const mimeType of candidates) {
     if (!MediaRecorder.isTypeSupported(mimeType)) continue;
     try { return new MediaRecorder(stream, {mimeType, videoBitsPerSecond: 8_000_000, audioBitsPerSecond: 192_000}); }

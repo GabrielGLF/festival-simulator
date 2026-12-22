@@ -2212,7 +2212,7 @@ fn beams_and_lasers(
         Show::High => (0.20, 8.0),
         Show::Drop => (0.22, 4.0),
     };
-    let rhythm_density = match show.direction.rhythm {
+    let rhythm_density: f32 = match show.direction.rhythm {
         Rhythm::Sparse => 0.78,
         Rhythm::Rolling if st == Show::Buildup => 1.12,
         _ => 1.0,
