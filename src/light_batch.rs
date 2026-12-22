@@ -4,7 +4,8 @@ use super::*;
 
 pub(super) const BEAT_RAY_COUNT: usize = 16;
 pub(super) const WASH_COUNT: usize = 10;
-pub(super) const EXTRA_COUNT: usize = BEAT_RAY_COUNT + WASH_COUNT;
+pub(super) const MICRO_START: usize = BEAT_RAY_COUNT + WASH_COUNT;
+pub(super) const EXTRA_COUNT: usize = MICRO_START + 4;
 const RIBBON_COUNT: usize = LASER_COUNT + EXTRA_COUNT;
 const TILE: u32 = 96;
 const HEIGHT: u32 = 192;
@@ -206,12 +207,12 @@ pub(super) fn spawn(
     let w = (TILE * 2) as f32;
     let v = 0.5 / HEIGHT as f32;
     let rects = std::array::from_fn::<_, RIBBON_COUNT, _>(|i| {
-        let tile = if i < LASER_COUNT + BEAT_RAY_COUNT {
+        let tile = if i < LASER_COUNT + BEAT_RAY_COUNT || i >= LASER_COUNT + MICRO_START {
             0.0
         } else {
             TILE as f32
         };
-        let sync_slot = (LASER_COUNT..LASER_COUNT + BEAT_RAY_COUNT).contains(&i);
+        let sync_slot = (LASER_COUNT..LASER_COUNT + BEAT_RAY_COUNT).contains(&i) || i >= LASER_COUNT + MICRO_START;
         // Straight sync hits set their fade with per-vertex alpha.
         let (v0, v1) = if sync_slot {
             (0.18, 0.18)
@@ -246,6 +247,7 @@ pub(super) fn choreograph(
     accent: [f32; 3],
     skip_washes: bool,
     signature_motif: Option<Signature>,
+    now: f32,
 ) -> [CueRay; EXTRA_COUNT] {
     let mut rays = [CueRay::OFF; EXTRA_COUNT];
     if !music.playing || music.silence || music.silence_stage >= 2 || show.master < 0.01 {
@@ -349,11 +351,43 @@ pub(super) fn choreograph(
             };
         }
     }
+    // Distribute fast accents between the four physical towers rather than
+    // flashing the whole rig. Always reserve the main downbeat and blackout.
+    if show.blackout < 0.72 && impact < 0.78 {
+        for hit in music.micro_hits(now) {
+            let pulse = hit.pulse();
+            let slot = hit.slot();
+            if pulse < 0.035 || rays[MICRO_START + slot].strength > 0.0 {
+                continue;
+            }
+            let side = if slot % 2 == 0 { -1.0 } else { 1.0 };
+            let station = slot / 2;
+            let roll = hit.roll();
+            let origin = if hit.band == 0 {
+                laser_towers::ground_port(side, station)
+            } else {
+                laser_towers::laser_port(side, station, 1)
+            };
+            // Up and out of the screen plane; no curves or free-floating origin.
+            let end = match hit.band {
+                0 => Vec3::new(side * (15.0 + 6.0 * roll), 8.0, origin.z + 18.0),
+                1 => Vec3::new(side * (12.0 - 18.0 * roll), 31.0, origin.z + 27.0),
+                _ => Vec3::new(-side * (12.0 + 12.0 * roll), 37.0 + 7.0 * roll, origin.z + 24.0),
+            };
+            let tint = emissive(mix(hit.color(), accent, 0.16), 2.45);
+            rays[MICRO_START + slot] = CueRay {
+                origin, end, tint: [tint.red, tint.green, tint.blue],
+                strength: pulse * (0.71 + 0.26 * roll) * (0.30 + 0.70 * master),
+                width: if hit.band == 0 { 0.24 } else { 0.19 },
+                profile: Profile::Beam,
+            };
+        }
+    }
     if skip_washes {
         return rays;
     }
     let sweep = (music.beat_total.rem_euclid(16.0) * PI / 8.0).sin();
-    for (i, ray) in rays[BEAT_RAY_COUNT..].iter_mut().enumerate() {
+    for (i, ray) in rays[BEAT_RAY_COUNT..MICRO_START].iter_mut().enumerate() {
         let pair = i / 2;
         let side = if i % 2 == 0 { -1.0 } else { 1.0 };
         let strength = if pair == 4 {
@@ -747,15 +781,17 @@ pub(super) fn draw_ribbons(
     let now = time.elapsed_secs();
     if *qa_on && now >= *next {
         *next = now + 0.12;
-        let mut counts = [0; 5];
+        let mut counts = [0; 6];
         for (i, ray) in rays.clone().enumerate() {
             if ray.strength > 0.0 {
                 counts[if i < LASER_COUNT {
                     0
                 } else if i < LASER_COUNT + BEAT_RAY_COUNT {
                     1
-                } else {
+                } else if i < LASER_COUNT + MICRO_START {
                     2
+                } else {
+                    5
                 }] += 1;
                 if i < 18 && rig.vertical_lasers {
                     counts[3] += 1;
@@ -772,7 +808,7 @@ pub(super) fn draw_ribbons(
         return;
     };
     for (slot, ray) in rays.enumerate() {
-        let wide = slot >= LASER_COUNT + BEAT_RAY_COUNT;
+        let wide = (LASER_COUNT + BEAT_RAY_COUNT..LASER_COUNT + MICRO_START).contains(&slot);
         let points = if ray.strength > 0.0 {
             corners(ray, show.cam_pos, wide)
         } else {
@@ -792,7 +828,7 @@ pub(super) fn draw_ribbons(
                 ray.strength.clamp(0.0, 1.0),
             ],
         );
-        if (LASER_COUNT..LASER_COUNT + BEAT_RAY_COUNT).contains(&slot) {
+        if (LASER_COUNT..LASER_COUNT + BEAT_RAY_COUNT).contains(&slot) || slot >= LASER_COUNT + MICRO_START {
             // Profiles tune optical falloff in the same vertices.
             let tail = match ray.profile {
                 Profile::Beam => 0.12,
@@ -807,17 +843,17 @@ pub(super) fn draw_ribbons(
 }
 
 #[cfg(target_arch = "wasm32")]
-fn report(counts: [u32; 5]) {
+fn report(counts: [u32; 6]) {
     #[wasm_bindgen::prelude::wasm_bindgen]
     extern "C" {
         #[wasm_bindgen(js_namespace = window, js_name = __festivalTestLighting)]
-        fn test_lighting(base: u32, sync: u32, washes: u32, vertical: u32, curve: u32);
+        fn test_lighting(base: u32, sync: u32, washes: u32, vertical: u32, curve: u32, micro: u32);
     }
-    test_lighting(counts[0], counts[1], counts[2], counts[3], counts[4]);
+    test_lighting(counts[0], counts[1], counts[2], counts[3], counts[4], counts[5]);
 }
 
 #[cfg(not(target_arch = "wasm32"))]
-fn report(_: [u32; 5]) {}
+fn report(_: [u32; 6]) {}
 
 #[cfg(test)]
 mod tests {

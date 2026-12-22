@@ -116,3 +116,27 @@ Exemplo no Windows (forçar demo para testar):
   antes de iniciar o Bridge. Em `http://127.0.0.1:5001/health`,
   `audio_detail_available` e `audio_reason` mostram se a captura abriu.
   Se o nome não casar, o Bridge avisa em vez de ouvir a saída errada.
+
+### Rajadas sincronizadas (Bridge 0.16 ou posterior)
+
+Reinicie o Festival Bridge depois de atualizar o site. O inicializador do Bridge
+busca a versão atual ao abrir, a menos que a autoatualização esteja desativada.
+O modo novo usa o áudio do master no loopback WASAPI, além da grade do VirtualDJ:
+a grade continua guiando viradas e drops; ataques curtos do som real alternam
+as lentes das torres e desenham acentos nas bordas do telão. Tons médios e
+agudos não precisam de um kick para disparar. Se o loopback não estiver ativo,
+o festival continua usando a coreografia anterior.
+
+A extensão opcional `audio_detail.micro` mantém até nove ataques recentes,
+identificados por sequência, faixa, força e idade, sem enviar amostras de áudio.
+As janelas de 1024 amostras avançam em passos de 256 (aprox. 5,3 ms a 48 kHz);
+o Bridge continua publicando a cerca de 30 Hz. O fluxo espectral em escala
+logarítmica compara também bins vizinhos nos médios/agudos, seguindo o
+[princípio do SuperFlux](https://www.cp.jku.at/research/papers/Boeck_Widmer_DAFx_2013.pdf).
+A cadência vem dos intervalos observados, não de uma subdivisão fixa do BPM.
+Ataques vencidos, pausa, silêncio e a reentrada na aba não disparam efeitos
+atrasados. Os acentos não criam drops nem mudam o relógio do show.
+
+Testes locais: `python tools/test_micro_rhythm.py`; com a build WebGPU servida,
+`python tools/test_micro_browser.py URL`. Os testes usam áudio sintético para
+isolar a detecção e não substituem uma sessão real no VirtualDJ.

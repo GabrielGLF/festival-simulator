@@ -2492,6 +2492,7 @@ fn beams_and_lasers(
             accent,
             tuning.skip_volumes,
             signature_motif,
+            t,
         )
     };
     for idx in 0..light_batch::WASH_COUNT {
@@ -2715,7 +2716,7 @@ fn led_chase_and_blinders(
         Show::High => 0.54,
         Show::Drop => 0.72,
     };
-    let washes = &rig.beat_lights[light_batch::BEAT_RAY_COUNT..];
+    let washes = &rig.beat_lights[light_batch::BEAT_RAY_COUNT..light_batch::MICRO_START];
     let wash_punch = std::array::from_fn::<_, 2, _>(|side| {
         washes
             .iter()
