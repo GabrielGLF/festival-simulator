@@ -782,13 +782,45 @@
   // (HEAD 404) ou morrer antes do 1o frame, cai p/ WebGL2 — com
   // flag de sessao + reload unico, nunca trocando na mesma pagina
   // (canvas com contexto webgpu nao aceita webgl2 depois).
-  const FAIL_KEY = 'festivalWebgpuFailed';
-  const forced = new URLSearchParams(location.search).get('backend');
-  const store = {
-    get() { try { return sessionStorage.getItem(FAIL_KEY); } catch (e) { return null; } },
-    set() { try { sessionStorage.setItem(FAIL_KEY, '1'); } catch (e) {} },
-    clear() { try { sessionStorage.removeItem(FAIL_KEY); } catch (e) {} },
-  };
+  // Recovery is scoped to this build and expires on a future navigation.
+  // A failed device must not permanently pin a capable RTX to WebGL2.
+  // BEGIN FESTIVAL_BACKEND_RECOVERY
+  function makeBackendRecovery(storage, revision, now = Date.now) {
+    const key = 'festivalWebgpuFailed';
+    const ttl = 120000;
+    return {
+      get() {
+        try {
+          const failure = JSON.parse(storage().getItem(key));
+          const age = now() - failure?.at;
+          return failure?.revision === revision && Number.isFinite(failure?.at) && Number.isFinite(age) &&
+            age >= 0 && age < ttl;
+        } catch (_) { return false; }
+      },
+      set() {
+        try {
+          const record = JSON.stringify({ revision, at: now() });
+          storage().setItem(key, record);
+          return storage().getItem(key) === record;
+        } catch (_) { return false; }
+      },
+      clear() { try { storage().removeItem(key); } catch (_) {} }
+    };
+  }
+  // END FESTIVAL_BACKEND_RECOVERY
+  const FALLBACK_PARAM = '__festivalFallback';
+  const params = new URLSearchParams(location.search);
+  const forced = params.get('backend');
+  const fallbackOnce = params.get(FALLBACK_PARAM) === '1';
+  const store = makeBackendRecovery(() => sessionStorage,
+    new URL('./show3d_webgpu.js', location.href).pathname);
+  if (fallbackOnce) {
+    // Storage can be blocked. Honor the recovery navigation once, then
+    // remove its private marker so a later user refresh can retry WebGPU.
+    const url = new URL(location.href);
+    url.searchParams.delete(FALLBACK_PARAM);
+    try { history.replaceState(history.state, '', url.href); } catch (_) {}
+  }
   async function probeWebGpu() {
     if (!navigator.gpu || !window.isSecureContext) return false;
     try {
@@ -800,13 +832,18 @@
       const fallback = (adapter.info && adapter.info.isFallbackAdapter) || adapter.isFallbackAdapter;
       if (fallback) return false;
       // build publicado? sem o arquivo, fica no WebGL2 sem reload
-      const head = await fetch('./show3d_webgpu.js', { method: 'HEAD' });
-      return head.ok;
+      // HEAD itself can hang even when the GPU probe succeeds.
+      const controller = new AbortController();
+      const timeout = setTimeout(() => controller.abort(), 2500);
+      try {
+        const head = await fetch('./show3d_webgpu.js', { method: 'HEAD', signal: controller.signal });
+        return head.ok;
+      } finally { clearTimeout(timeout); }
     } catch (e) { return false; }
   }
   let backend = 'webgl2';
   if (forced === 'webgpu') { store.clear(); backend = 'webgpu'; }
-  else if (forced !== 'webgl2' && !store.get() && await probeWebGpu()) backend = 'webgpu';
+  else if (forced !== 'webgl2' && !fallbackOnce && !store.get() && await probeWebGpu()) backend = 'webgpu';
   window.__festivalBackend = backend;
   console.info('[festival] backend:', backend);
   let hudSeen = false;
@@ -842,19 +879,36 @@
     }
     origHud(json);
   };
+  let fallbackRequested = false;
   function failToWebGl2(reason) {
     if (backend !== 'webgpu' || forced === 'webgpu') return false;
+    if (fallbackRequested) return true;
+    fallbackRequested = true;
     console.warn('[festival] WebGPU falhou (' + reason + '), voltando p/ WebGL2');
-    store.set();
-    location.reload();
+    if (store.set()) {
+      location.reload();
+    } else {
+      // Without storage, reload alone could loop forever. Carry the
+      // one-shot fallback across navigation even in private/restricted tabs.
+      const url = new URL(location.href);
+      url.searchParams.set(FALLBACK_PARAM, '1');
+      location.replace(url.href);
+    }
     return true;
+  }
+  function showLoadError(error) {
+    const message = document.querySelector('#loading p');
+    if (message) message.textContent = 'Erro ao carregar: ' + error + ' — veja o console do navegador.';
+    console.error(error);
   }
   window.addEventListener('error', () => { if (!hudSeen) failToWebGl2('erro antes do 1o frame'); });
   try {
     const { default: init } = await import(backend === 'webgpu' ? './show3d_webgpu.js' : './show3d.js');
     // init() do Bevy so resolve quando o app fecha: nao aguardar.
     // A tela de loading some no 1o heartbeat do HUD (acima).
-    init().catch((e) => { if (!hudSeen) throw e; });
+    init().catch((e) => {
+      if (!hudSeen && !failToWebGl2(String(e))) showLoadError(e);
+    });
     if (backend === 'webgpu') {
       // An initial HUD tick doesn't prove that the GPU stayed alive.
       // Ignore background throttling; a forced backend stays forced for A/B.
@@ -874,11 +928,7 @@
       }, 1000);
     }
   } catch (e) {
-    if (!failToWebGl2(String(e))) {
-      document.querySelector('#loading p').textContent =
-        'Erro ao carregar: ' + e + ' — veja o console do navegador.';
-      console.error(e);
-    }
+    if (!failToWebGl2(String(e))) showLoadError(e);
   }
 </script>
 </body>
