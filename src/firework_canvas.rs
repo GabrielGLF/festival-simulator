@@ -181,7 +181,10 @@ impl Display {
                     let f=j as f32-0.5;
                     let p=add(s.target,[age*(0.23+f*0.20)+f*2.0,age*0.53,age*0.25+f]);
                     let a=0.10*(1.0-age/3.7)*ease(age/0.28);
-                    emit(slot+1+j,Stroke::halo(p,[0.52,0.45,0.38],2.1+age*1.50,a));
+                    // A tiny hint of the burst color in the fresh wisp,
+                    // fading to cool neutral smoke rather than a fixed glow.
+                    let tint=mix([0.49,0.45,0.43],s.stars[1].tint,0.24*(1.0-age/1.2).max(0.0));
+                    emit(slot+1+j,Stroke::halo(p,tint,2.1+age*1.50,a));
                 }
             }
             for (j,p) in s.stars.iter().enumerate(){

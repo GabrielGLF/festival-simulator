@@ -955,6 +955,7 @@ fn update_crowd(
     let movement = state.floor.update(dt, t, Cue {
         passage,
         energy,
+        vocal: if direction.holding {0.0}else{music.instruments.vocal},
         beat: music.beat_total,
         beats_to_drop,
         drop_edge: direction.drop_edge,
@@ -1057,7 +1058,8 @@ fn update_crowd(
             // lift as the same crowd sector catches the impact wave.
             let held = (t * (0.35 + 0.042 * seed) + seed * 2.39996).sin();
             let drift = (t * (0.76 + 0.031 * seed) + seed * 4.03).sin();
-            let a = (want[4] * (0.82 + 0.12 * held + 0.055 * drift + 0.08 * movement[phase].response)).clamp(0.0, 1.0);
+            let a = crowd_motion::phone_gain(want[4],held,drift,
+                movement[phase].response,movement[phase].chorus);
             if materials
                 .get(handle)
                 .is_some_and(|mat| (a - mat.base_color.alpha()).abs() > 0.006)

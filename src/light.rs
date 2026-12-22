@@ -1,3 +1,5 @@
+#[path = "color_editor.rs"]
+mod color_editor;
 #[path = "led_chase_phase.rs"]
 mod led_chase_phase;
 #[path = "architectural_accents.rs"]
@@ -121,6 +123,7 @@ enum Show {
 struct LightShow {
     preset: usize,
     palette: [[f32; 3]; 8],
+    color_editor:color_editor::Editor,
     smooth_energy: f32,
     direction: CueFrame,
     strobe_until_beat: f32,
@@ -184,6 +187,7 @@ impl Default for LightShow {
         Self {
             preset: qa_preset,
             palette: PRESETS[qa_preset].palette,
+            color_editor:color_editor::Editor::default(),
             smooth_energy: 0.0,
             direction: CueFrame::default(),
             strobe_until_beat: -100.0,
@@ -299,6 +303,12 @@ fn deep_field(c: [f32; 3]) -> [f32; 3] {
     [s[0].powf(1.35), s[1].powf(1.35), s[2].powf(1.35)]
 }
 fn field_colors(show: &LightShow, music: &Music, st: Show) -> ([f32; 3], [f32; 3]) {
+    // One editorial raw palette is shared by every fixture. The DJ
+    // filter still tints immediately, not through the dissolve.
+    let (f,a)=show.color_editor.current().unwrap_or_else(||field_colors_target(show,music,st));
+    (music.hand.tint(f,1.0),music.hand.tint(a,0.6))
+}
+fn field_colors_target(show:&LightShow,music:&Music,st:Show)->color_editor::Pair {
     let period_beats = match st {
         Show::Drop | Show::High | Show::Groove | Show::Buildup => 16.0,
         Show::Idle | Show::Low | Show::Breakdown => 32.0,
@@ -313,7 +323,7 @@ fn field_colors(show: &LightShow, music: &Music, st: Show) -> ([f32; 3], [f32; 3
     } else {
         (f0, a0)
     };
-    (music.hand.tint(f, 1.0), music.hand.tint(a, 0.6))
+    (f,a)
 }
 fn field_colors_seq(show: &LightShow, music: &Music, st: Show, ahead: i64) -> ([f32; 3], [f32; 3]) {
     if crate::eclipse::active() {
@@ -1621,6 +1631,7 @@ fn light_director(
         dt * 2.0
     };
     show.smooth_energy += (energy - show.smooth_energy) * ek.min(1.0);
+    let previous_preset=show.preset;
     for (key, idx) in [
         (KeyCode::Digit1, 0usize),
         (KeyCode::Digit2, 1),
@@ -1707,6 +1718,11 @@ fn light_director(
         }
     }
     let st_now = show_state(&music, &show);
+    let target=field_colors_target(&show,&music,st_now);
+    let fast=matches!(st_now,Show::Drop|Show::High|Show::Groove|Show::Buildup);
+    let reset_color=music.resuming_view||!music.playing||show.preset!=previous_preset;
+    show.color_editor.update(target,fast,direction.editorial_beat,direction.drop_edge,
+        direction.holding,reset_color);
     let (fc, ac) = field_colors(&show, &music, st_now);
     field_colors_res.field = fc;
     field_colors_res.accent = ac;

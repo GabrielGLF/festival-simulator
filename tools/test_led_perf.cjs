@@ -1,18 +1,21 @@
-// LED framing acceptance in isolated Chromium, Node 22+. Usage: node this.cjs NEW [STOCK] [--mode=all|fit|perf] [--seconds=20] [--out=DIR]
+// LED framing acceptance in isolated Chromium, Node 22+. Usage: node this.cjs NEW [STOCK] [--mode=all|fit|sky|crowd|perf] [--strict] [--seconds=20] [--out=DIR]
 "use strict";
-const A=require("node:assert/strict"),FS=require("node:fs"),P=require("node:path"),OS=require("node:os");
+const A=require("node:assert/strict"),C=require("node:crypto"),FS=require("node:fs"),P=require("node:path"),OS=require("node:os");
 const {spawn}=require("node:child_process"),H=require("node:http"),{setTimeout:wait}=require("node:timers/promises");
 const argv=process.argv.slice(2), opt=(n,d)=>argv.find(a=>a.startsWith("--"+n+"="))?.slice(n.length+3)||d;
 const roots=argv.filter(s=>!s.startsWith("--")).map(p=>FS.realpathSync(P.resolve(p)));
 A(roots.length>0&&roots.length<=2,"Specify candidate directory and optional baseline directory");
 const mode=opt("mode","all"),seconds=Number(opt("seconds","20")),out=P.resolve(opt("out","festival-signal-qa"));
-A(["all","fit","perf"].includes(mode));A(seconds>=10&&seconds<=90);
-const soft=argv.includes("--software");
+A(["all","fit","sky","crowd","perf"].includes(mode));A(seconds>=10&&seconds<=90);
+const soft=argv.includes("--software"), strict=argv.includes("--strict");
+const width=Number(opt("width","1920")),height=Math.round(width*9/16);
+A(Number.isInteger(width)&&width>=640&&width<=3840);
+A(!strict||(!soft&&width===1920&&(mode==="all"||mode==="perf")),"Strict gate requires native 1080p hardware WebGPU and a performance run");
 const chrome=opt("chrome",process.env.FESTIVAL_CHROME||["C:\\Program Files\\Google\\Chrome\\Application\\chrome.exe","C:\\Program Files (x86)\\Google\\Chrome\\Application\\chrome.exe","/usr/bin/chromium","/usr/bin/google-chrome"].find(FS.existsSync));
 A(chrome,"Use --chrome=PATH"); roots.forEach(p=>A(FS.existsSync(P.join(p,"index.html")))); FS.mkdirSync(out,{recursive:true});
 const tmp=FS.realpathSync(OS.tmpdir()),prefix="festival-signal-qa-",profile=FS.mkdtempSync(P.join(tmp,prefix));
 const inside=(base,file)=>{const rel=P.relative(base,file);return rel!==".."&&!rel.startsWith(".."+P.sep)&&!P.isAbsolute(rel)};
-const mime={".html":"text/html; charset=utf-8",".js":"text/javascript; charset=utf-8",".mjs":"text/javascript; charset=utf-8",".wasm":"application/wasm",".png":"image/png",".webp":"image/webp"};
+const mime={".css":"text/css; charset=utf-8",".html":"text/html; charset=utf-8",".js":"text/javascript; charset=utf-8",".mjs":"text/javascript; charset=utf-8",".wasm":"application/wasm",".png":"image/png",".webp":"image/webp"};
 const server=H.createServer((q,r)=>{
  try {
   const [,v,...p]=decodeURIComponent(new URL(q.url,"http://127.0.0.1").pathname).split("/");
@@ -52,9 +55,9 @@ async function ev(ws,expression,awaitPromise=false,timeout=15000){
 let processChrome,browser,debug,base;
 async function begin(){
  await new Promise(r=>server.listen(0,"127.0.0.1",r));base="http://127.0.0.1:"+server.address().port;
- const flags=["--headless=new","--window-size=1920,1080","--force-device-scale-factor=1","--remote-debugging-port=0","--user-data-dir="+profile,
+ const flags=["--headless=new","--window-size="+width+","+height,"--force-device-scale-factor=1","--remote-debugging-port=0","--user-data-dir="+profile,
   "--no-first-run","--disable-default-apps","--disable-extensions","--disable-background-networking","--no-default-browser-check","--disable-background-timer-throttling","--disable-renderer-backgrounding","--mute-audio"];
- flags.push(...(soft?["--enable-unsafe-swiftshader","--use-angle=swiftshader"]:["--enable-gpu","--disable-software-rasterizer"]));
+ flags.push(...(soft?["--enable-unsafe-webgpu","--enable-unsafe-swiftshader","--use-angle=swiftshader","--enable-features=Vulkan","--disable-vulkan-surface"]:["--enable-gpu","--disable-software-rasterizer"]));
  if(process.platform==="linux")flags.push("--no-sandbox","--disable-dev-shm-usage");
  processChrome=spawn(chrome,[...flags,"about:blank"],{windowsHide:true,stdio:"ignore"});let error;
  processChrome.on("error",e=>{error=e;});
@@ -66,7 +69,7 @@ async function begin(){
  const system=await browser.call("SystemInfo.getInfo");
  console.log(JSON.stringify({chrome:info.Browser,gpu:system.gpu.devices[0],server:base}));
 }
-async function stage(variant,{wide=false,program=null}={},run){
+async function stage(variant,{wide=false,program=null,cam=null,firework=null,age=2.2,state=null,beat=4.35,vocal=null}={},run){
  const {targetId}=await browser.call("Target.createTarget",{url:"about:blank"});
  const tab=await until(async()=>(await(await fetch(debug+"/json/list")).json()).find(x=>x.id===targetId),10000,"test tab");
  const w=await cdp(tab.webSocketDebuggerUrl),errors=[];
@@ -76,14 +79,21 @@ async function stage(variant,{wide=false,program=null}={},run){
   await w.call("Runtime.enable");await w.call("Page.enable");await w.call("Network.enable");
   await w.call("Network.setBlockedURLs",{urls:["http://127.0.0.1:5001/*","http://localhost:5001/*","ws://*","wss://*","https://*"]});
   await w.call("Page.addScriptToEvaluateOnNewDocument",{source:"localStorage.setItem('festivalHudHidden','1');"});
-  await w.call("Emulation.setDeviceMetricsOverride",{width:1920,height:1080,deviceScaleFactor:1,mobile:false});
-  const url=base+"/"+variant+"/?backend=webgpu&qa=1"+(program!==null?",state=drop,beat=4.35,program="+program:"")+(wide?",cam=5":"");
+  await w.call("Emulation.setDeviceMetricsOverride",{width,height,deviceScaleFactor:1,mobile:false});
+  const fixtureState=state??(program!==null||firework!==null?"drop":null);
+  const qa=["1"];
+  if(fixtureState)qa.push("state="+fixtureState,"beat="+beat);
+  if(program!==null)qa.push("program="+program);
+  if(firework!==null)qa.push("firework="+firework,"firework-age="+age);
+  if(vocal!==null)qa.push("vocal="+vocal);
+  if(cam!==null||wide)qa.push("cam="+(cam??5));
+  const url=base+"/"+variant+"/?backend=webgpu&qa="+qa.join(",");
   const nav=await w.call("Page.navigate",{url});A(!nav.errorText,nav.errorText);
   await until(()=>ev(w,"window.__festivalLastHud && document.getElementById('loading')===null"),140000,variant+" first HUD");
   const audit=await ev(w,"(async()=>{const c=document.querySelector('#bevy'),a=await navigator.gpu.requestAdapter({powerPreference:'high-performance'}),i=a?.info;return {backend:window.__festivalBackend,vendor:i?.vendor,architecture:i?.architecture,fallback:i?.isFallbackAdapter??a?.isFallbackAdapter,canvas:[c?.width,c?.height],wasm:performance.getEntriesByType('resource').find(x=>x.name.endsWith('_bg.wasm'))?.name}})()",true);
-  A.equal(audit.backend,"webgpu",JSON.stringify(audit));A.deepEqual(audit.canvas,[1920,1080]);A(audit.wasm?.includes("show3d_webgpu_bg.wasm"));
+  A.equal(audit.backend,"webgpu",JSON.stringify(audit));A.deepEqual(audit.canvas,[width,height]);A(audit.wasm?.includes("show3d_webgpu_bg.wasm"));
   if(!soft){A.equal(audit.vendor,"nvidia");A.notEqual(audit.fallback,true);}
-  if(program!==null) A.equal(await ev(w,"window.__festivalLastHud.state"),"DROP");
+  if(fixtureState) A.equal(await ev(w,"window.__festivalLastHud.state"),fixtureState.toUpperCase());
   await run(w,audit);
   A.deepEqual(errors,[],"Runtime errors in "+variant);
  }finally{w.close();await browser.call("Target.closeTarget",{targetId}).catch(()=>{});}
@@ -136,7 +146,9 @@ function inject() {
 }
 function snapshot(w,name){
  return w.call("Page.captureScreenshot",{format:"jpeg",quality:92,fromSurface:true,captureBeyondViewport:false},15000).then(r=>{
-  FS.writeFileSync(P.join(out,name+".jpg"),Buffer.from(r.data,"base64"));
+  const bytes=Buffer.from(r.data,"base64");
+  FS.writeFileSync(P.join(out,name+".jpg"),bytes);
+  return C.createHash("sha256").update(bytes).digest("hex");
  });
 }
 const scene=async(w,label,state,extras={})=>ev(w,"setTestScene("+JSON.stringify({label,state,...extras})+")");
@@ -163,6 +175,12 @@ async function perf(w,audit,fpv,label){
  console.log(JSON.stringify(stats));
  return stats;
 }
+function verifyCaptureDiversity(kind,hashes){
+ const unique=new Set(hashes).size;
+ console.log(JSON.stringify({visualCheck:kind,captures:hashes.length,unique,
+    status:unique===hashes.length?"distinct-captures":soft?"inconclusive-software":"capture-mismatch"}));
+ if(!soft)A.equal(unique,hashes.length,"Distinct fixture screenshots must not repeat: "+kind);
+}
 async function clean(){
  if(browser){await browser.call("Browser.close",{},3000).catch(()=>{});browser.close();}
  server.closeAllConnections?.();server.close();
@@ -176,20 +194,51 @@ async function clean(){
  try{
   await begin();
   if(mode==="all"||mode==="fit") {
-   for(const program of [9,12,19,20,22,23]) {
+   const hashes=[];
+   for(const program of [9,12,19,20,22,23,24,25]) {
     await stage("new",{wide:true,program},async(w,audit)=>{
-     await snapshot(w,"led-"+program.toString().padStart(2,"0"));
+     hashes.push(await snapshot(w,"led-"+program.toString().padStart(2,"0")));
      console.log(JSON.stringify({pass:"fit",program,audit}));
     });
    }
+   verifyCaptureDiversity("fit",hashes);
+  }
+  if(mode==="all"||mode==="sky"){
+   const hashes=[];
+   for(const firework of ["peony","chrysanthemum","willow","palm","comet","cascade"]){
+    await stage("new",{cam:12,firework,age:firework==="comet"?0.65:2.2},async(w,audit)=>{
+     hashes.push(await snapshot(w,"firework-"+firework));console.log(JSON.stringify({pass:"sky-capture",firework,audit}));
+    });
+   }
+   verifyCaptureDiversity("sky",hashes);
+  }
+  if(mode==="all"||mode==="crowd"){
+   const hashes=[];
+   for(const vocal of [0.0,0.95]){
+    await stage("new",{cam:5,state:"breakdown",beat:100.15,vocal},async(w,audit)=>{
+     await wait(1500);
+     hashes.push(await snapshot(w,"crowd-vocal-"+vocal));console.log(JSON.stringify({pass:"crowd-capture",vocal,audit}));
+    });
+   }
+   verifyCaptureDiversity("crowd",hashes);
   }
   if(mode==="all"||mode==="perf"){
    let old;
    if(roots[1])await stage("stock",{wide:true},async(w,a)=>{old=await perf(w,a,false,"stock");});
+   const assertStrict=stats=>{
+    if(!strict)return;
+    A(stats.fps>=58,"Native 1080p FPS below 58: "+JSON.stringify(stats));
+    A(stats.p95<=20,"Frame p95 above 20 ms: "+JSON.stringify(stats));
+    A(stats.over50<=Math.max(1,Math.floor(seconds/20)),"Too many long frames: "+JSON.stringify(stats));
+   };
    await stage("new",{wide:true},async(w,a)=>{const stats=await perf(w,a,false,"candidate");
-    if(old)console.log(JSON.stringify({comparison:{fpsDelta:stats.fps-old.fps,p95Delta:stats.p95-old.p95,newLongFrames:stats.over50-old.over50}}));
+    if(old){
+     console.log(JSON.stringify({comparison:{fpsDelta:stats.fps-old.fps,p95Delta:stats.p95-old.p95,newLongFrames:stats.over50-old.over50}}));
+     if(strict)A(stats.fps>=old.fps*0.97,"Candidate lost more than 3 percent versus baseline");
+    }
+    assertStrict(stats);
    });
-   await stage("new",{},async(w,a)=>{await perf(w,a,true,"candidate-fpv");});
+   await stage("new",{},async(w,a)=>{assertStrict(await perf(w,a,true,"candidate-fpv"));});
   }
  }finally{await clean();}
 })().catch(e=>{console.error(e.stack||String(e));process.exitCode=1;});

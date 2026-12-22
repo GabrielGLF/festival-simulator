@@ -1,11 +1,13 @@
 //! One fixed-topology additive mesh: camera-facing tapered paths and hot cores.
 //! Same vertex streaming path as the existing laser rig; no per-ember entities.
 use super::*;
-use super::firework_canvas::{Display, Style, Stroke, SLOTS};
+use super::firework_canvas::{Display, Style, Stroke, SLOTS, STARS};
+#[path = "firework_smoke.rs"]
+mod firework_smoke;
 
 const VERTS:usize=12;
-const ATLAS:u32=128;
-const HALF:u32=64;
+const ATLAS:u32=firework_smoke::WIDTH;
+const HALF:u32=firework_smoke::TILE;
 
 fn atlas()->Image {
     let mut out=Vec::with_capacity((ATLAS*HALF*4)as usize);
@@ -16,8 +18,10 @@ fn atlas()->Image {
             let a=if x<HALF {
                 let r2=u*u+v*v;
                 ((-11.0*r2).exp()+0.38*(-4.5*r2).exp())*(1.0-smooth01(0.60,1.0,r2))
-            } else {
+            } else if x<HALF*2 {
                 ((-9.0*u*u).exp()+0.27*(-4.2*u*u).exp())*(1.0-smooth01(0.72,1.0,u.abs()))*(0.82+0.18*(y as f32*1.43).sin().abs())
+            } else {
+                firework_smoke::alpha(u,v)
             };
             out.extend_from_slice(&[255,255,255,(a.clamp(0.0,1.0)*255.0)as u8]);
         }
@@ -27,9 +31,7 @@ fn atlas()->Image {
 }
 fn mesh()->Mesh{
     let mut soup=Soup::default();
-    let u0=(HALF as f32+0.5)/ATLAS as f32;
-    let u1=(ATLAS as f32-0.5)/ATLAS as f32;
-    let h0=0.5/ATLAS as f32;let h1=(HALF as f32-0.5)/ATLAS as f32;
+    let (u0,u1)=firework_smoke::tile_uv(1);
     let v0=0.5/HALF as f32;let v1=1.0-v0;
     for i in 0..SLOTS {
         let b=(i*VERTS)as u32;
@@ -42,6 +44,10 @@ fn mesh()->Mesh{
         for k in 0..3u32 {
             let e=b+k*2; soup.idx.extend_from_slice(&[e,e+1,e+2,e+2,e+1,e+3]);
         }
+        // The two reserved residual smoke slots per shell use the
+        // extra wispy tile; every spark/launch halo stays on tile 0.
+        let local=i%(STARS+3);
+        let (h0,h1)=firework_smoke::tile_uv(if local==1||local==2{2}else{0});
         for uv in [[h0,v0],[h1,v0],[h1,v1],[h0,v1]]{
             soup.pos.push([0.0,-10.0,0.0]); soup.color.push([0.0;4]); soup.uv.push(uv);
         }
