@@ -10,6 +10,8 @@ mod sky_light_balance;
 mod camera_sky;
 #[path = "camera_flare.rs"]
 mod camera_flare;
+#[path = "beam_sweep_clock.rs"]
+mod beam_sweep_clock;
 #[path = "firework_canvas.rs"]
 mod firework_canvas;
 #[path = "fireworks_render.rs"]
@@ -2136,6 +2138,7 @@ fn beams_and_lasers(
     mut rig: ResMut<RigState>,
     mut beam_lit: ResMut<BeamLit>,
     mut beam_cache: Local<BeamCache>,
+    mut sweep_clock: Local<beam_sweep_clock::Clock>,
     mut qa_flare: Local<Option<bool>>,
 ) {
     let dt = time.delta_secs().min(0.05);
@@ -2188,6 +2191,7 @@ fn beams_and_lasers(
     let beam_k = beam_k * master * (1.0 + impact) * moving_wash_k;
     let (field, accent) = field_colors(&show, &music, st);
     let rate = rate * preset.beam_rate;
+    let sweep_angle = sweep_clock.update(mt, rate, music.playing, music.resuming_view);
     // Change the sweep cadence within the bar without multiplying the
     // absolute set clock by a new rate and teleporting the fixture heads.
     let beat_lilt = (show.direction.editorial_beat.rem_euclid(4.0) * PI / 4.0).sin();
@@ -2248,7 +2252,7 @@ fn beams_and_lasers(
             }
         };
         let _ = pair;
-        let (sin_sweep, cos_sweep) = (mt * PI * rate * 2.0 + phase_lilt + phase).sin_cos();
+        let (sin_sweep, cos_sweep) = (sweep_angle + phase_lilt + phase).sin_cos();
         let sweep = sin_sweep * sweep_amp + (t * 0.30 + beam.phase).sin() * 1.2;
         let breathe = cos_sweep * 2.5;
         let mut target = match beam.row {

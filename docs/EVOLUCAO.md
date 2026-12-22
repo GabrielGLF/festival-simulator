@@ -637,3 +637,40 @@ a correção do aftermovie (rodada 18). Nenhuma modificação adicional de
 renderização. Reexecutar os testes de ambos os componentes, gerar o
 pacote atualizado e validar em uma única sessão RTX antes da publicação
 das rodadas 15–17 e 19.
+
+## Rodada 20 — 22/12/2026, 15h15 BRT — movimento dos feixes sem saltos de fase
+
+**Motivação:** no [Global Gathering](https://www.robe.cz/news/robe-goes-global),
+os moving heads acompanham o groove durante longos sets, e a direção
+musical de [Theis Wermuth](https://chauvetprofessional.com/news/the-musicality-of-light/)
+combina movimento, cor e intensidade como partes da música. Na simulação,
+a posição angular dos 36 moving heads era derivada por
+`beat_total * rate`. Ao alternar estado musical ou preset depois de
+muitos beats, a mudança de velocidade também alterava instantaneamente
+a fase de todos os feixes. Isso contradizia a intenção de movimento
+contínuo de uma mesma luminária.
+
+**Mudanças:** um relógio de fase comum mantém a posição e integra apenas
+o avanço real do beat, com a velocidade média entre duas amostras. A fase
+permanece limitada a um ciclo e não reconta correções pequenas para trás.
+Resync, seek, pausa e amostra inválida não executam o movimento perdido em
+um único frame. O padrão inicial e os fixtures fixos são preservados.
+Mantém as três famílias/posições das luminárias, cadências por estado,
+amplitudes e aberturas, acentos de kick, microtransientes, lasers retos
+e torres, efeitos ópticos, câmeras, cores e intensidade. Não suaviza
+nem atrasa o pulso musical. Nenhuma entidade, luz, draw, material ou
+upload novo; um cálculo escalar por frame, fora do loop das 36 luminárias.
+
+**Arquivos:** `src/light.rs`, `src/beam_sweep_clock.rs`,
+`tests/test_show_models.sh`.
+
+**Testes/estado:** 90 modelos Rust (6 novos), 21 Node aprovados. No
+fixture isolado de troca de velocidade no beat 12345.31→12345.34,
+o deslocamento da fase antiga é ~1,50 rad; o novo ~0,074 rad sem salto.
+Não são ângulos físicos da cabeça nem medidas de FPS. Testes incluem
+ritmo fixo original, 30/120 amostras por segundo, pause/seek, jitter e
+entrada inválida. Build candidato integral em CI e inspeção visual
+na RTX ainda pendentes; não publicado. Integrada à mesma candidata
+#26 sobre a rodada 18 já publicada em 1be34667190da30c5749f3fe3e4f18142c9f48c2
+(CI de produção 51127385980 conferido; oito módulos HTTP 200 e arquivos
+do aftermovie idênticos aos testados).
