@@ -1,3 +1,5 @@
+#[path = "sky_light_balance.rs"]
+mod sky_light_balance;
 #[path = "camera_sky.rs"]
 mod camera_sky;
 #[path = "firework_canvas.rs"]
@@ -453,6 +455,7 @@ struct RigState {
 
     confetti: Vec<ParticleSim>,
     fireworks: fireworks_render::State,
+    sky_balance: sky_light_balance::Balance,
     confetti_was_active: bool,
     co2_was_active: bool,
 
@@ -510,6 +513,7 @@ impl Default for RigState {
                 })
                 .collect(),
             fireworks: fireworks_render::State::default(),
+            sky_balance: sky_light_balance::Balance::default(),
             confetti_was_active: false,
             co2_was_active: false,
 
@@ -2150,6 +2154,14 @@ fn beams_and_lasers(
     } else {
         light_batch::signature(st, &music, &show)
     };
+    // The chapter owns the sky, not the whole stage. Keep ground
+    // beams and kick/snare/hats in time while allowing its sparks to read.
+    let sky_active = rig.fireworks.display.active() || show.pending_fireworks;
+    let sky_focus = rig.sky_balance.update(
+        sky_active,
+        music.resuming_view || music.silence_stage >= 2 || !music.playing,
+        dt,
+    );
     let moving_wash_k = light_batch::moving_wash_gain(signature_motif);
     let beam_k = beam_k * master * (1.0 + impact) * moving_wash_k;
     let (field, accent) = field_colors(&show, &music, st);
@@ -2254,7 +2266,8 @@ fn beams_and_lasers(
         } else {
             1.0
         };
-        let k = beam_k * rig_k * gate * row_k * (0.78 + 0.30 * kick + 0.35 * kick_i);
+        let k = beam_k * rig_k * gate * row_k * (0.78 + 0.30 * kick + 0.35 * kick_i)
+            * sky_light_balance::ray_gain(sky_focus, dir.y);
         if beam.idx < 36 {
             beam_state[beam.idx] = (c, k, pos, dir, beam.row);
         }
@@ -2308,7 +2321,8 @@ fn beams_and_lasers(
         } else {
             sky_k
         };
-        let contrib = smooth_state(&mut rig.sky_fan, [1.0, 1.0, 1.0], sky_k, 1.0, color_k);
+        let contrib = smooth_state(&mut rig.sky_fan, [1.0, 1.0, 1.0],
+            sky_k * sky_light_balance::sky_fan_gain(sky_focus), 1.0, color_k);
         for (fan, mut tr, mut vis) in &mut sky_fan {
             write_mat(&mut materials, &fan.mat, rig.sky_fan);
             let lit = contrib * 0.17 > ADDITIVE_HIDE_EPS;
@@ -2508,7 +2522,8 @@ fn beams_and_lasers(
         );
         let bank_k = if idx < 18 { 1.0 } else { 0.25 };
         let motif_gain = light_batch::base_signature_gain(signature_motif, pair, idx < 18);
-        let k = laser_k * motif_gain * rig_k * fig_gate * fig.pulse * bank_k;
+        let k = laser_k * motif_gain * rig_k * fig_gate * fig.pulse * bank_k
+            * sky_light_balance::ray_gain(sky_focus, dir.y);
         let ks = soft_k(k);
         let kn = ks.clamp(0.0, 1.4);
         smooth_state(
@@ -2535,6 +2550,17 @@ fn beams_and_lasers(
             t,
         )
     };
+    // Ordinary upward accent rays follow the same contrast curve.
+    // The four micro slots (fast transients in all bands) and audience
+    // washes remain exactly unmodified, including on the drop.
+    if sky_focus > 0.0 {
+        for ray in &mut rig.beat_lights[..light_batch::BEAT_RAY_COUNT] {
+            if ray.strength > 0.0 {
+                let dy=(ray.end-ray.origin).normalize_or_zero().y;
+                ray.strength *= sky_light_balance::ray_gain(sky_focus, dy);
+            }
+        }
+    }
     for idx in 0..light_batch::WASH_COUNT {
         let ray = rig.beat_lights[light_batch::BEAT_RAY_COUNT + idx];
         let slot = SPOT_QUAD_WASH + idx;
