@@ -732,3 +732,39 @@ f2478c175a30b47bb9dafb1361d76204d9d82621, publicação Pages em andamento.
 Candidata visual #26 recomposta com o mesmo índice HTML, sem alterar
 a implementação visual das rodadas 15–17,19–20. A inspeção visual e FPS
 na RTX continua obrigatória para publicar a candidata visual.
+
+**Rodada 21 publicada 16h35 BRT:** revisão f2478c175a30b47bb9dafb1361d76204d9d82621,
+CI 51148363482 aprovado. HTML público e bloco SSE idêntico à candidata,
+oito módulos HTTP 200. Candidata integrada #26 8a23e8ce, CI 51148502027
+aprovado; teste visual RTX ainda pendente.
+
+## Rodada 22 — 22/12/2026, 16h45 BRT — cabeças móveis fisicamente coerentes
+
+**Motivação:** exemplos de produção como [Amsterdam Music Festival](https://www.robe.cz/news/amsterdam-music-festival-energises-with-robe)
+e [Transmission Elysium](https://www.robe.cz/news/robe-transmitted-to-the-netherlands)
+usam conjuntos de moving heads em posições distintas, com feixes que
+partem da direção dos aparelhos reais. Auditoria do nosso palco
+encontrou três grupos (16 + 8 + 12 = 36 aparelhos), mas a sincronização
+da rotação das cabeças visíveis usava um array fixo de apenas 26 posições.
+Dez aparelhos do último grupo ficavam imóveis mesmo quando seus feixes
+se moviam, especialmente perceptível nas câmeras próximas do público.
+
+**Mudanças:** inventário único de 36 slots, compartilhado entre criação
+das três fileiras e sincronismo visual. Cada cabeça segue exclusivamente
+a rotação de seu próprio pivô, inclusive IDs 26–35. Slot ausente
+mantém a orientação anterior em vez de forçar identidade. Sem entidades,
+luzes, feixes, materiais, drawcalls ou shaders novos; mesmo itinerário
+de música/câmeras e nenhuma mudança em brilho, laser, conteúdo LED ou
+fogo. Dez transformações de cabeças anteriormente estáticas podem passar
+a atualizar, portanto avaliar custo e aparência na RTX, não inferir FPS.
+
+**Arquivos:** `src/main.rs`, `src/fixture_slots.rs`, `tests/test_show_models.sh`.
+**Estado:** candidata agregada a #26; 3 regressões novas de inventário,
+ordem arbitrária e IDs fora da faixa. CI completo e verificação de
+geometria/câmeras na RTX pendentes; não publicada.
+
+**Verificação local:** 93 modelos Rust aprovados (90 anteriores + 3),
+26 testes Node e bootstrap da visibilidade aprovados. O teste estático
+também conferiu que a criação usa as três constantes e a função de
+sincronismo usa os slots; não é captura do feixe real. A candidata
+continua usando o CI de ambos os renderizadores.
