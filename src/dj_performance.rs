@@ -1,4 +1,8 @@
 //! Low-cost procedural performance for the existing booth.
+#[path = "dj_gesture.rs"]
+mod dj_gesture;
+#[path = "dj_meter.rs"]
+mod dj_meter;
 use crate::{meshkit, music::Music, Kit};
 use bevy::prelude::*;
 use std::f32::consts::{PI, TAU};
@@ -27,6 +31,7 @@ pub(crate) struct DjMotion {
     prev_controls: [f32; 2],
     fader_activity: f32,
     filter_activity: f32,
+    hype:dj_gesture::Hype,
     initialized: bool,
     stage_z: f32,
 }
@@ -64,6 +69,7 @@ fn solve_arm(shoulder: Vec3, hand: Vec3, side: f32) -> (Vec3, Vec3) {
 pub(crate) fn update_dj(
     time: Res<Time>,
     music: Res<Music>,
+    direction:Res<crate::light::ShowDirection>,
     mut motion: ResMut<DjMotion>,
     mut parts: Query<(&DjPart, &mut Transform)>,
 ) {
@@ -94,7 +100,16 @@ pub(crate) fn update_dj(
                else { phrase.rem_euclid(2) as usize };
     let side = if deck == 0 { -1.0 } else { 1.0 };
     let jog_time = (1.0 - smooth(4.5, 5.5, phase)) * smooth(0.10, 0.65, phase);
-    let pitch = if active { 0.13 + 0.11 * jog_time + pulse * 0.025 } else { 0.09 };
+    let trusted_countdown=if music.drop_armed||(music.analysis_ready&&music.drop_confidence>=0.65){
+        music.drop_beats_remaining()
+    }else{None};
+    let controls_active=motion.fader_activity.max(motion.filter_activity);
+    let hype=motion.hype.update(dj_gesture::Cue{
+        beat,active,reset:music.resuming_view,holding:direction.holding,
+        drop_edge:direction.drop_edge,breakdown:music.musical_state=="BREAKDOWN",
+        vocal:music.instruments.vocal,trusted_countdown,controls:controls_active,
+    });
+    let pitch = if active { 0.13 + 0.11 * jog_time + pulse * 0.025 -0.07*hype } else { 0.09 };
     let lean_goal = if active { side * (0.22 + 0.10 * jog_time) + (t * 1.22).sin() * 0.045 }
                     else { (t * 0.93).sin() * 0.035 };
     let alpha = 1.0 - (-dt * 12.0).exp();
@@ -106,10 +121,15 @@ pub(crate) fn update_dj(
     motion.nod += (nod - motion.nod) * alpha;
     let head_pos = torso_pos + torso_rot * Vec3::new(0.0, 1.40, 0.015);
     let head_rot = torso_rot * Quat::from_euler(EulerRot::YXZ, side * 0.18,
-        0.11 + motion.nod, -side * 0.065);
+        0.11 + motion.nod-0.12*hype, -side * 0.065);
     let fader = Vec3::new(crossfader_x(&music), 4.17, z + 4.56);
     let fader_motion = smooth(0.06, 0.66, motion.fader_activity);
     let filter_motion = smooth(0.06, 0.66, motion.filter_activity);
+    let meter_detail=music.audio_detail.as_ref().map(|detail|dj_meter::Detail{
+        level:detail.level,
+        attack:(0..8).map(|i|detail.transient(i)).fold(0.0f32,f32::max),
+        silence:detail.silence,
+    });
     let mut arms = [(Vec3::ZERO, Vec3::ZERO, Vec3::ZERO, Quat::IDENTITY); 2];
     for i in 0..2 {
         let s = if i == 0 { -1.0 } else { 1.0 };
@@ -134,7 +154,8 @@ pub(crate) fn update_dj(
                     * (1.0 - fader_motion.max(filter_motion))
             } else { 0.0 };
             let cup = head_pos + head_rot * Vec3::new(s * 0.27, -0.015, 0.005);
-            knob.lerp(fader_grip, fader_motion).lerp(cup, cue)
+            let crowd_gesture=shoulder+Vec3::new(s*0.38,0.82,0.24);
+            knob.lerp(fader_grip, fader_motion).lerp(cup, cue).lerp(crowd_gesture,hype)
         };
         if !motion.initialized {
             motion.hands[i] = rest;
@@ -143,11 +164,8 @@ pub(crate) fn update_dj(
         let (elbow, wrist) = solve_arm(shoulder, motion.hands[i], s);
         let palm_rot = Quat::from_rotation_arc(Vec3::Z, (wrist - elbow).normalize_or(Vec3::Z));
         arms[i] = (shoulder, elbow, wrist, palm_rot);
-        let desired = if active {
-            let channel_focus = 0.86 + 0.14 * music.hand.gradient(s);
-            ((0.13 + 0.57 * music.overall + (0.28 + 0.08 * s) * pulse) * channel_focus)
-                .clamp(0.05, 1.0)
-        } else { 0.04 };
+        let channel_focus = 0.86 + 0.14 * music.hand.gradient(s);
+        let desired=dj_meter::target(active,music.overall,pulse,s,channel_focus,meter_detail);
         let rate = if desired > motion.meters[i] { 24.0 } else { 10.0 };
         motion.meters[i] += (desired - motion.meters[i]) * (1.0 - (-dt * rate).exp());
     }

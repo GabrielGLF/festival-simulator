@@ -495,3 +495,29 @@ nenhum código de diagnóstico entrou na produção. Execução física
 pendente porque o computador pessoal está desligado. O roteiro é para
 verificar, não uma alegação antecipada de que as novas versões passaram
 na RTX.
+
+## Rodada 15 — 22/12/2026, retomada 12h15 BRT — DJ incentiva o público
+
+**Motivação:** nas interações do [EDC Mexico 2019](https://www.insomniac.com/magazine/the-best-of-edc-mexico-2019/), o DJ não apenas opera o equipamento: incentiva as mãos para cima. O avatar virtual pode reagir sem fingir rastrear mãos reais.
+
+**Mudanças:** gesto da mão livre no fim de antecipação confiável, num impacto confirmado ou em trecho vocal ocasional de breakdown. Cabeça e tronco acompanham sutilmente; mão no jog permanece no equipamento. Fader/filtro têm prioridade, cancelando a amplitude extra; falso drop, pausa, retorno de aba e seek limpam gestos. Preserva o IK de comprimento fixo, malhas, materiais, entidades e draw calls.
+
+**Arquivos:** `src/dj_gesture.rs`, `src/dj_performance.rs`, `src/main.rs`, `tests/test_show_models.sh`.
+
+**Status:** candidata separada, sujeita à inspeção visual na câmera próxima da cabine na RTX, sem publicação automática.
+
+## Rodada 16 — 22/12/2026, retomada 12h16 BRT — medidores de áudio do mixer
+
+**Motivação:** o [manual de saída do mixer DJM](https://downloads.support.alphatheta.com/manuals/dj-mixers/DJM-V5/html/en/000DJM-V5_IM_01_EN_DRI1965-A_en/Audio_output/Audio_output.htm) distingue medição do master e de canais. Os indicadores virtuais devem responder à intensidade, não pulsar artificialmente a cada beat. Nosso Bridge só entrega a análise master, portanto não são medidores calibrados nem telemetria individual dos decks.
+
+**Mudanças:** medidores existentes usam nível e ataque espectral de áudio válido (oito bandas); ausência de kick não inventa pulso, silêncio retorna ao mínimo. Fallback anterior preservado quando o espectro estiver indisponível. Mantém os sete segmentos, a ênfase visual do crossfader e tempos de subida/queda. Nenhuma nova entidade, geometria, material ou draw call.
+
+**Arquivos:** `src/dj_meter.rs`, `src/dj_performance.rs`, `tests/test_show_models.sh`.
+
+**Status:** candidata separada; inspeção na cabine e áudio real ainda necessários.
+
+## Validação persistente da candidata — 22/12/2026, 12h16 BRT
+
+`candidate-check.yml` executa testes e produz os mesmos binários WebGL2/WebGPU da produção, mas somente em branch de QA, sem deploy ao site. Gera artefato com revisão exata para validação na RTX e evita perder código/compilação se a nuvem for reiniciada.
+
+**Verificações locais da candidata 15–16:** 80 testes determinísticos em Rust e 18 testes Node aprovados. Compilação integral dos dois backends ainda não certificada na revisão reconstruída; workflow separado executará este passo. O PR #25 (rodadas 7–14) foi integrado em 3e0b4d26acd2d12cf42739d91f953bcc1a023795 às 12h10 BRT; execução 51091765712 em publicação.
