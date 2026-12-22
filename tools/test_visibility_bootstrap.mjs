@@ -13,7 +13,7 @@ function run(startHidden = false) {
   const events = new Map();
   const document = {
     hidden: startHidden,
-    addEventListener: (name, fn) => events.set(name, fn),
+    addEventListener: (name, fn) => { const list = events.get(name) || []; list.push(fn); events.set(name, list); },
   };
   const window = {};
   vm.runInNewContext(script, {
@@ -23,7 +23,7 @@ function run(startHidden = false) {
   const tick = (ms, hidden) => {
     now += ms;
     document.hidden = hidden;
-    events.get('visibilitychange')();
+    for (const fn of events.get('visibilitychange') || []) fn();
     return window.__readFestivalResumeEpoch();
   };
   assert.equal(window.__readFestivalResumeEpoch(), 0);
