@@ -217,6 +217,14 @@
   window.__festivalTestLighting = function (base, sync, washes, vertical, curve, micro = 0) {
     window.__festivalLighting = {base, sync, washes, vertical, curve, micro};
   };
+  window.__festivalTestShowDirection = function (beat, anticipation, suspense, holding, impact, dropEdge, phraseEdge, rhythm) {
+    const last = window.__festivalShowDirection;
+    window.__festivalShowDirection = {
+      beat, anticipation, suspense, holding, impact, dropEdge, phraseEdge, rhythm,
+      dropCount: (last?.dropCount || 0) + Number(dropEdge),
+      phraseCount: (last?.phraseCount || 0) + Number(phraseEdge),
+    };
+  };
   // Calibracao fina de sincronia (teclas [ ] 0 no jogo), persistida.
   window.__festivalOffsetGet = function () {
     try { return parseFloat(localStorage.getItem('festivalSyncOffsetMs')) || 0; }
@@ -619,6 +627,7 @@
   <p id="tt-count">Ninguém na plateia da live ainda</p>
 </section>
 <script type="module" src="./public/tiktok_live_ui.mjs"></script>
+<script type="module" src="./public/aftermovie_ui.mjs"></script>
 
 <script>
   // Opt-in only. Keep an in-memory ring; no frame-time DOM mutations or network.

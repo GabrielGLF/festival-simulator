@@ -1,0 +1,103 @@
+"""Exercise the real page UI with synthetic display and loopback sources.
+Run with Python Playwright installed and --executable pointing at an isolated
+Chrome/Edge; inspect --output files with ffprobe. Does not drive the OS picker.
+"""
+from pathlib import Path
+import argparse
+from threading import Thread
+from http.server import ThreadingHTTPServer, SimpleHTTPRequestHandler
+from functools import partial
+from playwright.sync_api import sync_playwright
+import re
+
+p = argparse.ArgumentParser()
+p.add_argument('--executable', required=True)
+p.add_argument('--output', type=Path, required=True)
+args = p.parse_args()
+repo=Path(__file__).resolve().parents[1]
+browser_dir=args.output
+browser_dir.mkdir(parents=True, exist_ok=True)
+source=re.sub(r'<script type="module">[\s\S]*?</script>','',(repo/'index.html').read_text())
+server=ThreadingHTTPServer(('127.0.0.1',0),partial(SimpleHTTPRequestHandler,directory=repo))
+Thread(target=server.serve_forever,daemon=True).start()
+entry=f'http://localhost:{server.server_port}/'
+with sync_playwright() as playwright:
+    browser=playwright.chromium.launch(executable_path=args.executable, args=['--no-sandbox','--autoplay-policy=no-user-gesture-required'])
+    page=browser.new_page(viewport={'width':1280,'height':720},accept_downloads=True)
+    errs=[]
+    page.on('pageerror',lambda error: errs.append(str(error)))
+    page.route(entry,lambda route: route.fulfill(body=source,content_type='text/html'))
+    page.route('http://127.0.0.1:5001/**',lambda route: route.abort())
+    page.add_init_script('''
+    window.__synthDisplay = 0;
+    let allowed, last;
+    navigator.mediaDevices.setCaptureHandleConfig = cfg => { allowed = cfg.handle; };
+    navigator.mediaDevices.getDisplayMedia = async () => {
+      const canvas = document.querySelector('#bevy');
+      const stream = canvas.captureStream(30);
+      last = stream.getVideoTracks()[0];
+      last.getCaptureHandle=() => ({handle:window.__synthDisplay ? allowed : 'wrong'});
+      window.__track = last;
+      return stream;
+    };
+    navigator.mediaDevices.getUserMedia = async () => {
+      const audio = new AudioContext(), output = audio.createMediaStreamDestination();
+      const osc = audio.createOscillator(), gain = audio.createGain();
+      osc.frequency.value = 440; gain.gain.value = .15;
+      osc.connect(gain).connect(output);
+      await audio.resume(); osc.start();
+      window.__audioFixture = audio;
+      return output.stream;
+    };
+    ''')
+    page.set_default_timeout(12000)
+    page.goto(entry)
+    page.evaluate('''() => {
+      const canvas = document.querySelector('#bevy');
+      document.querySelector("#loading")?.remove();
+      canvas.width=1280; canvas.height=720;
+      const c=canvas.getContext('2d');
+      const frame=t=>{
+        c.fillStyle='rgb(35,4,67)';c.fillRect(0,0,1280,720);
+        c.fillStyle='rgb(5,205,255)';c.fillRect((t/4)%980,240,300,240);
+        c.fillStyle='#fff';c.font='28px system-ui';c.fillText('FESTIVAL | CAPTURE QA',80,80);
+        requestAnimationFrame(frame);
+      }; requestAnimationFrame(frame);
+      window.feed = (state,drop,countdown,energy,extra) => window.__festivalHud(JSON.stringify({
+        bpm:128,state,drop,drops:drop?1:0,countdown,energy,extra,playing:true,source:'demo',offset:0
+      }));
+      feed('BREAKDOWN',false,null,25,'câmera diretor: cabine');
+    }''')
+    page.click('#am-toggle')
+    page.click('#am-start')
+    page.wait_for_function("document.querySelector('#am-status').textContent.startsWith('Selecione esta aba')")
+    assert page.evaluate('__track.readyState') == 'ended'
+    page.evaluate("""() => {
+      window.__synthDisplay = 1;
+      const option = new Option('Fixture 440 Hz', 'fixture');
+      document.querySelector('#am-sound-device').add(option);
+      document.querySelector('#am-sound-device').value='fixture';
+    }""")
+    page.check('#am-with-audio')
+    page.click('#am-start')
+    page.wait_for_function("document.body.classList.contains('am-capture')")
+    page.evaluate("feed('BUILDUP',false,6,48,'câmera diretor: cabine')")
+    page.wait_for_timeout(700)
+    page.evaluate("feed('DROP',true,null,95,'câmera diretor: frontal aberto')")
+    page.wait_for_timeout(2600)
+    page.keyboard.press('Alt+Shift+KeyM')
+    page.wait_for_function("document.querySelector('#am-downloads a') !== null")
+    assert page.evaluate('__track.readyState') == 'ended'
+    assert page.locator('#am-downloads a').inner_text().find('drop') >= 0
+    with page.expect_download() as item:
+        page.click('#am-downloads a')
+    item.value.save_as(browser_dir/item.value.suggested_filename)
+    page.click('#am-export')
+    page.wait_for_function("Array.from(document.querySelectorAll('#am-downloads a')).some(a=>a.textContent==='Baixar aftermovie')", timeout=15000)
+    with page.expect_download() as item:
+        page.get_by_role('link',name='Baixar aftermovie').click()
+    item.value.save_as(browser_dir/item.value.suggested_filename)
+    assert not errs, errs
+    print(page.locator('#am-status').inner_text(),item.value.suggested_filename,flush=True)
+    browser.close()
+server.shutdown()

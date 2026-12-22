@@ -1,0 +1,39 @@
+import test from 'node:test';
+import assert from 'node:assert/strict';
+import {clipDuration, confirmedDrop, cueFor, keepMoment} from '../public/aftermovie_moments.mjs';
+
+test('uses buildup, confirmed drop edges and dynamic changes over generic loudness', () => {
+  const live = {playing:true,bpm:140,state:'GROOVE',energy:53};
+  assert.equal(cueFor({...live, countdown:6}, live), 'buildup');
+  assert.equal(cueFor({...live, countdown:14}, live), '');
+  assert.equal(cueFor({...live, state:'DROP'}, live), 'drop');
+  assert.equal(cueFor({...live, state:'DROP'}, {...live,state:'DROP'}), '');
+  assert.equal(cueFor({...live, state:'HIGH_ENERGY'}, live), 'virada');
+  assert.equal(cueFor({...live, energy:80}, live), 'pico');
+  assert.equal(cueFor({...live, state:'DROP', silence:true}, live), '');
+  assert.equal(cueFor({...live, state:'DROP', playing:false}, live), '');
+});
+
+test('reserves buildup frames and caps clip duration at low tempos', () => {
+  assert.ok(clipDuration({bpm:140,countdown:6},'buildup') > clipDuration({bpm:140},'drop'));
+  assert.equal(clipDuration({bpm:55,countdown:7},'buildup'),14000);
+  assert.equal(clipDuration({bpm:200},'drop'),6500);
+});
+
+test('bounded ranked footage favors confirmed drops and varied angles', () => {
+  const m = (started, drop, shots) => ({started, kind:'pico', startEnergy:50, peak:90, shots:new Set(shots), drop});
+  const inputs = [m(1,false,['wide']),m(2,true,['wide']),m(3,true,['wide','booth']),m(4,false,['wide','booth']),m(5,false,['wide'])];
+  const results = inputs.reduce(keepMoment,[]);
+  assert.deepEqual(results.map(x=>x.started), [3,2,4]);
+  assert.equal(keepMoment([],m(7,true,[])).length, 1);
+});
+
+test('director serial distinguishes false drops and avoids replaying historic confirmations', () => {
+  const old = {playing:true,state:'BUILDUP',energy:55,drops:4};
+  const fake = {...old,state:'DROP',drop:true,energy:80};
+  assert.equal(cueFor(fake, old), '');
+  assert.equal(confirmedDrop(fake, old), false);
+  assert.equal(confirmedDrop({...fake,drops:5}, fake), true);
+  assert.equal(cueFor({...old,drops:5}, old), 'drop');
+  assert.equal(confirmedDrop({...fake,drops:5}, null), false);
+});

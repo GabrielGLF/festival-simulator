@@ -9,14 +9,25 @@ mod blackhole;mod dj_performance;mod crowd;mod drones;mod light;mod mainstage;#[
 struct ScreenSelection{family:ScreenFamily,slot:i64}
 #[derive(Clone,Copy)]
 struct ScreenDissolve{at:f32,seconds:f32}
-#[derive(Default)]pub(crate)struct ScreenScratch{selection:Option<ScreenSelection>,dissolve:Option<ScreenDissolve>,grid:Vec<[f32;3]>,prev:Vec<[f32;3]>,art:Vec<[f32;3]>,pcol:Vec<[f32;3]>,mask:Vec<bool>,frame:Vec<u8>,}pub(crate)fn screen_grid(music:&Music,t:f32,primary:[f32;3],accent:[f32;3],cols:usize,rows:usize,scratch:&mut ScreenScratch,){if eclipse::active() && !music.silence {
+#[derive(Default)]pub(crate)struct ScreenScratch{selection:Option<ScreenSelection>,dissolve:Option<ScreenDissolve>,grid:Vec<[f32;3]>,prev:Vec<[f32;3]>,art:Vec<[f32;3]>,pcol:Vec<[f32;3]>,mask:Vec<bool>,frame:Vec<u8>,}#[allow(dead_code)]
+pub(crate)fn screen_grid(music:&Music,t:f32,primary:[f32;3],accent:[f32;3],cols:usize,rows:usize,scratch:&mut ScreenScratch,){
+    screen_grid_directed(music,t,primary,accent,cols,rows,scratch,None);
+}
+fn screen_grid_directed(music:&Music,t:f32,primary:[f32;3],accent:[f32;3],cols:usize,rows:usize,scratch:&mut ScreenScratch,edit:Option<(f32,bool,bool)>){
+if eclipse::active() && !music.silence {
     eclipse::arches(music,t,cols,rows,&mut scratch.grid);
     return;
 }
 if cols==0||rows==0{return;}
-let fam=screen_family(music);
+let (edit_beat,release,hold)=edit.unwrap_or((music.beat_total,false,false));
+let mut fam=screen_family(music);
+if release{fam=ScreenFamily::Drop;}
 let(_,_,period)=screen_family_table(fam);
-let slot=if fam==ScreenFamily::Idle{(t/8.0).floor()as i64}else{(music.beat_total/period).floor()as i64};
+let slot=if fam==ScreenFamily::Idle{(t/8.0).floor()as i64}else{(edit_beat/period).floor()as i64};
+let mut slot=slot;
+if hold&&!music.silence{
+    if let Some(look)=scratch.selection{fam=look.family;slot=look.slot;}
+}
 let ctx=ScreenCtx::new(music,t,fam,slot);
 let ScreenScratch{selection,dissolve,grid,prev,art,pcol,mask,..}=scratch;
 if music.silence{
@@ -111,8 +122,10 @@ for cy in 0..rows{
 }17=>{let mut c=mul3(p,0.045);if cx%6==3&&cy%6==3{c=mul3(a,0.10+0.30*inst.hat);}let amp=0.12+0.32*ctx.low+0.24*ctx.kick+0.12*ctx.mid+0.10*inst.bass;let wave=(u*9.0*PI-ctx.beat*2.2*ctx.speed).sin()*0.62+(u*23.0*PI-ctx.beat*3.7*ctx.speed).sin()*0.38;let wy=wave*amp*(0.55+0.45*(u*PI).sin());let d=(dy-wy).abs();let dm=(dy+wy*0.72).abs();if dm<0.022{c=mul3(a,0.70);}if d<0.075{c=mix3(a,p,(d/0.075).clamp(0.0,1.0));}if d<0.030{c=mix3(p,[1.0,1.0,1.0],0.30);}if dy.abs()<0.008{c=mul3(a,0.40+0.45*inst.snare);}c}_=>bg,};out[cy*cols+cx]=c;}}if program==9{let y=word_geom.2;if y<rows{for cx in word_geom.0..(word_geom.0+word_geom.1).min(cols){let chase=((cx as f32/cols as f32)*12.0-ctx.beat*2.0).rem_euclid(1.0);if chase<0.55{out[y*cols+cx]=if chase<0.18{accent}else{mul3(pcol[cx],0.80)};}}}}}fn micro_led_allowed(music: &Music) -> bool {
     !music.impact_edge && !music.drop_beats_remaining().is_some_and(|b| (0.0..0.65).contains(&b))
 }
-fn draw_screen_graphic(music:&Music,t:f32,primary:[f32;3],accent:[f32;3],scratch:&mut ScreenScratch,){
-    screen_grid(music,t,primary,accent,128,40,scratch);
+fn draw_screen_graphic(music:&Music,t:f32,primary:[f32;3],accent:[f32;3],scratch:&mut ScreenScratch,direction:&light::ShowDirection){
+    screen_grid_directed(music,t,primary,accent,128,40,scratch,Some((
+        direction.editorial_beat,direction.drop_active,direction.holding,
+    )));
     if micro_led_allowed(music) {
         // Oldest first: an audible new attack is the sharp head of the chase.
         let mut hits = [audio_detail::MicroHit::default(); 9];
@@ -145,13 +158,13 @@ struct ScreenTiming {
     beat: i64,
     micro: u64,
 }
-fn stage_glow(time:Res<Time>,music:Res<Music>,field_colors:Res<light::FieldColors>,screens:Query<&ScreenMat>,signs:Query<&BoothSign>,leds:Query<&LedPulseMat>,mut lights:Query<(&StageGlowLight,&mut PointLight)>,mut materials:ResMut<Assets<StandardMaterial>>,mut images:ResMut<Assets<Image>>,mut screen_timing:Local<ScreenTiming>,mut sign_timer:Local<f32>,mut sign_cache:Local<Option<(Option<String>,Option<String>,String)>>,mut screen_scratch:Local<ScreenScratch>,mut sign_frame:Local<Vec<u8>>,mut gift_screen:Local<tiktok_gift_screen::GiftScreen>,){let kick=if music.playing{(-music.beat_phase*5.5).exp()}else{0.0};let energy=(music.festival_energy/100.0).clamp(0.0,1.0);let drop=music.playing&&(music.drop||music.musical_state=="DROP");const WING_GUARD:(f32,f32,f32)=(2.0,0.35,0.36);const TRIM_GUARD:(f32,f32,f32)=(1.3,0.55,0.38);let mut seen=[None::<AssetId<StandardMaterial>>;64];let mut seen_n=0usize;for led in&leds{if led.kind>1||seen[..seen_n].contains(&Some(led.mat.id())){continue;}if seen_n<seen.len(){seen[seen_n]=Some(led.mat.id());seen_n+=1;}let(power,floor,scale)=if led.kind==1{WING_GUARD}else{TRIM_GUARD};let floor=floor*match music.silence_stage{2=>0.06,1=>0.35,_=>1.0}*(0.30+0.70*music.hand.deck_k());if let Some(m)=materials.get(&led.mat){let e=m.base_color.to_linear();let peak=e.red.max(e.green).max(e.blue);if peak>0.001{let target=floor+peak*scale;let sat=|c:f32|(c/peak).clamp(0.0,1.0).powf(power)*target;set_emissive(&mut materials,&led.mat,LinearRgba::new(sat(e.red),sat(e.green),sat(e.blue),1.0),);}}}{let k=if music.silence{0.82}else if music.silence_stage==1{0.98}else if music.playing{(1.02+0.22*kick*(0.4+music.low.clamp(0.0,1.0))+0.18*music.instruments.kick+0.18*energy+if drop{0.16}else{0.0})*(0.82+0.18*music.hand.deck_k())}else{1.28};for scr in&screens{set_emissive(&mut materials,&scr.mat,LinearRgba::new(k,k,k,1.0));}
+fn stage_glow(time:Res<Time>,music:Res<Music>,field_colors:Res<light::FieldColors>,direction:Res<light::ShowDirection>,screens:Query<&ScreenMat>,signs:Query<&BoothSign>,leds:Query<&LedPulseMat>,mut lights:Query<(&StageGlowLight,&mut PointLight)>,mut materials:ResMut<Assets<StandardMaterial>>,mut images:ResMut<Assets<Image>>,mut screen_timing:Local<ScreenTiming>,mut sign_timer:Local<f32>,mut sign_cache:Local<Option<(Option<String>,Option<String>,String)>>,mut screen_scratch:Local<ScreenScratch>,mut sign_frame:Local<Vec<u8>>,mut gift_screen:Local<tiktok_gift_screen::GiftScreen>,){let kick=if music.playing{(-music.beat_phase*5.5).exp()}else{0.0};let energy=(music.festival_energy/100.0).clamp(0.0,1.0);let drop=music.playing&&(music.drop||music.musical_state=="DROP"||direction.drop_active);const WING_GUARD:(f32,f32,f32)=(2.0,0.35,0.36);const TRIM_GUARD:(f32,f32,f32)=(1.3,0.55,0.38);let mut seen=[None::<AssetId<StandardMaterial>>;64];let mut seen_n=0usize;for led in&leds{if led.kind>1||seen[..seen_n].contains(&Some(led.mat.id())){continue;}if seen_n<seen.len(){seen[seen_n]=Some(led.mat.id());seen_n+=1;}let(power,floor,scale)=if led.kind==1{WING_GUARD}else{TRIM_GUARD};let floor=floor*match music.silence_stage{2=>0.06,1=>0.35,_=>1.0}*(0.30+0.70*music.hand.deck_k());if let Some(m)=materials.get(&led.mat){let e=m.base_color.to_linear();let peak=e.red.max(e.green).max(e.blue);if peak>0.001{let target=floor+peak*scale;let sat=|c:f32|(c/peak).clamp(0.0,1.0).powf(power)*target;set_emissive(&mut materials,&led.mat,LinearRgba::new(sat(e.red),sat(e.green),sat(e.blue),1.0),);}}}{let k=if music.silence{0.82}else if music.silence_stage==1{0.98}else if music.playing{(1.02+0.22*kick*(0.4+music.low.clamp(0.0,1.0))+0.18*music.instruments.kick+0.18*energy+if drop{0.16}else{0.0})*(0.82+0.18*music.hand.deck_k())}else{1.28};let k=k*(1.0-0.50*direction.suspense)*(1.0+0.13*direction.impact);for scr in&screens{set_emissive(&mut materials,&scr.mat,LinearRgba::new(k,k,k,1.0));}
 // Keep the stage screen under the music designer's control from the final
 // pre-drop bars through the drop itself. A late drop returns immediately.
 let drop_near=music.playing&&music.drop_beats_remaining().is_some_and(|b|{
     b.is_finite()&&b>=0.0&&b*60.0/music.bpm.clamp(60.0,180.0)<5.0
 });
-let changed=gift_screen.update(time.elapsed_secs(),drop||drop_near,music.silence_stage>=2);
+let changed=gift_screen.update(time.elapsed_secs(),drop||drop_near||direction.holding,music.silence_stage>=2);
 if changed {screen_scratch.selection=None;screen_scratch.dissolve=None;}
 screen_timing.timer-=time.delta_secs();
 let beat_now=music.beat_total.floor()as i64;
@@ -160,7 +173,7 @@ let seq = if !gift_screen.visible() && micro_led_allowed(&music) {
 }else{0};
 let new_attack = seq != 0 && seq != screen_timing.micro && screen_timing.timer <= 0.020;
 let clear_attack = screen_timing.micro != 0 && (music.silence || music.resuming_view || !music.playing);
-if changed||(!gift_screen.visible()&&(screen_timing.timer<=0.0||beat_now!=screen_timing.beat||new_attack||clear_attack)){
+if changed||(!gift_screen.visible()&&(screen_timing.timer<=0.0||direction.drop_edge||direction.phrase_edge||beat_now!=screen_timing.beat||new_attack||clear_attack)){
     screen_timing.timer=0.05;
     screen_timing.beat=beat_now;
     screen_timing.micro=seq;
@@ -169,7 +182,7 @@ if changed||(!gift_screen.visible()&&(screen_timing.timer<=0.0||beat_now!=screen
         gift_screen.draw(grid,glyph);
         panel::expand(grid,frame);
     }else{
-        draw_screen_graphic(&music,time.elapsed_secs(),field_colors.accent,field_colors.field,&mut screen_scratch);
+        draw_screen_graphic(&music,time.elapsed_secs(),field_colors.accent,field_colors.field,&mut screen_scratch,&direction);
     }
     let multi=screens.iter().count()>1;for scr in&screens{let same=images.get(&scr.image).and_then(|img|img.data.as_deref())==Some(screen_scratch.frame.as_slice());if same{continue;}if let Some(mut img)=images.get_mut(&scr.image){if multi{img.data=Some(screen_scratch.frame.clone());}else if let Some(old)=img.data.replace(std::mem::take(&mut screen_scratch.frame)){screen_scratch.frame=old;}}}}}*sign_timer-=time.delta_secs();let text_changed=match&*sign_cache{Some((artist,title,_))=>{artist!=&music.track_artist||title!=&music.track_title}None=>true,};if text_changed{*sign_cache=Some((music.track_artist.clone(),music.track_title.clone(),sign_text(&music),));}if*sign_timer<=0.0||text_changed{*sign_timer=0.08;let text=&sign_cache.as_ref().unwrap().2;draw_booth_sign(text,field_colors.field,field_colors.accent,time.elapsed_secs(),music.hand,&mut sign_frame,);let multi=signs.iter().count()>1;for s in&signs{let same=images.get(&s.image).and_then(|img|img.data.as_deref())==Some(sign_frame.as_slice());if same{continue;}if let Some(mut img)=images.get_mut(&s.image){if multi{img.data=Some(sign_frame.clone());}else if let Some(old)=img.data.replace(std::mem::take(&mut sign_frame)){*sign_frame=old;}}}}for s in&signs{let k=if music.silence{0.18}else if music.silence_stage==1{0.55}else{(1.55+0.35*kick+0.45*music.instruments.vocal)*(0.45+0.55*music.hand.deck_k())};set_emissive(&mut materials,&s.mat,LinearRgba::new(k,k,k,1.0));}let (wash_react,booth_react)=music.audio_detail.as_ref().filter(|_|music.playing).map_or((1.0,1.0),|detail|{
     if detail.silence{(0.85,0.9)}else{
