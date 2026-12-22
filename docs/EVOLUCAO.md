@@ -1004,3 +1004,36 @@ decodificável em 1920x1080 com áudio sintético; ambos builds aprovados.
 PR #31, revisão `3d6f5c767b8637a154d9c9a744dccd6fe7c8308a`.
 Reintegrada à main visual validada na RTX, sem mudança em Rust,
 com rerun de todos os testes e ambos builds.
+
+## Rodada 29 — 22/12/2026, 20h15 BRT — publicação sem quebrar HTML em cache
+
+**Motivação:** ao verificar a publicação 27, confirmei HTTP 404 nos
+quatro módulos da revisão 26 imediatamente após nova publicação.
+O GitHub Pages serve HTML e arquivos estáticos com cache; um visitante
+com HTML anterior ainda pode solicitar suas URLs por revisão e ficar
+sem os WASM. Referências: [HTTP caching (MDN)](https://developer.mozilla.org/en-US/docs/Web/HTTP/Guides/Caching)
+e [limites do GitHub Pages](https://docs.github.com/en/pages/getting-started-with-github-pages/github-pages-limits).
+
+**Mudanças:** a publicação preserva os recursos completos de **uma**
+revisão anterior já publicada com sucesso, a partir do artefato
+`github-pages` do próprio Actions, sem requisições no site público,
+sem recriar os WASM antigos e sem mudar o HTML atual. Verifica SHA,
+referências do index antigo, 13 módulos/recursos obrigatórios,
+magic WASM, arquivos regulares, ausência de duplicatas e limites de
+64 MiB/arquivo, 160 MiB/revisão. Copia apenas ativos de nome seguro
+da revisão exata; não extrai caminhos arbitrários, não retém gerações
+mais antigas e não deixa revisão parcial. Se artefato expirou ou
+estiver incompleto, publica somente a versão nova com aviso no CI.
+Não cria outro modo, não altera renderização, resolução, câmera,
+FPS, Bridge ou show, e não exige reload de uma sessão em execução.
+
+**Arquivos:** `tools/retain_pages_revision.py`,
+`tests/test_retain_pages_revision.py`, `.github/workflows/deploy.yml`,
+`.github/workflows/candidate-pages-retention.yml`.
+**Testes locais:** três testes Python (incluindo múltiplos casos de
+erro, trajetória de arquivo, duplicata, symlink e WASM inválido),
+32 Node; artefato real 17602078412, SHA256 conferido, 13 ativos
+preservados integralmente (86.043.760 bytes). Tamanho combinado
+estimado ~172 MB, bem abaixo do limite de 1 GB. CI isolado inclui
+download e retenção real com token de leitura, mais os dois builds
+e testes de regressão. Ainda não publicada.
