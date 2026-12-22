@@ -260,35 +260,58 @@
   window.__readFestivalJson = () => window.__festivalMusicJson;
   (function () {
     if (typeof EventSource === 'undefined') return;
-    var delay = 500, timer = null, es = null;
-    function onData(e) {
-      if (!e || !e.data) return;
-      window.__festivalMusicJson = String(e.data);
-      window.__festivalMusicSeq++;
-      delay = 500;
+    var delay = 500, timer = null, es = null, lastTraffic = 0;
+    function reconnect(source) {
+      // An event queued on a closed connection must never affect its
+      // replacement or replay an old musical cue.
+      if (source !== es) return;
+      es = null;
+      try { source.close(); } catch (err) {}
+      schedule();
     }
     function connect() {
       timer = null;
-      try { es = new EventSource('http://127.0.0.1:5001/events'); }
+      if (es !== null) return;
+      var source;
+      try { source = new EventSource('http://127.0.0.1:5001/events'); }
       catch (err) { schedule(); return; }
-      es.onmessage = onData;
-      // defensivo: se o Bridge nomear o evento, onmessage nao dispara
-      es.addEventListener('music', onData);
-      es.addEventListener('music_update', onData);
-      es.onopen = function () { delay = 500; };
-      es.onerror = function () {
-        // reconexao manual com backoff simples (0,5s -> 5s)
-        try { es.close(); } catch (err) {}
-        es = null;
-        schedule();
+      es = source;
+      lastTraffic = performance.now();
+      function onData(e) {
+        if (es !== source || !e || !e.data) return;
+        var data = String(e.data);
+        // The Bridge always sends a JSON object, not a heartbeat string.
+        // Avoid parsing twice (Rust already parses the payload).
+        if (data.trimStart().charAt(0) !== '{') return;
+        window.__festivalMusicJson = data;
+        window.__festivalMusicSeq++;
+        lastTraffic = performance.now();
+        delay = 500;
+      }
+      source.onmessage = onData;
+      source.addEventListener('music', onData);
+      source.addEventListener('music_update', onData);
+      source.onopen = function () {
+        if (es === source) lastTraffic = performance.now();
       };
+      source.onerror = () => reconnect(source);
     }
     function schedule() {
-      if (timer !== null) return;
+      if (timer !== null || es !== null) return;
       timer = setTimeout(connect, delay);
       delay = Math.min(delay * 2, 5000);
     }
+    function checkTraffic() {
+      // An open TCP stream may stop delivering music without an error.
+      // Rust already falls back to /music after 1 s; restore low-latency
+      // push in the background, without competing with the renderer.
+      if (!document.hidden && es !== null && performance.now() - lastTraffic >= 3000) {
+        reconnect(es);
+      }
+    }
     connect();
+    setInterval(checkTraffic, 1000);
+    document.addEventListener('visibilitychange', checkTraffic);
   })();
   // The show updates frequently; identical text doesn't invalidate the DOM.
   const hudRef = Object.create(null);
