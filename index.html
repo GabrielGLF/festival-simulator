@@ -217,6 +217,12 @@
   window.__festivalTestLighting = function (base, sync, washes, vertical, curve, micro = 0) {
     window.__festivalLighting = {base, sync, washes, vertical, curve, micro};
   };
+  window.__festivalTestSignal = function (chapter, serial, aperture, lock, release, gift) {
+    window.__festivalSignal = {chapter, serial, aperture, lock, release, gift};
+    if (typeof window.__festivalProbeSignal === "function") {
+      window.__festivalProbeSignal(window.__festivalSignal);
+    }
+  };
   // Calibracao fina de sincronia (teclas [ ] 0 no jogo), persistida.
   window.__festivalOffsetGet = function () {
     try { return parseFloat(localStorage.getItem('festivalSyncOffsetMs')) || 0; }
