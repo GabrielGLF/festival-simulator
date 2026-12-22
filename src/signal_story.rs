@@ -40,6 +40,18 @@ pub(crate) struct Frame {
     pub serial: u32,
 }
 
+impl Frame {
+    /// The first beat belongs to the aperture, not to foreground wash.
+    /// Return the normal rig continuously as the relay reaches the towers.
+    pub(crate) fn focus(self) -> f32 {
+        if self.chapter == Chapter::Reveal {
+            1.0 - ease((self.release - 0.30) / 0.48)
+        } else {
+            0.0
+        }
+    }
+}
+
 #[derive(Clone, Copy, Default)]
 pub(crate) struct Input {
     pub dt: f32,
@@ -106,7 +118,7 @@ impl Story {
         if input.blackout {
             self.release_age = None;
         }
-        if !reset && input.confirmed && self.rearm >= 0.56 {
+        if !reset && self.release_age.is_none() && input.confirmed && self.rearm >= 0.56 {
             // A genuine hit can lead the bridge's silence exit by a buffer.
             // Hold it only long enough for that exit, never across a pause.
             self.pending = 0.18;

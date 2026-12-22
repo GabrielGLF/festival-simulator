@@ -266,6 +266,7 @@ pub(super) fn choreograph(
     };
     let impact = show.impact.clamp(0.0, 1.0);
     let master = show.master * (1.0 - 0.85 * show.pre_drop);
+    let focus = story.focus();
     let bass = music.instruments.bass.clamp(0.0, 1.0);
     let hi = music.hand.eq_high_k().clamp(0.0, 1.25);
     let is_drop = stage == Show::Drop;
@@ -286,7 +287,7 @@ pub(super) fn choreograph(
         } else {
             music.beat_total.rem_euclid(4.0)
         };
-        let gain = master * hi * texture_gain;
+        let gain = master * hi * texture_gain * (1.0 - 0.44 * focus);
         draw_signature(
             &mut rays[..BEAT_RAY_COUNT],
             motif,
@@ -441,7 +442,8 @@ pub(super) fn choreograph(
                 _ => 0.0,
             }
         } * master
-            * floor_wash_gain(signature_motif, pair);
+            * floor_wash_gain(signature_motif, pair)
+            * (1.0 - 0.64 * focus);
         if strength < 0.017 {
             continue;
         }

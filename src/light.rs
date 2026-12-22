@@ -2124,9 +2124,16 @@ fn beams_and_lasers(
     } else {
         light_batch::signature(st, &music, &show)
     };
+    let frame = signal.story.frame;
+    let focus = frame.focus();
     let moving_wash_k = light_batch::moving_wash_gain(signature_motif);
-    let beam_k = beam_k * master * (1.0 + impact) * moving_wash_k;
-    let (field, accent) = field_colors(&show, &music, st);
+    let beam_k = beam_k * master * (1.0 + impact) * moving_wash_k * (1.0 - 0.68 * focus);
+    let (mut field, mut accent) = field_colors(&show, &music, st);
+    if focus > 0.0 {
+        let glass = mix([0.22, 0.70, 1.0], [1.0, 0.50, 0.20], frame.palette * 0.66);
+        field = mix(field, glass, 0.73 * focus);
+        accent = mix(accent, [0.75, 0.87, 1.0], 0.49 * focus);
+    }
     let rate = rate * preset.beam_rate;
     let flip = if st == Show::Drop {
         let cur = if music.bar().rem_euclid(2) == 1 {
@@ -2263,7 +2270,8 @@ fn beams_and_lasers(
         } * master
             * rig_k
             * (0.94 + 0.08 * kick)
-            * (1.0 + 0.25 * impact);
+            * (1.0 + 0.25 * impact)
+            * (1.0 - 0.26 * focus);
         let sky_k = if crate::eclipse::active() {
             sky_k * 3.25
         } else {
@@ -2469,7 +2477,7 @@ fn beams_and_lasers(
         );
         let bank_k = if idx < 18 { 1.0 } else { 0.25 };
         let motif_gain = light_batch::base_signature_gain(signature_motif, pair, idx < 18);
-        let k = laser_k * motif_gain * rig_k * fig_gate * fig.pulse * bank_k;
+        let k = laser_k * motif_gain * rig_k * fig_gate * fig.pulse * bank_k * (1.0 - 0.42 * focus);
         let ks = soft_k(k);
         let kn = ks.clamp(0.0, 1.4);
         smooth_state(
@@ -2494,7 +2502,7 @@ fn beams_and_lasers(
             tuning.skip_volumes,
             signature_motif,
             t,
-            signal.story.frame,
+            frame,
         )
     };
     for idx in 0..light_batch::WASH_COUNT {

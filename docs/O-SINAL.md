@@ -26,7 +26,9 @@ visíveis fora da janela protegida, sem parar o motor da história por trás.
 
 O telão usa a matriz existente de 128×40 pontos (atlas 768×240), sem vídeo,
 sem texturas pesadas novas ou iluminação extra. A abertura reutiliza quatro
-slots de feixes existentes. Não há segundo palco, modo separado ou ajuste de
+slots de feixes existentes. No primeiro instante da abertura, os refletores
+cedem contraste ao vidro e a cor passa pelos feixes, antes de devolver o
+quadro à iluminação normal. Não há segundo palco, modo separado ou ajuste de
 resolução. O Bridge 0.16.0 não muda.
 
 ## Referências de direção (não são assets)

@@ -53,7 +53,7 @@ let processChrome,browser,debug,base;
 async function begin(){
  await new Promise(r=>server.listen(0,"127.0.0.1",r));base="http://127.0.0.1:"+server.address().port;
  const flags=["--headless=new","--window-size=1920,1080","--force-device-scale-factor=1","--remote-debugging-port=0","--user-data-dir="+profile,
-  "--no-first-run","--disable-default-apps","--disable-extensions","--disable-background-networking","--no-default-browser-check","--disable-background-timer-throttling","--disable-renderer-backgrounding","--mute-audio","--host-resolver-rules=MAP * ~NOTFOUND, EXCLUDE localhost"];
+  "--no-first-run","--disable-default-apps","--disable-extensions","--disable-background-networking","--no-default-browser-check","--disable-background-timer-throttling","--disable-renderer-backgrounding","--mute-audio"];
  flags.push(...(soft?["--enable-unsafe-swiftshader","--use-angle=swiftshader"]:["--enable-gpu","--disable-software-rasterizer"]));
  if(process.platform==="linux")flags.push("--no-sandbox","--disable-dev-shm-usage");
  processChrome=spawn(chrome,[...flags,"about:blank"],{windowsHide:true,stdio:"ignore"});let error;
