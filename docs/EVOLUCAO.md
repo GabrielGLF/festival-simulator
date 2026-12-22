@@ -92,7 +92,8 @@ validação da apresentação ao vivo. Candidata de baixo custo com regras
 determinísticas e comportamento de enquadramento confirmado.
 
 **Rastreabilidade da rodada 2:** PR #22 mesclado em 1b2f1d4b510f225e26758bc429ad12658f837f98;
-run 50981793237 em publicação. Rodada 1 verificada no site público às 02h31 BRT:
+run 50981793237 concluído com sucesso; HTML e seis arquivos públicos
+verificados HTTP 200 às 02h39 BRT. Rodada 1 verificada no site público às 02h31 BRT:
 HTML apontava ao SHA correto e ambos JS/WASM (WebGPU/WebGL2), TikTok e aftermovie
 retornaram HTTP 200 com os tipos de conteúdo previstos.
 
@@ -159,3 +160,76 @@ passaram. Inicialização do palco completo no Chrome SwiftShader com fixture de
 fogos/DROP completada sem erro fatal. Composição final e FPS na RTX ainda
 pendentes; não foi alterada a resolução do festival. Rodadas 3 e 4 preparadas
 para a mesma publicação, sem perder o registro individual.
+
+
+**Rastreabilidade das rodadas 3 e 4:** PR #23, candidata exata
+eec8b01c469f53791d91fd0e6d1ba279edf00ccc, mesclado às 02h39 BRT em
+cddbb4665b171fe13c65877d422a55529c7e9723, run 50982986421 aguardando deploy.
+
+## Rodada 5 — 22/12/2026, 02h33 BRT — eco musical nos LEDs da arquitetura
+
+**Motivação:** microataques do baixo, sintetizadores, caixa e agudos já aparecem
+nos quatro raios dedicados e nas bordas do telão. As placas laterais e contornos
+do palco ainda dependiam sobretudo do chase por beat e instrumentos gerais.
+Referências: [AMF 2016](https://www.robe.cz/news/hands-in-the-air-for-robe-at-amsterdam-music-festival-2016)
+combina pixel effects e luzes rápidas; [Perry's Stage no Lollapalooza](https://chauvetprofessional.com/news/chris-lisle-accents-angles-at-lollapalooza-perrys-stage-with-chauvet-professional/)
+usa chase por seções; [Dystopia Festival](https://chauvetprofessional.com/news/concept-k-creates-total-environment-at-dystopia-festival-with-chauvet-professional/)
+combina efeitos de pixels e luzes móveis para imersão techno.
+
+**Mudanças:** os microtransientes já recebidos pelo Bridge alimentam quatro
+grupos de acentos, um por slot dos lasers micro. Dois painéis de cada lado
+respondem a ataques diferentes; contornos existentes seguem seus grupos
+de materiais. Graves âmbar, médios violeta, agudos ciano, usando exatamente
+a função de cor do laser micro. O ataque mais recente de cada slot prevalece
+e rolls acelerados distribuem os acentos sem esperar o próximo kick. Mantém
+a estrutura de segurança do show: não toca nos grupos centrais ou na faixa
+larga da cabine, não compete com impacto e blackout, não cria drop/beat,
+não reativa dados antigos. O pico adicional é limitado a 18% nos painéis e
+14% nos contornos (antes de tonemapping), sem elevar a luz em um ponto
+originalmente apagado. O ganho não muda sem microataque válido. Sem novas
+entidades, assets, nós ou draw calls; usa a atualização de materiais existente.
+Cinco testes determinísticos de cor, limites, agrupamento, deduplicação e guardas.
+
+**Arquivos:** `src/light.rs`, `src/architectural_accents.rs`,
+`tests/test_show_models.sh`, `tests/micro-contract/{Cargo.toml,Cargo.lock,src/lib.rs,pcm_fixture.py}`,
+`.github/workflows/deploy.yml`, `docs/EVOLUCAO.md`.
+
+**Testes e estado:** 46 modelos Rust passaram; além disso, foi criado um teste
+de contrato que usa o parser real de áudio e a lógica nova de acentos,
+sem Bevy/GPU. Os 13 testes de contrato (incluem 5 testes de acentos já
+contados nos modelos) passaram; foi executado também com os dois fixtures
+do detector PCM real, com o trecho acelerando sem depender de kick:
+13 ataques distintos de banda média e 28 quadros de acentos; 13 ataques de
+banda aguda e 27 quadros de acentos (snapshots simulados de 30 Hz,
+não frames de render). Pacotes inválidos, antigos e silêncio ficam neutros.
+O contrato básico passou a rodar no CI; o gerador PCM opcional fica
+em `tests/micro-contract/pcm_fixture.py`. A validação integrada com áudio
+VirtualDJ ao vivo, a calibração de intensidade e o FPS na RTX continuam
+pendentes; estes testes provam a cadeia de sinal/modelo, não o visual final.
+
+## Rodada 6 — 22/12/2026, 02h34 BRT — continuidade de fase dos LEDs
+
+**Motivação:** revisão do controle dos LEDs encontrou um caso matemático real:
+`fract()` em Rust mantém o sinal de um número negativo. Na entrada de uma
+música, num seek ou quando o offset de uma luminária antecede a primeira
+batida, a onda cúbica (1 - fase)³ podia ficar acima da intensidade planejada.
+Para fase -0,75, o fator anterior era 5,359375 em vez de 0,421875.
+
+**Mudanças:** normalização circular das fases e coordenadas de textura,
+incluindo distância mínima entre UVs além da volta (inclusive quando o valor
+anterior é negativo). Fora desse caso-limite, as fases positivas mantêm
+exatamente os resultados anteriores. Nenhuma alteração de beat, sincronismo,
+programas, texturas, geometria, material ou draw calls; só cálculo do chase.
+Cinco testes determinísticos cobrem 10.000 amostras de fase positiva,
+fases negativas, limite de brilho, passagem pela borda e valores inválidos.
+
+**Arquivos:** `src/light.rs`, `src/led_chase_phase.rs`,
+`tests/test_show_models.sh`, `docs/EVOLUCAO.md`.
+
+**Testes e estado:** 51 testes determinísticos Rust (46 anteriores + 5), 13 testes
+de contrato de áudio (incluem 5 repetidos) e 18 Node aprovados. Release WebGPU,
+check WebGL2 e smoke com BUILDUP em beat 0,05 no Chrome SwiftShader passaram
+(HUD frontal monumental, 2 lasers base, 8 acentos, 2 washes, 0 curvas).
+Trata-se de um caso de limite confirmado por cálculo e regressão; não atribui
+a ele bugs visuais sem reproduzi-los. A nuvem não serve como medição de FPS
+nem comprovação visual mantida em GPU pessoal.

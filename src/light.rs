@@ -1,3 +1,7 @@
+#[path = "led_chase_phase.rs"]
+mod led_chase_phase;
+#[path = "architectural_accents.rs"]
+mod architectural_accents;
 #[path = "sky_light_balance.rs"]
 mod sky_light_balance;
 #[path = "camera_sky.rs"]
@@ -2620,9 +2624,16 @@ fn led_chase_and_blinders(
     let chase_mt = music.chase_beat + show.chase_offset;
     let bass_i = music.instruments.bass;
     let eq_low_k = music.hand.eq_low_k();
+    let mut micro_banks=architectural_accents::Banks::default();
+    if architectural_accents::allowed(show.direction.holding,show.blackout,impact,
+        music.drop_beats_remaining(),music.impact_edge) {
+        for hit in music.micro_hits(time.elapsed_secs()) {
+            micro_banks.push(hit.slot(),hit.pulse(),hit.color(),hit.roll());
+        }
+    }
+    let micro_active=micro_banks.any();
     for led in &leds {
-        let pos = (chase_mt * subdiv - led.order * 0.25).fract();
-        let wave = (1.0 - pos).powi(3);
+        let wave = led_chase_phase::wave(chase_mt * subdiv - led.order * 0.25);
         let (target, uv_y): (LinearRgba, Option<f32>) = match led.kind {
             0 => {
                 let c = if (led.order as usize) % 7 == 6 {
@@ -2636,7 +2647,7 @@ fn led_chase_and_blinders(
                 (emissive(c, k), None)
             }
             1 => {
-                let uv_y = (chase_mt * subdiv * 0.25 + led.order * 0.13).fract();
+                let uv_y = led_chase_phase::cycle(chase_mt * subdiv * 0.25 + led.order * 0.13);
                 let c = mix([1.0, 1.0, 1.0], field, 0.82);
                 let k = (0.50 + 0.55 * wave)
                     * chase_k
@@ -2654,6 +2665,13 @@ fn led_chase_and_blinders(
                 (emissive(c, k), None)
             }
         };
+        // One color change in the same material update that already
+        // drives the chase. Keep the static booth strip and central bank
+        // untouched, and preserve the existing emissive guard.
+        let target=if micro_active {
+            let c=micro_banks.apply(led.kind,led.order,[target.red,target.green,target.blue]);
+            LinearRgba::new(c[0],c[1],c[2],target.alpha)
+        }else{target};
         if let Some(m) = materials.get(&led.mat) {
             let cur = m.base_color.to_linear();
             let delta = (target.red - cur.red)
@@ -2661,10 +2679,7 @@ fn led_chase_and_blinders(
                 .max((target.green - cur.green).abs())
                 .max((target.blue - cur.blue).abs());
             let uv_delta = uv_y
-                .map(|y| {
-                    let d = (y - m.uv_transform.translation.y).abs();
-                    d.min(1.0 - d)
-                })
+                .map(|y| led_chase_phase::distance(y,m.uv_transform.translation.y))
                 .unwrap_or(0.0);
             if delta > 0.0015 || uv_delta > 0.0005 {
                 if let Some(mut m) = crate::material_stream::animated_uniform_mut(&mut materials, &led.mat) {

@@ -72,6 +72,10 @@ jobs:
         if: steps.modules.outputs.compile == 'yes'
         run: bash tests/test_show_models.sh
 
+      - name: Validar contrato dos microtransientes com os LEDs da arquitetura
+        if: steps.modules.outputs.compile == 'yes'
+        run: cargo test --locked --manifest-path tests/micro-contract/Cargo.toml
+
       - uses: Swatinem/rust-cache@v2
         if: steps.modules.outputs.compile == 'yes'
 
