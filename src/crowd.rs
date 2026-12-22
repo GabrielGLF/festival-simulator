@@ -1,5 +1,9 @@
 #[path = "tiktok_crowd.rs"]
 mod tiktok_crowd;
+#[path = "crowd_motion.rs"]
+mod crowd_motion;
+
+use crowd_motion::{Cue, Floor, Passage, SECTORS, SHOULDER_Y};
 
 use crate::light::FieldColors;
 use crate::music::Music;
@@ -16,7 +20,7 @@ use bevy::render::render_resource::{Extent3d, TextureDimension, TextureFormat};
 use bevy::shader::ShaderRef;
 use std::f32::consts::{PI, TAU};
 pub const CROWD_COUNT: usize = 5000;
-const PHASES: usize = 8;
+const PHASES: usize = SECTORS;
 const ARRIVALS: usize = 4;
 const PHONE_CHUNKS: usize = PHASES;
 // Selection is stratified in depth with stable independent random offsets.
@@ -45,19 +49,15 @@ impl Rng {
 #[derive(Resource)]
 struct CrowdState {
     level: f32,
-    hands: f32,
     phones: f32,
-    energy_k: f32,
-    drop_timer: f32,
+    floor: Floor,
 }
 impl Default for CrowdState {
     fn default() -> Self {
         Self {
             level: 0.72,
-            hands: 0.0,
             phones: 0.0,
-            energy_k: 0.5,
-            drop_timer: 0.0,
+            floor: Floor::default(),
         }
     }
 }
@@ -188,7 +188,7 @@ impl Plugin for CrowdPlugin {
         app.add_plugins(MaterialPlugin::<CrowdCutout>::default())
             .init_resource::<CrowdState>()
             .add_systems(Startup, spawn_crowd)
-            .add_systems(Update, update_crowd);
+            .add_systems(Update, update_crowd.after(crate::music::update_music));
         tiktok_crowd::register(app);
     }
 }
@@ -638,10 +638,13 @@ fn spawn_crowd(
         let stage_k = 1.12 - 0.38 * ((z + 19.0) / 62.0).clamp(0.0, 1.0);
         let lum = stage_k * (0.92 + 0.13 * center) * rng.range(0.90, 1.08);
         let tint = [tint3[0] * lum, tint3[1] * lum, tint3[2] * lum, 1.0];
-        let phase = rng.pick(PHASES);
+        let phase = crowd_motion::sector(x, z, rng.pick(PHASES));
         let dist_norm =
             (((x.abs() - 8.0).max(0.0) / 26.0).powi(2) + ((z - 4.0) / 27.0).powi(2)).sqrt();
-        let rank = (0.03 + 0.60 * dist_norm + rng.f32() * 0.22).clamp(0.0, 0.995);
+        // Keep the early- and late-arrival totals close to the original
+        // distribution, but spread regulars across the entire floor: they
+        // supply raised hands even in the rear sectors.
+        let rank = (0.03 + 0.30 * dist_norm + rng.f32() * 0.64).clamp(0.0, 0.995);
         let arrival = ((rank * ARRIVALS as f32) as usize).min(ARRIVALS - 1);
         let c = Vec3::new(x, 0.0, z);
         body[phase][arrival].push(BodyCard {
@@ -653,34 +656,40 @@ fn spawn_crowd(
         });
         if rng.f32() < 0.42 {
             let av = rng.pick(4);
-            let at = [tint[0] * 0.90, tint[1] * 0.90, tint[2] * 0.90, 1.0];
-            let (hw2, hd) = (w / 2.0, w * 0.30);
-            let (ax0, ax1) = (-hw2 + 0.08 * w, -hw2 + 0.92 * w);
-            arms[phase].quad_sub(
-                [
-                    c + Vec3::new(ax0, h * 0.70, 0.02),
-                    c + Vec3::new(ax1, h * 0.70, 0.02),
-                    c + Vec3::new(ax1, h, 0.02),
-                    c + Vec3::new(ax0, h, 0.02),
-                ],
-                Vec3::Z,
-                (av, 1),
-                at,
-                [0.08, 0.70, 0.92, 1.0],
-            );
-            let (az0, az1) = (hd - 0.08 * 2.0 * hd, hd - 0.92 * 2.0 * hd);
-            arms[phase].quad_sub(
-                [
-                    c + Vec3::new(0.02, h * 0.70, az0),
-                    c + Vec3::new(0.02, h * 0.70, az1),
-                    c + Vec3::new(0.02, h, az1),
-                    c + Vec3::new(0.02, h, az0),
-                ],
-                Vec3::X,
-                (av, 1),
-                at,
-                [0.08, 0.70, 0.92, 1.0],
-            );
+            // The arm and phone overlays belong to the first two cohorts
+            // (present even at minimum density). Late arrivals cannot
+            // leave floating arms behind in a quiet set.
+            if arrival <= 1 {
+                let at = [tint[0] * 0.90, tint[1] * 0.90, tint[2] * 0.90, 1.0];
+                let (hw2, hd) = (w / 2.0, w * 0.30);
+                let (ax0, ax1) = (-hw2 + 0.08 * w, -hw2 + 0.92 * w);
+                let raised = h * 1.16;
+                arms[phase].quad_sub(
+                    [
+                        c + Vec3::new(ax0, h * 0.70, 0.02),
+                        c + Vec3::new(ax1, h * 0.70, 0.02),
+                        c + Vec3::new(ax1, raised, 0.02),
+                        c + Vec3::new(ax0, raised, 0.02),
+                    ],
+                    Vec3::Z,
+                    (av, 1),
+                    at,
+                    [0.08, 0.70, 0.92, 1.0],
+                );
+                let (az0, az1) = (hd - 0.08 * 2.0 * hd, hd - 0.92 * 2.0 * hd);
+                arms[phase].quad_sub(
+                    [
+                        c + Vec3::new(0.02, h * 0.70, az0),
+                        c + Vec3::new(0.02, h * 0.70, az1),
+                        c + Vec3::new(0.02, raised, az1),
+                        c + Vec3::new(0.02, raised, az0),
+                    ],
+                    Vec3::X,
+                    (av, 1),
+                    at,
+                    [0.08, 0.70, 0.92, 1.0],
+                );
+            }
         }
         // Preserve the established location/arrival sequence in the primary
         // crowd RNG; the handset design has its own independent stream.
@@ -790,7 +799,7 @@ fn spawn_crowd(
         let h = 1.85 * scale;
         let g = rng.range(0.13, 0.19);
         let tint = [g, g * 0.97, g * 1.02, 1.0];
-        let phase = rng.pick(PHASES);
+        let phase = crowd_motion::sector(x, z, rng.pick(PHASES));
         let c = Vec3::new(x, -0.15, z);
         fg[phase].impostor(c, h * 0.62, h, rng.pick(8), tint, true);
         add_phone(&mut phones[phase], c, h * 0.62, h, &mut phone_rng, &mut phone_counts, true);
@@ -801,7 +810,8 @@ fn spawn_crowd(
             let h = rng.range(1.70, 1.95);
             let g = rng.range(0.13, 0.19);
             let tint = [g, g * 0.97, g * 1.02, 1.0];
-            fg[rng.pick(PHASES)].impostor(pos, h * 0.62, h, rng.pick(8), tint, true);
+            let phase = crowd_motion::sector(pos.x, pos.z, rng.pick(PHASES));
+            fg[phase].impostor(pos, h * 0.62, h, rng.pick(8), tint, true);
         }
     }
     for (phase, b) in fg.into_iter().enumerate() {
@@ -917,24 +927,32 @@ fn update_crowd(
     }
     state.level = state.level.clamp(0.10, 1.0);
     let vis_frac = 0.45 + 0.55 * state.level;
-    if music.drop_edge || music.impact_edge {
-        state.drop_timer = 1.4;
-    }
-    state.drop_timer = (state.drop_timer - dt).max(0.0);
-    let drop_k = (state.drop_timer / 1.4).clamp(0.0, 1.0);
     let silence = music.silence_stage == 2;
-    let hands_target = if silence {
-        0.05
+    let passage = if silence || !music.playing {
+        Passage::Quiet
+    } else if music.drop || music.impact_edge || st == "DROP" {
+        Passage::Drop
     } else {
         match st {
-            "DROP" => 1.0,
-            "BUILDUP" => 0.85,
-            "HIGH_ENERGY" => 0.65,
-            "GROOVE" => 0.30 + 0.30 * energy,
-            "BREAKDOWN" => 0.18,
-            _ => 0.10,
+            "BUILDUP" => Passage::Build,
+            "HIGH_ENERGY" => Passage::High,
+            "IDLE" | "INTRO" | "OUTRO" | "BREAKDOWN" | "LOW_ENERGY" => Passage::Breakdown,
+            _ => Passage::Groove,
         }
     };
+    let beats_to_drop = if music.drop_armed || (music.analysis_ready && music.drop_confidence >= 0.65) {
+        music.drop_beats_remaining()
+    } else {
+        None
+    };
+    let movement = state.floor.update(dt, t, Cue {
+        passage,
+        energy,
+        beat: music.beat_total,
+        beats_to_drop,
+        drop_edge: music.drop_edge || music.impact_edge,
+        reset: music.resuming_view,
+    });
     let phones_target = if silence {
         0.68
     } else if !music.playing {
@@ -948,10 +966,7 @@ fn update_crowd(
         }
     };
     let k = (dt * 2.4).min(1.0);
-    state.hands += (hands_target - state.hands) * k;
     state.phones += (phones_target - state.phones) * k;
-    state.energy_k += (energy - state.energy_k) * k;
-    let exc = state.energy_k;
     if let Some(m) = mats.as_mut() {
         let f = field.field;
         let dim = if silence {
@@ -965,7 +980,7 @@ fn update_crowd(
             (0.10 + 0.62 * f[0]) * dim,
             (0.018 + 0.34 * f[1]) * dim,
             (0.022 + 0.36 * f[2]) * dim,
-            state.hands,
+            0.82 * dim,
             state.phones,
             (0.05 + 0.34 * f[0]) * dim,
             (0.012 + 0.18 * f[1]) * dim,
@@ -1013,11 +1028,11 @@ fn update_crowd(
         }
         for (phase, handle) in m.phones.iter().enumerate() {
             let seed = phase as f32;
-            // Spatially scrambled cohorts drift independently, not as a wave
-            // across the crowd. No fast flash or beat-synchronized turning off.
+            // Phone light stays legible and steady, with only a gentle
+            // lift as the same crowd sector catches the impact wave.
             let held = (t * (0.35 + 0.042 * seed) + seed * 2.39996).sin();
             let drift = (t * (0.76 + 0.031 * seed) + seed * 4.03).sin();
-            let a = (want[4] * (0.82 + 0.12 * held + 0.055 * drift)).clamp(0.0, 1.0);
+            let a = (want[4] * (0.82 + 0.12 * held + 0.055 * drift + 0.08 * movement[phase].response)).clamp(0.0, 1.0);
             if materials
                 .get(handle)
                 .is_some_and(|mat| (a - mat.base_color.alpha()).abs() > 0.006)
@@ -1042,24 +1057,9 @@ fn update_crowd(
             remember(HAZE_RGBA, &mut m.last);
         }
     }
-    let bt = music.beat_total;
-    let jump_amp = if music.playing && !silence {
-        smoothstep(0.48, 0.92, exc) * 0.30 + drop_k * 0.26
-    } else {
-        0.0
-    };
-    let sway_amp = if silence { 0.015 } else { 0.03 + 0.10 * exc };
-    // Os grupos de corpo, braços e celulares compartilham oito fases.
-    let movement: [(f32, f32, f32); PHASES] = std::array::from_fn(|phase| {
-        let ph = phase as f32 / PHASES as f32;
-        let air = ((bt + ph * 0.35) * PI).sin().abs();
-        let jump = air.powf(0.8) * jump_amp * (0.75 + 0.25 * (ph * TAU).sin().abs());
-        let sway = ((bt * 0.5 + ph) * TAU).sin() * sway_amp;
-        let bob = (t * 1.7 + ph * TAU).sin() * 0.012 * (1.0 - exc);
-        (jump, sway, bob)
-    });
     for (chunk, mut tr, mut vis) in &mut q {
-        let (jump, sway, bob) = movement[chunk.phase];
+        let pose = movement[chunk.phase];
+        let displacement = Vec3::new(pose.sway, pose.jump, 0.0);
         match chunk.kind {
             0 => {
                 let band_lo = chunk.arrival as f32 / ARRIVALS as f32;
@@ -1072,12 +1072,12 @@ fn update_crowd(
                 if *vis != next {
                     *vis = next;
                 }
-                tr.translation = Vec3::new(sway * 0.35, jump + bob, 0.0);
-                tr.scale = Vec3::new(1.0, grow.max(0.01), 1.0);
-                tr.rotation = Quat::from_rotation_z(sway * 0.012);
+                tr.translation = displacement;
+                let height = if chunk.arrival <= 1 { 1.0 } else { grow.max(0.01) };
+                tr.scale = Vec3::new(1.0, height, 1.0);
             }
             1 => {
-                let next = if state.hands <= 0.02 {
+                let next = if pose.arms <= 0.09 {
                     Visibility::Hidden
                 } else {
                     Visibility::Inherited
@@ -1085,9 +1085,11 @@ fn update_crowd(
                 if *vis != next {
                     *vis = next;
                 }
-                tr.translation = Vec3::new(sway * 0.35, jump * 1.06 + bob, 0.0);
-                tr.scale = Vec3::new(1.0, 0.92 + 0.08 * state.hands, 1.0);
-                tr.rotation = Quat::from_rotation_z(sway * 0.016);
+                // The atlas pose scales around shoulder height, not around
+                // the floor. Arms remain with their owners throughout the hop.
+                let reach = 0.40 + 0.69 * pose.arms;
+                tr.translation = displacement + Vec3::Y * (SHOULDER_Y * (1.0 - reach));
+                tr.scale = Vec3::new(1.0, reach, 1.0);
             }
             2 => {
                 let next = if state.phones <= 0.02 {
@@ -1098,14 +1100,10 @@ fn update_crowd(
                 if *vis != next {
                     *vis = next;
                 }
-                tr.translation = Vec3::new(sway * 0.35, jump + bob, 0.0);
-                tr.scale = Vec3::ONE;
-                tr.rotation = Quat::IDENTITY;
+                tr.translation = displacement;
             }
             _ => {
-                tr.translation = Vec3::new(sway * 0.55, jump * 0.55 + bob * 1.6, 0.0);
-                tr.scale = Vec3::ONE;
-                tr.rotation = Quat::from_rotation_z(sway * 0.010);
+                tr.translation = displacement;
                 if *vis != Visibility::Inherited {
                     *vis = Visibility::Inherited;
                 }
