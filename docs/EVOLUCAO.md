@@ -496,6 +496,65 @@ pendente porque o computador pessoal está desligado. O roteiro é para
 verificar, não uma alegação antecipada de que as novas versões passaram
 na RTX.
 
+## Rodada 15 — 22/12/2026, retomada 12h15 BRT — DJ incentiva o público
+
+**Motivação:** nas interações do [EDC Mexico 2019](https://www.insomniac.com/magazine/the-best-of-edc-mexico-2019/), o DJ não apenas opera o equipamento: incentiva as mãos para cima. O avatar virtual pode reagir sem fingir rastrear mãos reais.
+
+**Mudanças:** gesto da mão livre no fim de antecipação confiável, num impacto confirmado ou em trecho vocal ocasional de breakdown. Cabeça e tronco acompanham sutilmente; mão no jog permanece no equipamento. Fader/filtro têm prioridade, cancelando a amplitude extra; falso drop, pausa, retorno de aba e seek limpam gestos. Preserva o IK de comprimento fixo, malhas, materiais, entidades e draw calls.
+
+**Arquivos:** `src/dj_gesture.rs`, `src/dj_performance.rs`, `src/main.rs`, `tests/test_show_models.sh`.
+
+**Status:** candidata separada, sujeita à inspeção visual na câmera próxima da cabine na RTX, sem publicação automática.
+
+## Rodada 16 — 22/12/2026, retomada 12h16 BRT — medidores de áudio do mixer
+
+**Motivação:** o [manual de saída do mixer DJM](https://downloads.support.alphatheta.com/manuals/dj-mixers/DJM-V5/html/en/000DJM-V5_IM_01_EN_DRI1965-A_en/Audio_output/Audio_output.htm) distingue medição do master e de canais. Os indicadores virtuais devem responder à intensidade, não pulsar artificialmente a cada beat. Nosso Bridge só entrega a análise master, portanto não são medidores calibrados nem telemetria individual dos decks.
+
+**Mudanças:** medidores existentes usam nível e ataque espectral de áudio válido (oito bandas); ausência de kick não inventa pulso, silêncio retorna ao mínimo. Fallback anterior preservado quando o espectro estiver indisponível. Mantém os sete segmentos, a ênfase visual do crossfader e tempos de subida/queda. Nenhuma nova entidade, geometria, material ou draw call.
+
+**Arquivos:** `src/dj_meter.rs`, `src/dj_performance.rs`, `tests/test_show_models.sh`.
+
+**Status:** candidata separada; inspeção na cabine e áudio real ainda necessários.
+
+## Validação persistente da candidata — 22/12/2026, 12h16 BRT
+
+`candidate-check.yml` executa testes e produz os mesmos binários WebGL2/WebGPU da produção, mas somente em branch de QA, sem deploy ao site. Gera artefato com revisão exata para validação na RTX e evita perder código/compilação se a nuvem for reiniciada.
+
+**Verificações locais da candidata 15–16:** 80 testes determinísticos em Rust e 18 testes Node aprovados. Compilação integral dos dois backends ainda não certificada na revisão reconstruída; workflow separado executará este passo. O PR #25 (rodadas 7–14) foi integrado em 3e0b4d26acd2d12cf42739d91f953bcc1a023795 às 12h10 BRT; execução 51091765712 em publicação.
+
+## Rodada 17 — 22/12/2026, 12h45 BRT — reflexo cinematográfico coerente com a câmera
+
+**Motivação:** as câmeras do Freedom Stage de Tomorrowland foram operadas
+pela Epic Cinema com foco na imagem semelhante à visão presencial
+([RED, relato da equipe](https://www.reddigitalcinema.com/beyond-cinema-stories/tomorrowland-multi-cam-live)).
+A documentação de [efeitos ópticos da Unreal Engine](https://dev.epicgames.com/documentation/en-us/unreal-engine/add-post-process-volumes)
+também descreve o flare como reflexo de luz que entra na lente. No festival,
+a intensidade do reflexo era escolhida pela proximidade do raio à câmera,
+independentemente da orientação da lente. Um raio atrás da câmera podia
+aparecer como um risco brilhante na frente, inclusive em movimento FPV.
+
+**Mudanças:** a escolha do único reflexo já existente passa a considerar
+a incidência frontal. A intensidade original é preservada para luz
+diretamente à frente; dissolve suavemente durante a virada de câmera e
+não seleciona luz de trás. Não há replay do reflexo enquanto a música
+se ressincroniza após aba oculta. Preserva a forma, cor, tamanho, limite
+de brilho, seleção por proximidade, efeitos originais do palco, tomadas,
+controles manuais e todas as torres. Não altera os raios visíveis, seus
+movimentos ou sincronização musical; não adiciona malhas, materiais,
+entidades, passes, amostras de textura nem draw calls. Um produto escalar
+e uma interpolação polinomial por candidato ativo; rejeita cedo os de trás.
+
+**Arquivos:** `src/light.rs`, `src/camera_flare.rs`,
+`tests/test_show_models.sh`, `.github/workflows/candidate-optics.yml`.
+
+**Testes/estado:** 76 testes Rust modelos (4 novos: fonte de trás,
+intensidade original frontal, 1000 passos de rotação contínua e prioridade
+da luz frontal), 18 Node aprovados. Build WebGL2 e WebGPU isolado em CI
+pendente; não há medição RTX nem comprovação visual. Candidata separada
+das rodadas 15–16 do [PR #26](https://github.com/GabrielGLF/festival-simulator/pull/26),
+sem publicação automática. Na integração preservar as entradas 15–16
+antes da 17 e unir os modelos de regressão nas duas branches.
+
 ## Rodada 18 — 22/12/2026, 13h15 BRT — aftermovie não perde o drop real
 
 **Motivação:** o [aftermovie oficial de Tomorrowland Brasil 2025](https://press.brasil.tomorrowland.com/the-official-tomorrowland-brasil-2025-aftermovie)
@@ -541,12 +600,80 @@ decodificando o vídeo, verificando 1920×1080, duração mínima e quadro de
 áudio. Playwright fixado em 1.66.1, a versão comprovada. Nenhuma alteração
 adicional no simulador. Nova execução pendente.
 
-**Rodada 18 publicada:** produção 51127385980, revisão
-1be34667190da30c5749f3fe3e4f18142c9f48c2. Chromium e PyAV
-confirmaram vídeo 1920×1080 e áudio em ambos os cenários (98 quadros
-e 3,23 s no normal, 385 quadros e 12,85 s no drop tardio).
-Oito módulos públicos HTTP 200; UI e seleção de trechos idênticas às testadas.
+**Validação concluída 14h45 BRT:** CI 51113478937 aprovado integralmente.
+Chromium confirmou os dois cenários, exportou WebM 1920×1080 e PyAV
+decodificou áudio e vídeo: cenário normal 98 quadros/3,23 s;
+cenário de drop real após previsão falsa 385 quadros/12,85 s.
+WebGPU e WebGL2 aprovados. PR #28 integrado em
+`1be34667190da30c5749f3fe3e4f18142c9f48c2`, publicação em andamento.
 
+## Rodada 19 — 22/12/2026, 13h45 BRT — validação integrada da cabine e óptica
+
+**Motivação:** uma única sessão na RTX deve testar as melhorias juntas,
+não em versões dispersas. Na produção real, o enquadramento do DJ e
+a iluminação precisam funcionar em conjunto (referência da equipe
+[FD Productions, livestream Tomorrowland](https://fdproductions.be/en/cases/livestreams/tomorrowland-livestreams-2/)).
+
+**Mudanças:** integrei as rodadas 15–17 em uma candidata baseada no PR #26,
+com as duas câmeras próximas da cabine, os reflexos ópticos e todas as
+regressões. O roteiro `tools/test_led_perf.cjs` ganhou opção `--mode=dj`:
+captura vocal baixo/alto no mesmo beat e nas câmeras 3 e 10,
+depois dois níveis de análise de áudio simulada aceitos pelo HUD na câmera 3.
+Compara hashes como proteção contra capturas congeladas, mas exige
+inspeção humana das poses, mãos/CDJ e medidores. O modo completo continua
+incluindo comparações nativas 1080p e gate estrito de FPS. O artefato da
+candidata inclui o roteiro em `qa/test_led_perf.cjs`, só no pacote isolado.
+Não acrescenta campos nem custo ao renderizador em produção.
+
+**Testes/estado:** 84 testes Rust modelos, 18 Node e sintaxe do roteiro
+aprovados. Os builds isolados dos PRs #26 e #27 foram aprovados
+(51093321322 e 51099947136). Compilação conjunta 51113742222 aprovada;
+prova visual e FPS da RTX/VirtualDJ real ainda pendentes. PR #28
+inclui a rodada 18 independente (captura de aftermovie); manter as entradas
+por ordem após integração, inclusive se ela for publicada primeiro.
+
+**Integração 14h47 BRT:** candidata recomposta sobre a versão que contém
+a correção do aftermovie (rodada 18). Nenhuma modificação adicional de
+renderização. Reexecutar os testes de ambos os componentes, gerar o
+pacote atualizado e validar em uma única sessão RTX antes da publicação
+das rodadas 15–17 e 19.
+
+## Rodada 20 — 22/12/2026, 15h15 BRT — movimento dos feixes sem saltos de fase
+
+**Motivação:** no [Global Gathering](https://www.robe.cz/news/robe-goes-global),
+os moving heads acompanham o groove durante longos sets, e a direção
+musical de [Theis Wermuth](https://chauvetprofessional.com/news/the-musicality-of-light/)
+combina movimento, cor e intensidade como partes da música. Na simulação,
+a posição angular dos 36 moving heads era derivada por
+`beat_total * rate`. Ao alternar estado musical ou preset depois de
+muitos beats, a mudança de velocidade também alterava instantaneamente
+a fase de todos os feixes. Isso contradizia a intenção de movimento
+contínuo de uma mesma luminária.
+
+**Mudanças:** um relógio de fase comum mantém a posição e integra apenas
+o avanço real do beat, com a velocidade média entre duas amostras. A fase
+permanece limitada a um ciclo e não reconta correções pequenas para trás.
+Resync, seek, pausa e amostra inválida não executam o movimento perdido em
+um único frame. O padrão inicial e os fixtures fixos são preservados.
+Mantém as três famílias/posições das luminárias, cadências por estado,
+amplitudes e aberturas, acentos de kick, microtransientes, lasers retos
+e torres, efeitos ópticos, câmeras, cores e intensidade. Não suaviza
+nem atrasa o pulso musical. Nenhuma entidade, luz, draw, material ou
+upload novo; um cálculo escalar por frame, fora do loop das 36 luminárias.
+
+**Arquivos:** `src/light.rs`, `src/beam_sweep_clock.rs`,
+`tests/test_show_models.sh`.
+
+**Testes/estado:** 90 modelos Rust (6 novos), 21 Node aprovados. No
+fixture isolado de troca de velocidade no beat 12345.31→12345.34,
+o deslocamento da fase antiga é ~1,50 rad; o novo ~0,074 rad sem salto.
+Não são ângulos físicos da cabeça nem medidas de FPS. Testes incluem
+ritmo fixo original, 30/120 amostras por segundo, pause/seek, jitter e
+entrada inválida. Build candidato integral em CI e inspeção visual
+na RTX ainda pendentes; não publicado. Integrada à mesma candidata
+#26 sobre a rodada 18 já publicada em 1be34667190da30c5749f3fe3e4f18142c9f48c2
+(CI de produção 51127385980 conferido; oito módulos HTTP 200 e arquivos
+do aftermovie idênticos aos testados).
 ## Rodada 21 — 22/12/2026, 15h45 BRT — recuperação do sinal musical SSE
 
 **Motivação:** a produção [CK Productions em Tomorrowland](https://ckproductions.tv/portfolio/tomorrowland/)
@@ -597,10 +724,92 @@ origens localhost, exatamente a rota /events, e registra erros/requisições
 e estado inicial em caso de falha. O runtime não foi alterado nesta
 correção de teste. Ainda não publicar; nova execução pendente.
 
-**Rodada 21 publicada 16h35 BRT:** revisão f2478c175a30b47bb9dafb1361d76204d9d82621,
-CI 51148363482 aprovado; HTML público, bloco SSE exato e oito módulos
-HTTP 200. Candidata visual #26 (rodadas 15–17,19–20,22–23) segue separada.
+**Verificação 16h24 BRT:** CI 51146291007 passou integralmente: 26 Node,
+modelos Rust e contrato, visibilidade e Chromium com HTTP real (2 conexões,
+3 frames ordenados; recuperação do socket sem encerrar pelo servidor).
+Builds WebGL2/WebGPU aprovados. PR #29 integrado a main em
+f2478c175a30b47bb9dafb1361d76204d9d82621, publicação Pages em andamento.
+Candidata visual #26 recomposta com o mesmo índice HTML, sem alterar
+a implementação visual das rodadas 15–17,19–20. A inspeção visual e FPS
+na RTX continua obrigatória para publicar a candidata visual.
 
+**Rodada 21 publicada 16h35 BRT:** revisão f2478c175a30b47bb9dafb1361d76204d9d82621,
+CI 51148363482 aprovado. HTML público e bloco SSE idêntico à candidata,
+oito módulos HTTP 200. Candidata integrada #26 8a23e8ce, CI 51148502027
+aprovado; teste visual RTX ainda pendente.
+
+## Rodada 22 — 22/12/2026, 16h45 BRT — cabeças móveis fisicamente coerentes
+
+**Motivação:** exemplos de produção como [Amsterdam Music Festival](https://www.robe.cz/news/amsterdam-music-festival-energises-with-robe)
+e [Transmission Elysium](https://www.robe.cz/news/robe-transmitted-to-the-netherlands)
+usam conjuntos de moving heads em posições distintas, com feixes que
+partem da direção dos aparelhos reais. Auditoria do nosso palco
+encontrou três grupos (16 + 8 + 12 = 36 aparelhos), mas a sincronização
+da rotação das cabeças visíveis usava um array fixo de apenas 26 posições.
+Dez aparelhos do último grupo ficavam imóveis mesmo quando seus feixes
+se moviam, especialmente perceptível nas câmeras próximas do público.
+
+**Mudanças:** inventário único de 36 slots, compartilhado entre criação
+das três fileiras e sincronismo visual. Cada cabeça segue exclusivamente
+a rotação de seu próprio pivô, inclusive IDs 26–35. Slot ausente
+mantém a orientação anterior em vez de forçar identidade. Sem entidades,
+luzes, feixes, materiais, drawcalls ou shaders novos; mesmo itinerário
+de música/câmeras e nenhuma mudança em brilho, laser, conteúdo LED ou
+fogo. Dez transformações de cabeças anteriormente estáticas podem passar
+a atualizar, portanto avaliar custo e aparência na RTX, não inferir FPS.
+
+**Arquivos:** `src/main.rs`, `src/fixture_slots.rs`, `tests/test_show_models.sh`.
+**Estado:** candidata agregada a #26; 3 regressões novas de inventário,
+ordem arbitrária e IDs fora da faixa. CI completo e verificação de
+geometria/câmeras na RTX pendentes; não publicada.
+
+**Verificação local:** 93 modelos Rust aprovados (90 anteriores + 3),
+26 testes Node e bootstrap da visibilidade aprovados. O teste estático
+também conferiu que a criação usa as três constantes e a função de
+sincronismo usa os slots; não é captura do feixe real. A candidata
+continua usando o CI de ambos os renderizadores.
+
+**Rodada 22:** CI 51152798193 aprovado em 84712b1f, ambos os builds,
+testes e navegador SSE. Artefato 17588271055. Inspeção dos 36 aparelhos
+e desempenho na RTX pendentes.
+
+## Rodada 23 — 22/12/2026, 17h15 BRT — dois novos emblemas no telão
+
+**Motivação:** Gabriel prefere uma biblioteca de temas e símbolos
+musicais, em vez de uma narrativa fixa com anéis. [Vision Impossible](https://vision-impossible.nl/vjing-live-operating/)
+(EDC e Transmission) cria conteúdos para diferentes estilos, e
+[Disclosure / NOVAK](https://www.novak.uk/our-work/disclosure) demonstra
+o valor de uma silhueta que se reconhece de longe. Como adaptação
+original (sem copiar o logo dos artistas), dois temas visuais novos:
+
+- **Máscara Astral:** máscara geométrica facetada e centralizada, olhos
+  que respondem ao kick, detalhes das faces ligados a médios e barras
+  laterais aos agudos/hi-hats.
+- **Fênix:** pássaro de cobre e âmbar, asas que se abrem com a batida,
+  penas articuladas em camadas e bordas que acendem nos agudos.
+
+Os dois ficam dentro do mesmo retângulo útil do LED, preservando
+a simetria horizontal e a orientação vertical correta. Não substituem
+nem renomeiam os 26 programas anteriores. Máscara em passagens de
+respiro, groove, buildup e drop; fênix em buildup, high e drop.
+Dissolve, paletas globais, luzes, lasers retos, DJ e TikTok preservados.
+Usam a matriz existente de 128×40, mesmo material e textura, sem novo
+mesh, entidade, draw ou upload por quadro. O custo de composição pode
+variar, portanto a RTX continua sendo o gate de publicação.
+
+**Arquivos:** `src/led_varied.rs`, `src/main.rs`,
+`tools/test_led_entrypoint.py`, `tools/test_led_perf.cjs`.
+**Validação:** 95 modelos Rust aprovados (2 novos testes cobrindo ambos
+os símbolos em três tamanhos, quatro instantes, simetria, limites,
+centro visual e resposta de áudio a beat fixo). 26 Node aprovados.
+O extrator do pintor real produziu as 28 imagens: os 26 programas
+anteriores são byte a byte iguais no fixture, os novos foram inspecionados
+e revisados para corrigir a orientação vertical e reforçar as silhuetas.
+Composição de CPU isolada ~0,264 e ~0,281 ms/quadro nos novos temas;
+o conjunto ~0,259 ms/quadro versus ~0,219 ms na rodada anterior em
+execuções consecutivas (variação de máquina, não FPS de render).
+Não é teste de GPU ou VirtualDJ. Incluídos os IDs 26 e 27 nos roteiros
+de inspeção de navegador e RTX. Candidata #26; CI e inspeção real pendentes.
 ## Rodada 24 — 22/12/2026, 17h45 BRT — polling musical não fica travado
 
 **Motivação:** quando o streaming push falha, o fallback /music mantém
@@ -636,3 +845,96 @@ como o DOM real). Sintaxe Python aprovada. Teste Chrome de servidor
 sintético real e ambos builds aguardam CI. Sem teste de VirtualDJ real.
 Não publicar antes de confirmar CI completo, preservar main e recompor
 a candidata visual após publicação.
+
+**Verificação 18h03 BRT:** CI 51165583125 passou todos os testes,
+Chromium real confirmou recuperação de resposta HTTP incompleta e
+prioridade SSE, além de ambos builds. PR #30 integrado ao main em
+1fb9027c179b1277878e2f6240fccad205eef974; publicação em andamento.
+Candidata visual #26 recomposta com os arquivos exatos do fallback,
+incluindo CI para ambas as regressões de transporte. Rodada 23
+já compilada em 3a3d65c8 (CI 51159302232), ainda requer RTX.
+
+**Rodada 24 publicada 18h12 BRT:** revisão 1fb9027c179b1277878e2f6240fccad205eef974,
+CI de produção 51169219635 aprovado. Oito módulos HTTP 200;
+bloco HTTP/SSE idêntico e imports do polling nos dois renderizadores.
+Candidata integrada 93df5d5d (CI 51169351241) também aprovada.
+
+## Rodada 25 — 22/12/2026, 18h15 BRT — direção VJ com troca de temas musical
+
+**Motivação:** em software VJ profissional como [Resolume Beat Snap](https://resolume.com/support/en/7/clips),
+o início de um clipe pode esperar uma batida, sem atrasar os efeitos
+animados dentro dele. A equipe [Vision Impossible, EDC Quantum Valley](https://vision-impossible.nl/project/edc-las-vegas-2025/)
+combina conteúdo customizado com operação ao vivo. Na nossa implementação,
+a classificação da música podia mudar entre GROOVE e HIGH_ENERGY a cada
+amostra e recomeçar os dissolves antes de terminar; pequenas correções
+de fase também podiam alternar entre os slots adjacentes.
+
+**Mudanças:** um seletor leve separa troca de tema de animação musical.
+Ao pedir mudança ordinária de família, a nova precisa permanecer
+estável até a primeira batida inteira após pelo menos meio beat
+(espera entre 0,5 e 1,5 beats, não aplicada ao kick/LED/laser).
+Oscilações curtas mantêm o tema atual em movimento. As trocas programadas
+de slots de 8/16 beats continuam imediatas; pequenas correções de fase
+para trás não reexibem o slot anterior. Drop confirmado entra na primeira
+atualização, sem dissolve ao mudar para família Drop; hold cancela
+pendência. Pausa, seek, retomada, silêncio e sobreposição TikTok continuam
+com ressincronização limpa. Mantém os 28 temas, conteúdo, dimensões
+e cadência dos efeitos por frequência e microtransientes. Não cria
+entidade, textura, drawcall, material ou repaint adicional; decide
+apenas o tema pintado. Não alterar a intensidade do drop ou silenciar
+o show para mascarar o problema.
+
+**Arquivos:** `src/screen_cue_gate.rs`, `src/main.rs`,
+`tests/test_show_models.sh`, `tools/qa_led_layout.py`,
+`.github/workflows/candidate-check.yml`.
+**Testes:** 101 modelos Rust (6 novos), 31 Node e bootstrap visibilidade
+aprovados. Exercício do pintor extraído do código real: estados alternando
+a cada 0,1 beat não reiniciam o tema, mas pixels continuam animados; mudança
+estável no beat inteiro, drop sem dissolve, hold e resume corretos.
+Comparação de 28 PPM fixos: byte a byte idênticos à revisão anterior.
+Composição CPU média isolada ~0,237–0,249 ms contra ~0,229 ms em execução
+separada (não GPU/FPS, variação de carga); teste do pintor agora no CI.
+Candidata #26, ambos builds e RTX/VirtualDJ pendentes; não publicada.
+
+**Rodada 25:** CI 51171855100 aprovado em 28f7560e, pintor real
+confirmou estabilidade, animação, troca musical e corte de drop;
+ambos os builds aprovados. CPU isolada no runner ~0,216 ms/quadro.
+Candidata ainda não publicada; teste RTX pendente.
+
+## Rodada 26 — 22/12/2026, 18h45 BRT — feixes com três camadas espectrais
+
+**Motivação:** [Transmission Elysium](https://www.robe.cz/news/robe-transmitted-to-the-netherlands)
+coloca luz em torres e estruturas elevadas para criar camadas e
+contraste espacial. [Gryffin / Julien Reux](https://chauvetprofessional.com/news/seamless-looks-for-gryffin-by-julien-reux-with-chauvet-professional-and-4wall/)
+explora camadas por tipo de luminária para acompanhar a música.
+Na nossa versão, o mesmo campo cromático alimentava as 36 cabeças
+móveis. Lasers e LED reagiam aos microtransientes, mas as volumétricas
+e suas lentes não diferenciavam os ataques rápidos por frequência.
+
+**Mudanças:** acentos de áudio reais (micro_hits) agora repercutem em
+três grupos físicos existentes: graves âmbar na truss que aponta para
+a plateia; médios violeta na truss interna; agudos/hi-hats azul-gelo
+na fileira de chão voltada ao céu. Acento aplicado depois da suavização
+de base, sem deixar a cauda do suavizador atrasar as notas seguintes.
+Amostra recente ganha por grupo; nenhum ataque significa saída
+exatamente anterior. A camada altera cromaticidade do feixe, lente
+e gobo/reflexo juntos, com blend máximo 0,53, pico linear preservado
+e alpha inalterado; não altera ganho, geometria, visibilidade ou gate.
+A cromaticidade ainda pode variar a luminância percebida: revisar
+exposição do palco/plateia na RTX. Blackout, espera pré-drop,
+impacto forte, assinaturas de laser e fogos preservam o look anterior.
+Não acrescenta luz, entidade, drawcall, material, textura nem passe;
+há pequenas alterações nas atualizações de materiais existentes.
+Novo teste isolado de inspeção `--mode=beam` (incluído em all) com
+pacotes sintéticos de 43 ms, três frequências e estado sem acentos.
+Não é um modo novo no festival nem teste de áudio real.
+
+**Arquivos:** `src/beam_spectral.rs`, `src/light.rs`,
+`src/fixture_slots.rs`, `tests/test_show_models.sh`,
+`tools/test_led_perf.cjs`.
+**Testes locais:** 105 modelos Rust (4 novos mais mapeamento completo
+das 36 cabeças no teste de inventário), 31 Node, visibilidade e
+sintaxe do roteiro aprovados. Testes cobrem cor por grupo, pico/alpha,
+resultados escuros sem luz inventada, ataques recentes e ausência de
+cauda. Não há medida RTX/FPS; ambos builds e inspeção visual pendentes.
+Candidata integrada #26, não publicada.

@@ -1,4 +1,4 @@
-//! Eight original digital LED programs, authored for one wide stage panel.
+//! Ten original digital LED programs, authored for one wide stage panel.
 #[derive(Clone, Copy)]
 pub(crate) struct Inputs {
     pub beat: f32,
@@ -59,7 +59,7 @@ fn cell_hash(x: i32, y: i32) -> f32 {
 #[allow(clippy::too_many_arguments)]
 pub(crate) fn paint(program: usize, grid: &mut [Rgb], cols: usize, rows: usize,
                     x0: usize, y0: usize, x1: usize, y1: usize, input: Inputs) {
-    if program >= 8 || cols.checked_mul(rows).is_none_or(|n| grid.len() < n)
+    if program >= 10 || cols.checked_mul(rows).is_none_or(|n| grid.len() < n)
        || x0 >= x1 || y0 >= y1 || x1 > cols || y1 > rows {
         return;
     }
@@ -87,12 +87,15 @@ pub(crate) fn paint(program: usize, grid: &mut [Rgb], cols: usize, rows: usize,
         4 => (mix(ICE, input.accent, 0.30), mix(CORAL, input.primary, 0.22)),
         5 => (mix(GOLD, input.primary, 0.29), mix(INDIGO, input.accent, 0.30)),
         6 => (mix(ICE, input.primary, 0.20), mix(GOLD, input.accent, 0.30)),
-        _ => (mix(JADE, input.accent, 0.24), mix(GOLD, input.primary, 0.28)),
+        7 => (mix(JADE, input.accent, 0.24), mix(GOLD, input.primary, 0.28)),
+        8 => (mix(ICE, input.primary, 0.14), mix(INDIGO, input.accent, 0.18)),
+        _ => (mix(GOLD, input.accent, 0.10), mix(CORAL, input.primary, 0.20)),
     };
     // Camera-safe: edge attenuation is multiplied into already-shaped light.
     // Geometry nevertheless spans the whole rectangle in both dimensions.
     for j in y0..y1 {
-        let ay = (2.0 * (j - y0) as f32 + 1.0 - height).abs() / height;
+        let y = (height - 2.0 * (j - y0) as f32 - 1.0) / height;
+        let ay = y.abs();
         let row = &mut grid[j * cols + x0 .. j * cols + x1];
         for (i, pixel) in row.iter_mut().enumerate() {
             let ax = (2.0 * i as f32 + 1.0 - width).abs() / width;
@@ -279,7 +282,7 @@ pub(crate) fn paint(program: usize, grid: &mut [Rgb], cols: usize, rows: usize,
                 // 7. ALFABETO ORBITAL — five oversized graphic emblems,
                 // never literal words. A different design at each pair,
                 // articulated in discrete spectral groups and beat lanes.
-                _ => {
+                7 => {
                     let lane=(ax * 2.65).round().min(2.0);
                     let lx=(ax * 2.65-lane).abs();
                     let y=ay;
@@ -319,6 +322,74 @@ pub(crate) fn paint(program: usize, grid: &mut [Rgb], cols: usize, rows: usize,
                     add(&mut rgb,d,back*vignette*(0.20+0.18*vocal));
                     add(&mut rgb,a,track*vignette*(0.11+0.22*lane_pulse));
                 }
+                // 8. MÁSCARA ASTRAL — a single faceted helmet/face,
+                // center-locked while its visor, ribs and pulse respond.
+                8 => {
+                    let x = ax * 2.10;
+                    let edge = 0.88 - 0.95 * (y + 0.24).max(0.0)
+                        - 0.55 * (-y - 0.28).max(0.0);
+                    let body = smooth((edge-x)*18.) * smooth((0.78-y)*12.)
+                        * smooth((y+0.78)*14.);
+                    let rim = line(x-edge,0.043,aa*1.25) * smooth((0.77-y)*10.)
+                        * smooth((y+0.75)*10.);
+                    let crown = line(y+0.72+x*0.32,0.058,aa)
+                        * smooth((0.82-x)*12.);
+                    let cheek = line(y-0.15-x*0.52,0.033,aa)
+                        * smooth((x-0.16)*13.)*smooth((0.85-x)*10.);
+                    let brow = line(y+0.30-x*0.23,0.061,aa)
+                        * smooth((x-0.12)*15.)*smooth((0.78-x)*13.);
+                    let eye = line(y+0.17-x*0.19,0.067+0.028*k,aa)
+                        * smooth((x-0.17)*20.)*smooth((0.68-x)*18.);
+                    let nose = line(x-0.055-(y+0.02).max(0.)*0.17,0.026,aa)
+                        *smooth((y+0.13)*10.)*smooth((0.40-y)*10.);
+                    let chin = line(y-0.59,0.045,aa)*smooth((0.25-x)*12.);
+                    let bevel = smooth((edge-x)*5.) * (0.50+0.50*bar);
+                    let side = line(ay-(0.60-ax*0.27),0.020,aa)
+                        *smooth((ax-0.40)*13.)*smooth((0.91-ax)*13.);
+                    let scanner = dome((ax-b.rem_euclid(4.)/4.)*6.);
+                    add(&mut rgb,d,body*vignette*(0.07+0.08*mid+0.10*bevel));
+                    add(&mut rgb,a,body*rim*vignette*(0.72+0.25*e));
+                    add(&mut rgb,mix(a,CHALK,0.25),crown*vignette*(0.45+0.25*mid));
+                    add(&mut rgb,d,body*cheek*vignette*(0.63+0.32*mid));
+                    add(&mut rgb,a,body*brow*vignette*(0.48+0.28*e));
+                    add(&mut rgb,mix(a,CHALK,0.48),body*eye*vignette*(0.75+0.25*k));
+                    add(&mut rgb,a,body*nose.max(chin)*vignette*(0.38+0.22*high));
+                    add(&mut rgb,d,side*vignette*(0.28+0.35*scanner+0.24*hat));
+                }
+                // 9. FÊNIX — paired rising wings, segmented copper feathers
+                // and a central crest. Wings open on kicks without drifting
+                // off the centered panel; high notes illuminate feather edges.
+                _ => {
+                    let x = ax;
+                    let lift = 0.05 + 0.12*k + 0.05*bar;
+                    let leading = 0.21 - (0.85+lift)*x;
+                    let trailing = 0.62 - (0.40+lift)*x;
+                    let wing = smooth((y-leading)*12.) * smooth((trailing-y)*12.)
+                        * smooth((0.94-x)*16.) * smooth((x-0.07)*15.);
+                    let span = (y-leading) / (trailing-leading).max(0.1);
+                    let feather = span*3.4 + x*2.0;
+                    let feather_f = feather.fract();
+                    let fill = smooth((feather_f-0.12)*14.)*smooth((0.76-feather_f)*14.);
+                    let vein = line(feather_f-0.16,0.035,0.11);
+                    let front = line(y-leading,0.037,aa);
+                    let tip = line(y-trailing,0.022,aa);
+                    let chest = smooth((0.14-ax-0.15*y.abs())*24.)
+                        *smooth((0.55-y)*15.)*smooth((y+0.53)*14.);
+                    let crest = line(y-(-0.61+ax*2.2),0.055,aa)
+                        *smooth((0.16-ax)*18.);
+                    let head = smooth((0.10-ax)*22.)*smooth((y+0.62)*16.)*smooth((-0.28-y)*14.);
+                    let tail = line(ax-(0.045+0.08*(y-0.32).max(0.)),0.023,aa)
+                        *smooth((y-0.32)*10.)*smooth((0.86-y)*11.);
+                    let wave=dome((x-b.rem_euclid(2.)/2.)*4.8);
+                    add(&mut rgb,d,wing*vignette*(0.08+0.17*fill+0.08*mid));
+                    add(&mut rgb,a,wing*fill*vignette*(0.46+0.24*k+0.21*wave));
+                    add(&mut rgb,mix(a,CHALK,0.35),wing*vein*vignette*(0.35+0.36*high+0.14*hat));
+                    add(&mut rgb,a,front*vignette*smooth((0.94-x)*20.)*smooth((x-0.10)*15.)*(0.56+0.30*k));
+                    add(&mut rgb,d,tip*vignette*smooth((0.92-x)*15.)*smooth((x-0.13)*12.)*(0.23+0.18*e));
+                    add(&mut rgb,a,chest.max(head)*vignette*(0.36+0.36*k));
+                    add(&mut rgb,mix(a,CHALK,0.26),crest*vignette*(0.48+0.26*mid));
+                    add(&mut rgb,d,tail*vignette*(0.40+0.25*e));
+                }
             }
             *pixel = [rgb[0].min(0.98), rgb[1].min(0.98), rgb[2].min(0.98)];
         }
@@ -340,6 +411,41 @@ mod tests{
             if !(4..124).contains(&x)||!(3..37).contains(&y){assert_eq!(c,[0.0;3]);}
         }}
         assert!(grid.iter().filter(|c|c[0].max(c[1]).max(c[2])>0.15).count()>250);
+    }
+ }
+ #[test]fn asymmetric_crests_are_horizontal_mirrors_and_fit_all_rects(){
+    for (w,h) in [(128,40),(127,39),(129,41)]{
+        let (x0,y0,x1,y1)=(10,5,w-10,h-5);
+        for program in [8,9] {
+            for beat in [0.0,0.45,3.1,63.95] {
+                let mut grid=vec![[0.;3];w*h];
+                paint(program,&mut grid,w,h,x0,y0,x1,y1,input(beat));
+                let mut lit=0;let mut sum=0.;let mut centroid=0.;
+                for y in 0..h{for x in 0..w{
+                    let rgb=grid[y*w+x];
+                    assert!(rgb.iter().all(|v| v.is_finite()&&(0.0..=0.98).contains(v)));
+                    assert_eq!(rgb,grid[y*w+w-1-x]);
+                    if !(x0..x1).contains(&x)||!(y0..y1).contains(&y){assert_eq!(rgb,[0.;3]);}
+                    let v=rgb[0].max(rgb[1]).max(rgb[2]);
+                    if v>0.15 {lit+=1;sum+=v;centroid+=v*y as f32;}
+                }}
+                assert!(lit>200, "crest too sparse: {program} {lit}");
+                assert!((centroid/sum-(h as f32-1.0)*0.5).abs()<h as f32*0.13);
+            }
+        }
+    }
+ }
+ #[test]fn both_crests_react_to_audio_at_fixed_beat(){
+    let (w,h)=(128,40);
+    for program in [8,9] {
+        let mut a=vec![[0.;3];w*h];let mut b=a.clone();let mut c=a.clone();
+        let mut low=input(2.0);low.kick=0.;low.hat=0.;low.high=0.;
+        let mut kick=low;kick.kick=1.;
+        let mut hat=low;hat.high=1.;hat.hat=1.;
+        paint(program,&mut a,w,h,10,5,w-10,h-5,low);
+        paint(program,&mut b,w,h,10,5,w-10,h-5,kick);
+        paint(program,&mut c,w,h,10,5,w-10,h-5,hat);
+        assert_ne!(a,b);assert_ne!(a,c);assert_ne!(b,c);
     }
  }
  #[test]fn new_programs_have_distinct_and_animated_identites(){

@@ -8,6 +8,12 @@ mod architectural_accents;
 mod sky_light_balance;
 #[path = "camera_sky.rs"]
 mod camera_sky;
+#[path = "camera_flare.rs"]
+mod camera_flare;
+#[path = "beam_sweep_clock.rs"]
+mod beam_sweep_clock;
+#[path = "beam_spectral.rs"]
+mod beam_spectral;
 #[path = "firework_canvas.rs"]
 mod firework_canvas;
 #[path = "fireworks_render.rs"]
@@ -445,6 +451,7 @@ struct ParticleSim {
 struct RigState {
     beam_cone: [[f32; 4]; 36],
     beam_lens: [[f32; 4]; 36],
+    beam_spectrum: beam_spectral::Rows,
 
     beat_lights: [light_batch::CueRay; light_batch::EXTRA_COUNT],
     laser_ref: [[f32; 4]; LASER_COUNT],
@@ -497,6 +504,7 @@ impl Default for RigState {
         Self {
             beam_cone: [[0.0; 4]; 36],
             beam_lens: [[0.0; 4]; 36],
+            beam_spectrum: beam_spectral::Rows::default(),
 
             beat_lights: [light_batch::CueRay::OFF; light_batch::EXTRA_COUNT],
             laser_ref: [[0.0; 4]; LASER_COUNT],
@@ -1583,7 +1591,7 @@ fn fixture_lens_update(
         if !lit.0[idx] {
             continue;
         }
-        let rgba = rig.beam_lens[idx];
+        let rgba = rig.beam_spectrum.apply(crate::fixture_slots::row(idx).unwrap_or(3), rig.beam_lens[idx]);
         let Some(mesh) = meshes.get(&lens.mesh) else {
             continue;
         };
@@ -2134,6 +2142,7 @@ fn beams_and_lasers(
     mut rig: ResMut<RigState>,
     mut beam_lit: ResMut<BeamLit>,
     mut beam_cache: Local<BeamCache>,
+    mut sweep_clock: Local<beam_sweep_clock::Clock>,
     mut qa_flare: Local<Option<bool>>,
 ) {
     let dt = time.delta_secs().min(0.05);
@@ -2182,10 +2191,25 @@ fn beams_and_lasers(
         music.resuming_view || music.silence_stage >= 2 || !music.playing,
         dt,
     );
+    // Only support the ordinary visible moving heads; hero laser motifs,
+    // sudden blackouts, actual impacts and sky chapters retain their exact look.
+    let mut beam_spectrum = beam_spectral::Rows::default();
+    if !tuning.skip_new_lighting && signature_motif.is_none() && !sky_active
+        && architectural_accents::allowed(show.direction.holding, show.blackout, impact,
+            music.drop_beats_remaining(), music.impact_edge)
+    {
+        for hit in music.micro_hits(t) {
+            let c = hit.color();
+            let linear = Color::srgb(c[0], c[1], c[2]).to_linear();
+            beam_spectrum.push(hit.band, hit.pulse(), [linear.red, linear.green, linear.blue]);
+        }
+    }
+    rig.beam_spectrum = beam_spectrum;
     let moving_wash_k = light_batch::moving_wash_gain(signature_motif);
     let beam_k = beam_k * master * (1.0 + impact) * moving_wash_k;
     let (field, accent) = field_colors(&show, &music, st);
     let rate = rate * preset.beam_rate;
+    let sweep_angle = sweep_clock.update(mt, rate, music.playing, music.resuming_view);
     // Change the sweep cadence within the bar without multiplying the
     // absolute set clock by a new rate and teleporting the fixture heads.
     let beat_lilt = (show.direction.editorial_beat.rem_euclid(4.0) * PI / 4.0).sin();
@@ -2246,7 +2270,7 @@ fn beams_and_lasers(
             }
         };
         let _ = pair;
-        let (sin_sweep, cos_sweep) = (mt * PI * rate * 2.0 + phase_lilt + phase).sin_cos();
+        let (sin_sweep, cos_sweep) = (sweep_angle + phase_lilt + phase).sin_cos();
         let sweep = sin_sweep * sweep_amp + (t * 0.30 + beam.phase).sin() * 1.2;
         let breathe = cos_sweep * 2.5;
         let mut target = match beam.row {
@@ -2294,7 +2318,7 @@ fn beams_and_lasers(
     }
     for (vol, mut vis) in &mut vol_beams {
         let idx = vol.idx.min(35);
-        let (c, k, _, _, _) = beam_state[idx];
+        let (c, k, _, _, row) = beam_state[idx];
         let ks = soft_k(k);
         let kn = (ks / 2.2).clamp(0.0, 1.0);
         let unit = smooth_state(
@@ -2304,7 +2328,7 @@ fn beams_and_lasers(
             0.45 + 0.55 * kn,
             color_k,
         );
-        write_mat(&mut materials, &vol.mat, rig.beam_cone[idx]);
+        write_mat(&mut materials, &vol.mat, beam_spectrum.apply(row,rig.beam_cone[idx]));
         let mut contrib = BEAM_LAYER_HDR[2] * BEAM_LAYER_ALPHA[2] * unit;
         contrib = contrib.max(smooth_state(
             &mut rig.beam_lens[idx],
@@ -2427,7 +2451,7 @@ fn beams_and_lasers(
                 {
                     rig.spot_corners[quad][i] = center + rot * Vec3::new(lx * sx, 0.0, lz * sz);
                 }
-                let st_rgba = rig.beam_spot[quad];
+                let st_rgba = beam_spectrum.apply(row,rig.beam_spot[quad]);
                 rig.spot_rgba[quad] = [
                     st_rgba[0] * 2.0,
                     st_rgba[1] * 2.0,
@@ -3892,9 +3916,15 @@ fn camera_director(
     show.cam_pos = cam_pos;
     show.cam_fwd = cam_fwd;
     let mut best: Option<(f32, [f32; 3], Vec3, Vec3)> = None;
-    if !music.silence {
+    if !music.silence && !music.resuming_view {
         for &(c, k, origin, dir) in rig.laser_state.iter() {
             if k < 0.08 {
+                continue;
+            }
+            // The incoming ray must face the lens; a rear source must not
+            // win the existing single-quad optical accent.
+            let facing = camera_flare::facing_gain(-dir.dot(cam_fwd));
+            if facing <= 0.0 {
                 continue;
             }
             let to_cam = cam_pos - origin;
@@ -3909,7 +3939,7 @@ fn camera_director(
             if align <= 0.01 {
                 continue;
             }
-            let strength = (align * soft_k(k)).clamp(0.0, 0.75);
+            let strength = (align * soft_k(k)).clamp(0.0, 0.75) * facing;
             if best.map(|(b, _, _, _)| strength > b).unwrap_or(true) {
                 best = Some((strength, c, closest, dir));
             }

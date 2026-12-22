@@ -1,4 +1,4 @@
-// LED framing acceptance in isolated Chromium, Node 22+. Usage: node this.cjs NEW [STOCK] [--mode=all|fit|sky|crowd|perf] [--strict] [--seconds=20] [--out=DIR]
+// LED framing acceptance in isolated Chromium, Node 22+. Usage: node this.cjs NEW [STOCK] [--mode=all|fit|sky|crowd|dj|beam|perf] [--strict] [--seconds=20] [--out=DIR]
 "use strict";
 const A=require("node:assert/strict"),C=require("node:crypto"),FS=require("node:fs"),P=require("node:path"),OS=require("node:os");
 const {spawn}=require("node:child_process"),H=require("node:http"),{setTimeout:wait}=require("node:timers/promises");
@@ -6,7 +6,7 @@ const argv=process.argv.slice(2), opt=(n,d)=>argv.find(a=>a.startsWith("--"+n+"=
 const roots=argv.filter(s=>!s.startsWith("--")).map(p=>FS.realpathSync(P.resolve(p)));
 A(roots.length>0&&roots.length<=2,"Specify candidate directory and optional baseline directory");
 const mode=opt("mode","all"),seconds=Number(opt("seconds","20")),out=P.resolve(opt("out","festival-signal-qa"));
-A(["all","fit","sky","crowd","perf"].includes(mode));A(seconds>=10&&seconds<=90);
+A(["all","fit","sky","crowd","dj","beam","perf"].includes(mode));A(seconds>=10&&seconds<=90);
 const soft=argv.includes("--software"), strict=argv.includes("--strict");
 const width=Number(opt("width","1920")),height=Math.round(width*9/16);
 A(Number.isInteger(width)&&width>=640&&width<=3840);
@@ -113,8 +113,8 @@ function inject() {
    events[activeId]={seq:activeId,type:"drop_impact",beat:Math.floor(beat),timestamp:stamp};
   }
   if(input.accents){
-   const elapsed=now-last, gap=Math.max(43,146-20*(now-(input.start||now))/1000);
-   if(elapsed>=gap){last=now;micro.push({seq:++count,band:count%2+1,strength:.86,at:now,gap_ms:gap});}
+   const elapsed=now-last, gap=Number.isFinite(input.gap)?Math.max(43,input.gap):Math.max(43,146-20*(now-(input.start||now))/1000);
+   if(elapsed>=gap){last=now;micro.push({seq:++count,band:Number.isInteger(input.band)&&input.band>=0&&input.band<=2?input.band:count%2+1,strength:.86,at:now,gap_ms:gap});}
   }else{micro=[];}
   micro=micro.filter(p=>now-p.at<=130).slice(-5);
   const silence=input.silence===true, hard=input.hard===true;
@@ -130,7 +130,7 @@ function inject() {
    festival_energy:input.state==="DROP" ? 91 : input.state==="BUILDUP" ? 70 : 39,
    event_seq:activeId,events:input.id&&events[input.id]?[events[input.id]]:[],
    instruments:{kick:hard && phase<.16 ? .91 : .09, bass:hard?.71:.08,snare:0,hat:0,vocal:input.state==="BREAKDOWN"?.66:0},
-   audio_detail:{bands:[.17,.19,.24,.44,.46,.63,.58,.51],wave:Array(16).fill(.22),transients:Array(8).fill(0),level:.2,
+   audio_detail:{bands:[.17,.19,.24,.44,.46,.63,.58,.51],wave:Array(16).fill(.22),transients:Array(8).fill(input.attack??0),level:input.level??.2,
     silence,sample_age_ms:6,micro:micro.map(x=>({seq:x.seq,band:x.band,strength:x.strength,age_ms:now-x.at,gap_ms:x.gap_ms}))}
   };
   window.__signalBeat=beat;
@@ -195,7 +195,7 @@ async function clean(){
   await begin();
   if(mode==="all"||mode==="fit") {
    const hashes=[];
-   for(const program of [9,12,19,20,22,23,24,25]) {
+   for(const program of [9,12,19,20,22,23,24,25,26,27]) {
     await stage("new",{wide:true,program},async(w,audit)=>{
      hashes.push(await snapshot(w,"led-"+program.toString().padStart(2,"0")));
      console.log(JSON.stringify({pass:"fit",program,audit}));
@@ -221,6 +221,54 @@ async function clean(){
     });
    }
    verifyCaptureDiversity("crowd",hashes);
+  }
+  if(mode==="all"||mode==="beam"){
+   // Live synthetic spectral packets, not a fixed-beat QA state (which
+   // intentionally clears optional audio_detail). Inspect the three physical
+   // rows and their lens/spot colours, not just image hash diversity.
+   await stage("new",{cam:5},async(w,audit)=>{
+    await ev(w,"("+inject+")()");
+    const hashes=[];
+    for(const band of [0,1,2]){
+     await scene(w,"beam-spectrum-"+band,"GROOVE",{accents:true,band,gap:43,level:.55});
+     await has(w,"window.__festivalLastHud?.audio_detail_live===true","live master spectrum");
+     await wait(400);
+     hashes.push(await snapshot(w,"beam-spectrum-"+band));
+     console.log(JSON.stringify({pass:"beam-spectrum",band,audit}));
+    }
+    await scene(w,"beam-no-accents","GROOVE",{level:.55});
+    await wait(230);
+    hashes.push(await snapshot(w,"beam-spectrum-off"));
+    verifyCaptureDiversity("beam-spectrum",hashes);
+   });
+  }
+  if(mode==="all"||mode==="dj"){
+   // Fixed musical phrase/cameras make the free-hand vocal gesture comparable.
+   // Static fixture is not a live set; inspect wrist, elbow, CDJ and headphones
+   // in the actual PNG/JPEG captures, not merely different image hashes.
+   for(const cam of [3,10]){
+    const hashes=[];
+    for(const vocal of [0.0,0.95]){
+     await stage("new",{cam,state:"breakdown",beat:107.10,vocal},async(w,audit)=>{
+      await wait(1500);
+      hashes.push(await snapshot(w,"dj-cam-"+cam+"-vocal-"+vocal));
+      console.log(JSON.stringify({pass:"dj-pose",cam,vocal,audit}));
+     });
+    }
+    verifyCaptureDiversity("dj-cam-"+cam,hashes);
+   }
+   await stage("new",{cam:3},async(w,audit)=>{
+    await ev(w,"("+inject+")()");
+    const hashes=[];
+    for(const level of [.12,.82]){
+     await scene(w,"dj-real-meter","GROOVE",{level,attack:0});
+     await has(w,"window.__festivalLastHud?.audio_detail_live===true","valid audio detail for mixer");
+     await wait(900);
+     hashes.push(await snapshot(w,"dj-meter-level-"+level));
+     console.log(JSON.stringify({pass:"dj-meter",level,audit}));
+    }
+    verifyCaptureDiversity("dj-meter",hashes);
+   });
   }
   if(mode==="all"||mode==="perf"){
    let old;
