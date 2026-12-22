@@ -233,3 +233,130 @@ check WebGL2 e smoke com BUILDUP em beat 0,05 no Chrome SwiftShader passaram
 Trata-se de um caso de limite confirmado por cálculo e regressão; não atribui
 a ele bugs visuais sem reproduzi-los. A nuvem não serve como medição de FPS
 nem comprovação visual mantida em GPU pessoal.
+
+
+**Rastreabilidade das rodadas 5 e 6:** PR #24 candidato
+319eea74f87a391fee33c3d53b3866d1a76ea194; aguarda publicação verificada do lote anterior.
+
+## Rodada 7 — 22/12/2026, 02h37 BRT — atmosfera do céu integrada à narrativa musical
+
+**Motivação:** o cenário já tem três auroras em movimento e nebulosas, mas as
+auroras permaneciam independentes do clima musical. A produção virtual de
+[Lightning in a Bottle](https://chauvetprofessional.com/news/heather-shaw-liberating-vision/)
+explorou paisagens imersivas com luzes reativas; a entrevista
+[Going Beyond the Stage](https://chauvetprofessional.com/news/going-beyond-the-stage/)
+distingue a iluminação ambiente como apoio, sem tomar a frente do palco.
+A direção de [Gem and Jam](https://chauvetprofessional.com/news/cody-lisle-makes-gem-and-jam-festival-stage-glow-with-chauvet/)
+explora superfícies de brilho difuso e cor. Princípios adaptados ao tema cósmico
+do festival original.
+
+**Mudanças:** três auroras já existentes ganham uma modulação lenta de
+intensidade e uma mistura discreta com a paleta de acento do show. Breakdown
+favorece profundidade azul; buildup ganha corpo gradualmente junto da energia;
+drop deixa a dianteira óptica para lasers e fogos; silêncio/falso drop usa
+ambiente mais escuro e frio. Sem pulsar o céu inteiro a cada kick. Mantém as
+três famílias de cor originais, os mesmos movimentos, texturas, geometria,
+materiais e passe. A modulação é incorporada ao loop de atualização
+de emissivos que já existia; não adiciona nenhuma atualização de material nem
+afeta o restante da cenografia. Cinco testes para limites, contraste dos
+capítulos, silêncio, estabilidade e identidade das cores.
+
+**Arquivos:** `src/scenery.rs`, `src/sky_mood.rs`,
+`tests/test_show_models.sh`, `docs/EVOLUCAO.md`.
+
+**Testes e estado:** 56 modelos Rust, release WebGPU e check WebGL2 passaram.
+Inicialização de palco completo com o lote 7/8 em fixture de fogos/DROP na
+nuvem (SwiftShader) passou, mantendo ausência de raios curvos e HUD/frontal
+aberto. Intensidade visual da aurora deve ser refinada com a GPU real,
+não com screenshots de software.
+
+## Rodada 8 — 22/12/2026, 02h38 BRT — rastros de fumaça residual dos fogos
+
+**Motivação:** o efeito de fogos já tem seis desenhos, rastros e brilhos;
+os dois slots reservados de fumaça usavam o mesmo halo radial dos pontos
+luminosos. A fumaça não tem por que parecer um círculo regular. Referências
+visuais: [Tomorrowland Mainstage 2024 – Fireworks](https://store.tomorrowland.com/en-int/collections/wall-art/products/mainstage-2024-fireworks)
+e [galeria EDC 2018](https://www.insomniac.com/photos/2018-05-18-19-20-edc-las-vegas/75470/).
+O trabalho trata somente da aparência digital já presente na cena.
+
+**Mudanças:** textura de alpha própria para as duas fumaças residuais de cada
+capítulo, com múltiplos lóbulos irregulares, textura procedural suave e
+borda completamente transparente. Os primeiros instantes recebem um reflexo
+sutil da cor do respectivo estouro e depois retornam ao cinza quente discreto.
+Mantém os tiles anteriores de centelha e rastro com os mesmos 64×64 texels e
+a mesma função original, sem mudar trama, cores das estrelas ou coreografia.
+Atlas passa de 128×64 para 192×64 RGBA8, aumento de 16 KiB no nível base
+(com mesma única amostra), sem nova textura/material, malha, partícula,
+slot, entidade ou draw call. A textura é gerada só na inicialização.
+Três regressões de intervalos UV, transparência/bordas e irregularidade.
+
+**Arquivos:** `src/firework_smoke.rs`, `src/fireworks_render.rs`,
+`src/firework_canvas.rs`, `tests/test_show_models.sh`, `docs/EVOLUCAO.md`.
+
+**Testes e estado:** 59 modelos Rust, release WebGPU e check WebGL2 passaram.
+O mapa de alpha foi gerado isoladamente e inspecionado lado a lado com o halo
+anterior; foi refinado uma segunda vez para uma silhueta nebulosa e não
+geométrica. Candidata completa 7/8 carregou no Chrome SwiftShader em fixture
+de crisântemos e DROP, HUD frontal aberto, 2 lasers base, 16 acentos,
+4 washes, 0 curvas. Sem alegar render visual real na GPU de software.
+A aparência da composição em câmera real deve ser revisada na RTX.
+
+## Rodada 9 — 22/12/2026, 02h41 BRT — dois novos programas de símbolos no telão
+
+**Motivação:** Gabriel prefere símbolos e animações variadas, sem uma história
+literal imposta ou elementos deslocados. A produção de
+[Hardwell Symphonic](https://www.robe.cz/news/robe-gets-symphonic-for-hardwell)
+usa composições geométricas com contornos em pixels; o
+[Yuma Tent em Coachella](https://chauvetprofessional.com/news/chauvet-professional-helps-steve-lieberman-create-club-atmosphere-at-coachellas-yuma-tent/)
+privilegia contraste e padrões legíveis. As artes abaixo são originais e não
+reproduzem símbolos, logos ou ativos desses eventos.
+
+**Mudanças:** SIGILO (emblema geométrico monumental central, asas ópticas,
+recortes e contornos que respiram com a música) e ALFABETO ORBITAL (cinco
+glifos grandes em composição simétrica, animação alternada nos grupos de
+kick, médios e agudos/hi-hats) elevam o catálogo de 24 para 26 programas.
+Os 24 originais e seus identificadores permanecem; as novas opções entram
+nas famílias musicais conforme o caráter do desenho, sem alterar o motor de
+troca/transição, duração dos planos, centro do retângulo seguro, LED expandido
+ou overlays micro/TikTok. Sem texturas, vídeos, sprites, materiais ou
+render passes extras; cada quadro pinta uma das opções no grid existente.
+Regressões de simetria, limites de brilho, preenchimento e animação; o
+verificador de layout agora dimensiona sua lista pelo número de programas.
+
+**Arquivos:** `src/led_varied.rs`, `src/main.rs`, `tools/qa_led_layout.py`,
+`tests/test_show_models.sh`, `docs/EVOLUCAO.md`.
+
+**Testes e estado:** 61 modelos Rust passaram. Ambos os mapas LED 768×240
+gerados pelo compositor real foram visualmente inspecionados; o SIGILO foi
+redesenhado para um glifo em X com recorte (mais distinto do losango)
+e o ALFABETO passou de sete formas parcialmente recortadas para cinco
+inteiras. Medição isolada de composição CPU na nuvem: SIGILO 0,228 ms/quadro,
+ALFABETO ORBITAL 0,195 ms/quadro, média das famílias 0,218 ms/quadro.
+Não é FPS do jogo. Compilação completa em andamento; qualidade ao vivo e
+desempenho na RTX ainda precisam de inspeção.
+
+## Rodada 10 — 22/12/2026, 02h42 BRT — atrações com movimento natural
+
+**Motivação:** nos brinquedos, a intensidade musical multiplicava a velocidade
+da roda e o avanço do trem (inclusive uma redução grande no silêncio), por
+isso a trajetória do trem podia parecer em câmera lenta durante uma pausa.
+O [EDC Las Vegas](https://www.insomniac.com/magazine/magic-moments-of-edc-las-vegas/)
+apresenta a roda como vista panorâmica e momento de pausa em relação à pista;
+o [EDC Orlando](https://www.insomniac.com/magazine/a-beginners-guide-to-edc-orlando-2016/)
+apresenta brinquedos como experiências independentes da apresentação musical.
+
+**Mudanças:** a roda segue seu relógio mecânico original em rotação constante;
+o carrinho segue a velocidade já calculada pela subida/descida/tração no
+trilho virtual, sem mudar de marcha por causa do kick. A energia e o silêncio
+continuam comandando as luzes decorativas através dos mesmos dois materiais
+compartilhados, com intensidade suave e limitada. Não altera posição, forma,
+trilhagem, velocidade básica ou quantidade das atrações, nem adiciona malhas,
+luzes, passes ou draws. Três regressões de relógio independente de FPS,
+avanço pela velocidade e resposta das luzes.
+
+**Arquivos:** `src/park.rs`, `src/midway_motion.rs`,
+`tests/test_show_models.sh`, `docs/EVOLUCAO.md`.
+
+**Testes e estado:** 64 modelos Rust aprovados, incluindo 3 regressões das
+atrações. Compilação e smoke do lote ainda pendentes. O efeito é puramente
+visual/virtual; precisa de inspeção integrada no festival.

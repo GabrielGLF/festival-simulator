@@ -1,4 +1,4 @@
-//! Six original digital LED programs, authored for one wide stage panel.
+//! Eight original digital LED programs, authored for one wide stage panel.
 #[derive(Clone, Copy)]
 pub(crate) struct Inputs {
     pub beat: f32,
@@ -59,7 +59,7 @@ fn cell_hash(x: i32, y: i32) -> f32 {
 #[allow(clippy::too_many_arguments)]
 pub(crate) fn paint(program: usize, grid: &mut [Rgb], cols: usize, rows: usize,
                     x0: usize, y0: usize, x1: usize, y1: usize, input: Inputs) {
-    if program >= 6 || cols.checked_mul(rows).is_none_or(|n| grid.len() < n)
+    if program >= 8 || cols.checked_mul(rows).is_none_or(|n| grid.len() < n)
        || x0 >= x1 || y0 >= y1 || x1 > cols || y1 > rows {
         return;
     }
@@ -85,7 +85,9 @@ pub(crate) fn paint(program: usize, grid: &mut [Rgb], cols: usize, rows: usize,
         2 => (mix(JADE, input.primary, 0.24), mix(ICE, input.accent, 0.34)),
         3 => (mix(CORAL, input.primary, 0.36), mix(GOLD, input.accent, 0.30)),
         4 => (mix(ICE, input.accent, 0.30), mix(CORAL, input.primary, 0.22)),
-        _ => (mix(GOLD, input.primary, 0.29), mix(INDIGO, input.accent, 0.30)),
+        5 => (mix(GOLD, input.primary, 0.29), mix(INDIGO, input.accent, 0.30)),
+        6 => (mix(ICE, input.primary, 0.20), mix(GOLD, input.accent, 0.30)),
+        _ => (mix(JADE, input.accent, 0.24), mix(GOLD, input.primary, 0.28)),
     };
     // Camera-safe: edge attenuation is multiplied into already-shaped light.
     // Geometry nevertheless spans the whole rectangle in both dimensions.
@@ -224,7 +226,7 @@ pub(crate) fn paint(program: usize, grid: &mut [Rgb], cols: usize, rows: usize,
                 }
                 // 5. CATEDRAL DE IMPULSO — broad mirrored crowns with a
                 // local copper impulse moving out along each blade.
-                _ => {
+                5 => {
                     let ramp = ax * (0.74 + 0.06 * bar);
                     let keel = ay + ramp;
                     let groove = keel * 2.85;
@@ -241,8 +243,110 @@ pub(crate) fn paint(program: usize, grid: &mut [Rgb], cols: usize, rows: usize,
                     let crossing = line(ay - 0.27 - 0.44 * ax, 0.012, aa);
                     add(&mut rgb, d, crossing * (0.14 + 0.36 * hat) * vignette);
                 }
+                // 6. SIGILO — a bold geometric crest with interrupted
+                // apertures and optical inlays. One center, two horizontal
+                // wings; never a moving camera or a shifting crop.
+                6 => {
+                    let x = ax * (2.6 - k * 0.15);
+                    let y = ay;
+                    let diamond = x * 0.80 + y * 0.96;
+                    let window = smooth((0.95 - diamond) * 15.);
+                    let core = smooth((0.28 - diamond) * 18.);
+                    let spine = line(x - 0.045, 0.032, aa) * smooth((0.53-y)*8.);
+                    // Split rune: two angular blades meeting around a
+                    // negative-space notch rather than another outline diamond.
+                    let cut = smooth((x-0.11)*16.)*smooth((0.67-x)*12.)*smooth((0.76-y)*12.);
+                    let rim = line(y - (0.13+x*1.04),0.095,aa)
+                        *smooth((0.69-x)*10.);
+                    let split = line(y - (0.77-x*1.04),0.062,aa)
+                        *smooth((x-0.25)*14.)*smooth((0.69-x)*10.);
+                    let wing = line(y - (0.76-ax*0.83), 0.043, aa)
+                        * smooth((ax-0.29)*12.) * smooth((0.94-ax)*18.);
+                    let inner_wing = line(y - (0.61-ax*0.64), 0.022, aa)
+                        * smooth((ax-0.40)*14.) * smooth((0.90-ax)*18.);
+                    let edge = line(y - 0.37, 0.014, aa)
+                        * smooth((ax-0.52)*11.) * smooth((0.87-ax)*16.);
+                    let ripple = 0.38 + 0.62 * dome((ax-b.rem_euclid(4.)/4.)*5.8);
+                    add(&mut rgb,d,window*vignette*(0.05+0.13*vocal));
+                    add(&mut rgb,d,core*vignette*(0.16+0.28*mid));
+                    add(&mut rgb,a,rim*cut*vignette*(0.66+0.24*k));
+                    add(&mut rgb,mix(CHALK,d,0.38),split*cut*vignette*(0.43+0.35*high));
+                    add(&mut rgb,a,spine*core*vignette*(0.26+0.36*k));
+                    add(&mut rgb,d,wing*vignette*(0.33+0.26*e+0.21*ripple));
+                    add(&mut rgb,a,inner_wing*vignette*(0.34+0.37*ripple));
+                    add(&mut rgb,mix(a,CHALK,0.35),edge*vignette*(0.11+0.26*hat));
+                }
+                // 7. ALFABETO ORBITAL — five oversized graphic emblems,
+                // never literal words. A different design at each pair,
+                // articulated in discrete spectral groups and beat lanes.
+                _ => {
+                    let lane=(ax * 2.65).round().min(2.0);
+                    let lx=(ax * 2.65-lane).abs();
+                    let y=ay;
+                    let edge_guard=smooth((0.47-lx)*11.)*smooth((0.89-y)*8.);
+                    let motif = match lane as i32 {
+                        0 => {
+                            let arm=line(y-lx*1.7,0.045,aa*1.6)
+                                *smooth((0.36-lx)*14.);
+                            let top=line(y-0.62,0.035,aa)*smooth((0.28-lx)*11.);
+                            let stem=line(lx-0.10,0.025,aa*1.6)*smooth((0.43-y)*9.);
+                            arm.max(top).max(stem)
+                        }
+                        1 => {
+                            let bend=line(y-(0.74-1.55*lx),0.047,aa)
+                                *smooth((0.43-lx)*15.);
+                            let inner=line(y-(0.42-0.87*lx),0.025,aa)
+                                *smooth((0.33-lx)*12.);
+                            bend.max(inner)
+                        }
+                        _ => {
+                            let bracket=line(lx-0.31,0.030,aa*1.2)
+                                *smooth((0.68-y)*12.);
+                            let cap=line(y-0.68,0.035,aa)
+                                *smooth((0.31-lx)*10.);
+                            let dash=line(y-0.21,0.031,aa)*smooth((0.17-lx)*14.);
+                            bracket.max(cap).max(dash)
+                        }
+                    };
+                    let lane_pulse=dome((lane-(b.rem_euclid(4.)/4.)*3.0)*1.35);
+                    let bands=match lane as i32{0=>k,1=>mid,_=>0.60*high+0.40*hat};
+                    let back=line(y-0.82,0.013,aa)*edge_guard;
+                    let track=line(lx-0.40,0.012,aa*1.5)*smooth((0.68-y)*6.);
+                    let chrome=mix(a,d,(0.12+lane*0.25).clamp(0.,0.82));
+                    add(&mut rgb,d,edge_guard*vignette*0.08);
+                    add(&mut rgb,chrome,motif*edge_guard*vignette*(0.47+0.31*bands+0.12*lane_pulse));
+                    add(&mut rgb,mix(CHALK,a,0.25),motif*edge_guard*vignette*lane_pulse*(0.07+0.17*high));
+                    add(&mut rgb,d,back*vignette*(0.20+0.18*vocal));
+                    add(&mut rgb,a,track*vignette*(0.11+0.22*lane_pulse));
+                }
             }
             *pixel = [rgb[0].min(0.98), rgb[1].min(0.98), rgb[2].min(0.98)];
         }
     }
+}
+
+#[cfg(test)]
+mod tests{
+ use super::*;
+ fn input(beat:f32)->Inputs{Inputs{beat,kick:0.4,mid:0.6,high:0.5,energy:0.8,vocal:0.4,hat:0.5,primary:[0.1,0.4,1.],accent:[1.,0.3,0.1]}}
+ #[test]fn new_symbols_stay_centered_and_inside_safe_rect(){
+    let (w,h)=(128,40);
+    for program in [6,7]{
+        let mut grid=vec![[0.0;3];w*h];
+        paint(program,&mut grid,w,h,4,3,124,37,input(8.0));
+        for y in 0..h{for x in 0..w{
+            let c=grid[y*w+x];assert!(c.iter().all(|v|v.is_finite()&&*v>=0.0&&*v<=0.98));
+            assert_eq!(c,grid[(h-1-y)*w+w-1-x]);
+            if !(4..124).contains(&x)||!(3..37).contains(&y){assert_eq!(c,[0.0;3]);}
+        }}
+        assert!(grid.iter().filter(|c|c[0].max(c[1]).max(c[2])>0.15).count()>250);
+    }
+ }
+ #[test]fn new_programs_have_distinct_and_animated_identites(){
+    let mut a=vec![[0.;3];128*40];let mut b=a.clone();let mut c=a.clone();
+    paint(6,&mut a,128,40,4,3,124,37,input(1.0));
+    paint(7,&mut b,128,40,4,3,124,37,input(1.0));
+    paint(7,&mut c,128,40,4,3,124,37,input(2.0));
+    assert_ne!(a,b);assert_ne!(b,c);
+ }
 }
