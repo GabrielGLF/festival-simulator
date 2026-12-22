@@ -1,3 +1,5 @@
+#[path = "camera_sky.rs"]
+mod camera_sky;
 #[path = "firework_canvas.rs"]
 mod firework_canvas;
 #[path = "fireworks_render.rs"]
@@ -155,6 +157,7 @@ struct LightShow {
     cam_track_title: String,
     cam_track_until_beat: f32,
     cam_drones_was_active: bool,
+    cam_sky_editor: camera_sky::Editor,
     cam_drop_count: u32,
     cam_crane_target_beat: f32,
     cam_silence_planned: bool,
@@ -217,6 +220,7 @@ impl Default for LightShow {
             cam_track_title: String::new(),
             cam_track_until_beat: -1000.0,
             cam_drones_was_active: false,
+            cam_sky_editor: camera_sky::Editor::default(),
             cam_drop_count: 0,
             cam_crane_target_beat: -1000.0,
             cam_silence_planned: false,
@@ -3610,6 +3614,17 @@ fn camera_director(
     }
     let fpv_locked = show.cam_shot == SHOT_FPV
         && show.cam_fpv_age < fpv_path::TOTAL_BEATS + fpv_path::REVEAL_HOLD_BEATS;
+    // Shot 12 (frontal aberto) covers both firework banks, the stage and
+    // the audience. A close-up or a random aerial cut can lose the apex.
+    let sky_cue = camera_sky::Cue {
+        active:rig.fireworks.display.active(),
+        automatic:!manual_hold,
+        protected_view:fpv_locked || (show.cam_shot==SHOT_CRANE && age<8.0),
+        suspended:music.resuming_view || direction.holding || music.silence_stage>=2 || !music.playing,
+        drone_feature:drones_active && show.cam_shot==SHOT_DRONE_LATERAL,
+        already_wide:show.cam_shot==SHOT_DRONE_WIDE,
+    };
+    let sky_action = show.cam_sky_editor.update(sky_cue);
     if !manual_hold && fpv_locked {
         // Let the drop happen inside the same shot. Preserve director
         // bookkeeping, but never break the close climb or wide pullback.
@@ -3619,7 +3634,18 @@ fn camera_director(
             show.cam_pending = None;
         }
     } else if !manual_hold {
-        if direction.drop_edge {
+        if sky_action != camera_sky::Action::Normal {
+            // Preserve the edit bookkeeping for drops that occur while the
+            // sky owns the wide, without cutting during a firework's tail.
+            if direction.drop_edge {
+                show.cam_drop_count += 1;
+                show.cam_crane_target_beat = -1000.0;
+            }
+            show.cam_pending = None;
+            if sky_action == camera_sky::Action::RevealWide {
+                start_plan(&mut show, SHOT_DRONE_WIDE, beat, 0.75, 16.0);
+            }
+        } else if direction.drop_edge {
             show.cam_drop_count += 1;
             show.cam_crane_target_beat = -1000.0;
             show.cam_pending = None;
