@@ -1,3 +1,6 @@
+#[path = "show_director.rs"]
+mod show_director;
+use show_director::{CueFrame, Director, Rhythm, Sample};
 #[path = "light_batch.rs"]
 mod light_batch;
 #[path = "laser_towers.rs"]
@@ -107,7 +110,7 @@ struct LightShow {
     preset: usize,
     palette: [[f32; 3]; 8],
     smooth_energy: f32,
-    drop_until_beat: f32,
+    direction: CueFrame,
     strobe_until_beat: f32,
     strobe_cooldown_until: f32,
     fx_cooldown_until: f32,
@@ -169,7 +172,7 @@ impl Default for LightShow {
             preset: qa_preset,
             palette: PRESETS[qa_preset].palette,
             smooth_energy: 0.0,
-            drop_until_beat: -100.0,
+            direction: CueFrame::default(),
             strobe_until_beat: -100.0,
             strobe_cooldown_until: 0.0,
             fx_cooldown_until: 0.0,
@@ -237,9 +240,10 @@ fn show_state(music: &Music, show: &LightShow) -> Show {
     if !music.playing {
         return Show::Idle;
     }
-    if music.musical_state == "DROP" || music.beat_total < show.drop_until_beat {
+    if music.musical_state == "DROP" || music.drop || show.direction.drop_active {
         return Show::Drop;
     }
+    if show.direction.holding { return Show::Breakdown; }
     match music.musical_state.as_str() {
         "BUILDUP" => Show::Buildup,
         "BREAKDOWN" => Show::Breakdown,
@@ -285,7 +289,7 @@ fn field_colors(show: &LightShow, music: &Music, st: Show) -> ([f32; 3], [f32; 3
         Show::Drop | Show::High | Show::Groove | Show::Buildup => 16.0,
         Show::Idle | Show::Low | Show::Breakdown => 32.0,
     };
-    let pos = music.beat_total.rem_euclid(period_beats);
+    let pos = show.direction.editorial_beat.rem_euclid(period_beats);
     let (f0, a0) = field_colors_seq(show, music, st, 0);
     let (f, a) = if music.playing && pos > period_beats - 0.5 {
         let (f1, a1) = field_colors_seq(show, music, st, 1);
@@ -301,7 +305,7 @@ fn field_colors_seq(show: &LightShow, music: &Music, st: Show, ahead: i64) -> ([
     if crate::eclipse::active() {
         return crate::eclipse::colors(music);
     }
-    let bar = music.bar();
+    let bar = (show.direction.editorial_beat / 4.0).floor() as i64;
     let seq = ahead
         + match st {
             Show::Drop | Show::High | Show::Groove | Show::Buildup => bar / 4,
@@ -543,6 +547,66 @@ impl Default for FieldColors {
         }
     }
 }
+#[derive(Resource, Default)]
+pub(crate) struct ShowDirection(CueFrame);
+impl std::ops::Deref for ShowDirection {
+    type Target = CueFrame;
+    fn deref(&self) -> &CueFrame { &self.0 }
+}
+
+pub(crate) fn update_show_direction(
+    time: Res<Time>,
+    music: Res<Music>,
+    mut director: Local<Director>,
+    mut direction: ResMut<ShowDirection>,
+    mut qa_enabled: Local<Option<bool>>,
+) {
+    let remaining = music.drop_beats_remaining().filter(|_| {
+        music.drop_confidence == 0.0 || music.drop_confidence >= 0.65
+    });
+    let beat = music.beat_total;
+    direction.0 = director.update(Sample {
+        beat,
+        bpm: music.bpm,
+        energy: (music.festival_energy / 100.0).clamp(0.0, 1.0),
+        low: music.low,
+        high: music.high,
+        kick: music.instruments.kick,
+        bass: music.instruments.bass,
+        trend: music.energy_trend.unwrap_or(0.0),
+        phase: Some(music.beat_phase),
+        remaining,
+        buildup: music.musical_state == "BUILDUP",
+        armed: music.drop_armed,
+        playing: music.playing,
+        quiet: music.silence_stage >= 2,
+        reset: music.resuming_view,
+        reported_drop: music.drop || (music.musical_state == "DROP" && !music.drop_armed),
+        authoritative: music.confirmed_drop_edge,
+        predicted: music.fired(CueKind::DropImpact) && !music.confirmed_drop_edge,
+        snare: music.snare_edge,
+        phrase: music.phrase_beat.map(|phase| phase.rem_euclid(16.0)),
+    }, time.delta_secs());
+    if *qa_enabled.get_or_insert_with(|| crate::qa_value("director").as_deref() == Some("1")) {
+        report_show_direction(beat, &direction);
+    }
+}
+
+fn report_show_direction(beat: f32, d: &CueFrame) {
+    #[cfg(target_arch = "wasm32")]
+    {
+        #[wasm_bindgen::prelude::wasm_bindgen]
+        extern "C" {
+            #[wasm_bindgen(js_namespace = window, js_name = __festivalTestShowDirection)]
+            fn report(beat: f32, anticipation: f32, suspense: f32, holding: bool, impact: f32,
+                      drop_edge: bool, phrase_edge: bool, rhythm: u8);
+        }
+        report(beat, d.anticipation, d.suspense, d.holding, d.impact, d.drop_edge, d.phrase_edge, d.rhythm as u8);
+    }
+    #[cfg(not(target_arch = "wasm32"))]
+    let _ = (beat, d);
+}
+
 #[derive(Resource)]
 struct BeamLit([bool; 36]);
 impl Default for BeamLit {
@@ -563,11 +627,13 @@ impl Plugin for LightPlugin {
             .init_resource::<RigState>()
             .init_resource::<FieldColors>()
             .init_resource::<BeamLit>()
+            .init_resource::<ShowDirection>()
             .add_systems(Startup, spawn_light_rig)
             .add_systems(
                 Update,
                 (
                     attach_volumetric,
+                    update_show_direction,
                     light_director,
                     beams_and_lasers,
                     led_chase_and_blinders,
@@ -1564,9 +1630,11 @@ fn light_director(
     mut music: ResMut<Music>,
     mut show: ResMut<LightShow>,
     mut field_colors_res: ResMut<FieldColors>,
+    direction: Res<ShowDirection>,
 ) {
     let dt = time.delta_secs().min(0.05);
     let now = time.elapsed_secs();
+    show.direction = direction.0;
     if music.resuming_view {
         // A tab that missed the original cue should not catch up by showing
         // a delayed strobe, fire or impact, especially in a tight booth shot.
@@ -1574,6 +1642,7 @@ fn light_director(
         show.flame_until_beat = -1000.0;
         show.co2_until_beat = -1000.0;
         show.impact_beat = -1000.0;
+        show.locked_drop_beat = None;
         show.pending_confetti = false;
         show.pending_fireworks = false;
     }
@@ -1637,7 +1706,7 @@ fn light_director(
         show.chase_offset = (show.chase_offset + 0.125).min(0.5);
     }
     show.snare_env = (show.snare_env * (-dt * 7.0).exp()).max(music.instruments.snare);
-    if music.impact_edge && !music.drop_edge {
+    if music.impact_edge && !music.drop_edge && !direction.drop_edge && !direction.holding {
         show.flame_until_beat = music.beat_total + 1.5;
         show.co2_until_beat = music.beat_total + 2.0;
         show.co2_cooldown_until_beat = music.beat_total + 16.0;
@@ -1648,10 +1717,9 @@ fn light_director(
             show.strobe_cooldown_until = now + 12.0;
         }
     }
-    if music.drop_edge {
+    if direction.drop_edge {
         show.locked_drop_beat = None;
         show.silence_k = 1.0;
-        show.drop_until_beat = music.beat_total + 16.0;
         show.impact_beat = music.beat_total;
         if now > show.fx_cooldown_until {
             show.pending_confetti = true;
@@ -1681,23 +1749,10 @@ fn light_director(
     {
         show.locked_drop_beat = None;
     }
-    let remaining = show
-        .locked_drop_beat
-        .map(|t| t - music.beat_total)
-        .or_else(|| music.drop_beats_remaining());
-    show.blackout = match remaining {
-        Some(b) if music.playing && st_now != Show::Drop && b > 0.0 && b <= 2.0 => {
-            let x = 1.0 - b / 2.0;
-            x * x * (3.0 - 2.0 * x)
-        }
-        _ => 0.0,
-    };
-    show.pre_drop = match remaining {
-        Some(b) if music.playing && st_now != Show::Drop && b > 2.0 && b <= 8.0 => {
-            1.0 - (b - 2.0) / 6.0
-        }
-        _ => 0.0,
-    };
+    // Neither a missed forecast nor a bright high-register accent gets
+    // a sudden full blast. Leave a legible center; release on observed audio.
+    show.blackout = direction.suspense * 0.86;
+    show.pre_drop = direction.anticipation;
     {
         let target = match music.silence_stage {
             2 => 0.03,
@@ -1723,7 +1778,9 @@ fn light_director(
     } else {
         0.0
     };
-    if music.fired(CueKind::PhraseBoundary)
+    if direction.phrase_edge
+        && !direction.holding
+        && direction.anticipation < 0.35
         && !music.resuming_view
         && !music.silence
         && energy > 0.72
@@ -2127,6 +2184,14 @@ fn beams_and_lasers(
     let beam_k = beam_k * master * (1.0 + impact) * moving_wash_k;
     let (field, accent) = field_colors(&show, &music, st);
     let rate = rate * preset.beam_rate;
+    // Change the sweep cadence within the bar without multiplying the
+    // absolute set clock by a new rate and teleporting the fixture heads.
+    let beat_lilt = (show.direction.editorial_beat.rem_euclid(4.0) * PI / 4.0).sin();
+    let phase_lilt = beat_lilt * match show.direction.rhythm {
+        Rhythm::Steady => 0.0,
+        Rhythm::Sparse => -0.55,
+        Rhythm::Rolling => 0.65,
+    };
     let flip = if st == Show::Drop {
         let cur = if music.bar().rem_euclid(2) == 1 {
             -1.0
@@ -2147,7 +2212,12 @@ fn beams_and_lasers(
         Show::High => (0.20, 8.0),
         Show::Drop => (0.22, 4.0),
     };
-    let beam_density = light_batch::moving_wash_density(signature_motif, beam_density);
+    let rhythm_density = match show.direction.rhythm {
+        Rhythm::Sparse => 0.78,
+        Rhythm::Rolling if st == Show::Buildup => 1.12,
+        _ => 1.0,
+    };
+    let beam_density = light_batch::moving_wash_density(signature_motif, (beam_density * rhythm_density).min(1.0));
     let mut beam_state: [([f32; 3], f32, Vec3, Vec3, u8); 36] =
         [([0.0; 3], 0.0, Vec3::ZERO, Vec3::NEG_Y, 0); 36];
     for (beam, mut tr) in &mut beams {
@@ -2174,7 +2244,7 @@ fn beams_and_lasers(
             }
         };
         let _ = pair;
-        let (sin_sweep, cos_sweep) = (mt * PI * rate * 2.0 + phase).sin_cos();
+        let (sin_sweep, cos_sweep) = (mt * PI * rate * 2.0 + phase_lilt + phase).sin_cos();
         let sweep = sin_sweep * sweep_amp + (t * 0.30 + beam.phase).sin() * 1.2;
         let breathe = cos_sweep * 2.5;
         let mut target = match beam.row {
@@ -3603,10 +3673,13 @@ fn camera_director(
     let dt = time.delta_secs().min(0.05);
     let t = time.elapsed_secs();
     let beat = music.beat_total;
+    let direction = show.direction;
+    let edit_beat = direction.editorial_beat;
     let st = show_state(&music, &show);
     let (drones_active, drone_side, _drone_center) = drones.camera_status();
     let bar_crossed =
-        (show.cam_prev_beat / 4.0).floor() != (beat / 4.0).floor() && beat > show.cam_prev_beat;
+        (show.cam_prev_beat / 4.0).floor() != (edit_beat / 4.0).floor()
+        && edit_beat > show.cam_prev_beat && !music.resuming_view;
     let state_changed = st != show.cam_last_state;
     let age = beat - show.cam_since_beat;
     let manual_hold = !show.cam_auto || beat < show.cam_hold_until_beat;
@@ -3633,13 +3706,13 @@ fn camera_director(
     if !manual_hold && fpv_locked {
         // Let the drop happen inside the same shot. Preserve director
         // bookkeeping, but never break the close climb or wide pullback.
-        if music.drop_edge {
+        if direction.drop_edge {
             show.cam_drop_count += 1;
             show.cam_crane_target_beat = -1000.0;
             show.cam_pending = None;
         }
     } else if !manual_hold {
-        if music.drop_edge {
+        if direction.drop_edge {
             show.cam_drop_count += 1;
             show.cam_crane_target_beat = -1000.0;
             show.cam_pending = None;
@@ -3655,7 +3728,10 @@ fn camera_director(
                 let idx = pick_plan(&mut show, pool);
                 start_plan(&mut show, idx, beat, 0.0, 12.0);
             }
-        } else if music.impact_edge && music.silence_stage == 0 {
+        } else if music.resuming_view || direction.holding {
+            // Hold the same angle through a fake drop; clear any pending plan.
+            show.cam_pending = None;
+        } else if music.impact_edge && !music.drop_edge && music.silence_stage == 0 {
             let pool: &[usize] = if drones_active {
                 &[SHOT_DRONE_WIDE, SHOT_FRONTAL, SHOT_AEREA]
             } else {
@@ -3681,6 +3757,12 @@ fn camera_director(
                        fpv_path::TOTAL_BEATS + fpv_path::REVEAL_HOLD_BEATS);
             show.cam_pending = None;
             show.cam_last_fpv_beat = beat;
+        } else if st == Show::Buildup && !anticipating && bar_crossed
+            && (direction.phrase_edge || state_changed || age >= 12.0)
+            && ![SHOT_PISTA_BAIXA, SHOT_CABINE, SHOT_CABINE_OMBRO].contains(&show.cam_shot)
+        {
+            let idx = pick_plan(&mut show, &[SHOT_PISTA_BAIXA, SHOT_CABINE, SHOT_CABINE_OMBRO]);
+            start_plan(&mut show, idx, beat, 3.0, 12.0);
         } else if anticipating {
             let rem = remaining_drop.unwrap();
             let crane_next = show.cam_drop_count % 2 == 0;
@@ -3743,8 +3825,9 @@ fn camera_director(
                 acted = true;
             }
             if !acted
-                && bar_crossed
-                && (age >= show.cam_plan_dur_beats || (state_changed && age >= 8.0))
+                && (bar_crossed || direction.phrase_edge)
+                && (age >= show.cam_plan_dur_beats || (state_changed && age >= 8.0)
+                    || (direction.phrase_edge && age >= 12.0 && matches!(st, Show::High | Show::Groove)))
             {
                 let pool = plan_pool(st, drones_active);
                 let idx = pick_plan(&mut show, pool);
@@ -3894,7 +3977,7 @@ fn camera_director(
         }
         rig.flare_collapsed = !flare_any;
     }
-    show.cam_prev_beat = beat;
+    show.cam_prev_beat = edit_beat;
     show.cam_last_state = st;
     show.cam_drones_was_active = drones_active;
 }
