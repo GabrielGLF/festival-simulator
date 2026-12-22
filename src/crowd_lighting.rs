@@ -1,0 +1,154 @@
+//! Audience wash and atlas tones: art direction without adding lights, entities,
+//! materials, texture samples, shader instructions or geometry to the renderer.
+#[derive(Clone, Copy, Debug, Default, PartialEq, Eq)]
+pub(super) enum Scene { #[default] Quiet, Break, Groove, Build, Hold, High, Drop }
+
+#[derive(Clone, Copy)]
+pub(super) struct Cue {
+    pub scene:Scene,
+    pub field:[f32;3],
+    pub accent:[f32;3],
+    pub energy:f32,
+    pub impact:f32,
+    pub drop_edge:bool,
+    pub reset:bool,
+}
+
+#[derive(Clone, Copy, Debug, PartialEq)]
+pub(super) struct Wash {
+    pub main:[f32;3],
+    pub foreground:[f32;3],
+    pub arms_alpha:f32,
+}
+impl Default for Wash {
+    fn default()->Self{Self{main:[0.42,0.39,0.43],foreground:[0.34,0.34,0.39],arms_alpha:0.40}}
+}
+
+fn normalized(v:f32)->f32 {if v.is_finite(){v.clamp(0.0,1.0)}else{0.0}}
+fn lerp(a:f32,b:f32,t:f32)->f32{a+(b-a)*t}
+fn quant(v:f32)->f32 {(v*96.0).round()/96.0}
+pub(super) fn target(c:Cue)->Wash {
+    let e=normalized(c.energy);
+    let impact=if c.scene==Scene::Drop && !c.reset {normalized(c.impact)}else{0.0};
+    // A neutral slate/warm backlight stays beneath the saturated stage colors.
+    // Never make a red or blue show erase faces/heads on its opposite channels.
+    let (floor,color_gain,accent_gain,arms_alpha): (f32,f32,f32,f32)=match c.scene {
+        Scene::Quiet=>(0.33,0.06,0.06,0.26),
+        Scene::Break=>(0.43,0.17,0.10,0.49),
+        Scene::Groove=>(0.46+e*0.08,0.24,0.11,0.72),
+        Scene::Build=>(0.47+e*0.09,0.27,0.11,0.76),
+        Scene::Hold=>(0.37,0.10,0.09,0.49),
+        Scene::High=>(0.53+e*0.04,0.29,0.13,0.82),
+        Scene::Drop=>(0.54+e*0.04+0.09*impact,0.27,0.12,0.82),
+    };
+    let neutral=[0.0,0.006,0.040];
+    let main=core::array::from_fn(|i|{
+        let stage=normalized(c.field[i]);let acc=normalized(c.accent[i]);
+        (floor+neutral[i]+stage*color_gain+acc*accent_gain).min(0.94)
+    });
+    // Foreground figures remain a little darker and less saturated, retaining
+    // depth and separating individual shoulders from the bright stage.
+    let foreground=core::array::from_fn(|i| (main[i]*0.82+0.028+neutral[i]*0.22).clamp(0.0,0.85));
+    Wash {main,foreground,arms_alpha}
+}
+
+/// Preserve the old material layout. Smooth changes continuously but publish
+/// quantized tints at most 12.5 Hz, plus immediate musical state transitions.
+/// This avoids forced material asset rebuilds on every individual kick.
+#[derive(Default)]
+pub(super) struct WashState{
+    smooth:Wash,
+    published:Wash,
+    elapsed:f32,
+    scene:Option<Scene>,
+}
+impl WashState{
+    pub fn update(&mut self,c:Cue,dt:f32)->Wash{
+        let dt=dt.clamp(0.0,0.05);
+        let desired=target(c);
+        let first=self.scene.is_none();
+        let changed=self.scene!=Some(c.scene);
+        self.scene=Some(c.scene);
+        let k=if first||c.reset{1.0}else if c.drop_edge&&c.scene==Scene::Drop{0.72}else{
+            let rate=if c.scene==Scene::Quiet||c.scene==Scene::Hold{10.0}else{7.0};
+            (rate*dt).min(1.0)
+        };
+        for i in 0..3 {
+            self.smooth.main[i]=lerp(self.smooth.main[i],desired.main[i],k);
+            self.smooth.foreground[i]=lerp(self.smooth.foreground[i],desired.foreground[i],k);
+        }
+        self.smooth.arms_alpha=lerp(self.smooth.arms_alpha,desired.arms_alpha,k);
+        self.elapsed+=dt;
+        if changed||first||c.reset||c.drop_edge||self.elapsed>=0.08{
+            self.elapsed=0.0;
+            self.published=Wash{
+                main:self.smooth.main.map(quant),
+                foreground:self.smooth.foreground.map(quant),
+                arms_alpha:quant(self.smooth.arms_alpha),
+            };
+        } 
+        self.published
+    }
+}
+
+/// Baked luminance details. Neither function touches the atlas alpha mask.
+/// The silhouette remains strongest at the shoulder/head rim and has a
+/// readable cloth interior instead of being a solid black cutout.
+pub(super) fn body_shade(u:f32,v:f32,rim:f32,top:f32,variant:usize)->f32{
+    let side=(1.0-(u-0.5).abs()*1.55).clamp(0.0,1.0);
+    let shoulder=(1.0-(v-0.78).abs()*5.0).clamp(0.0,1.0);
+    let head=(1.0-(v-0.92).abs()*9.0).clamp(0.0,1.0);
+    let cloth=[0.02,-0.015,0.035,0.0,0.01,-0.025,0.04,-0.01][variant%8];
+    let base=0.235+0.075*v+0.055*side+0.035*shoulder+0.035*head+cloth;
+    (base+rim*top*0.64).clamp(0.0,1.0)
+}
+pub(super) fn arm_shade(v:f32,rim:f32,top:f32)->f32{
+    (0.24+0.11*v+0.64*rim*top).clamp(0.0,1.0)
+}
+
+#[cfg(test)]
+mod tests{
+    use super::*;
+    fn cue(scene:Scene,field:[f32;3])->Cue{Cue{scene,field,accent:[0.04,0.20,0.72],energy:0.88,impact:0.0,drop_edge:false,reset:false}}
+    fn lin(v:f32)->f32{if v<=0.04045{v/12.92}else{((v+0.055)/1.055).powf(2.4)}}
+    fn luma(rgb:[f32;3])->f32{lin(rgb[0])*0.2126+lin(rgb[1])*0.7152+lin(rgb[2])*0.0722}
+    #[test] fn deep_red_blue_do_not_erase_audience_channels(){
+        for f in [[1.0,0.0,0.0],[0.0,0.0,1.0],[0.0,1.0,0.0]]{
+            let t=target(cue(Scene::Groove,f));
+            assert!(t.main.iter().all(|v|*v>0.44&&*v<=0.94));
+            assert!(t.foreground.iter().all(|v|*v>=0.34&&*v<0.86));
+            assert_ne!(t.main,t.foreground);
+        }
+    }
+    #[test] fn musical_contrast_and_false_drop(){
+        let f=[1.0,0.01,0.05];
+        let q=target(cue(Scene::Quiet,f));let b=target(cue(Scene::Break,f));let h=target(cue(Scene::Hold,f));
+        let hit=target(Cue{impact:1.0,drop_edge:true,..cue(Scene::Drop,f)});
+        assert!(luma(q.main)<luma(h.main)&&luma(h.main)<luma(b.main)&&luma(b.main)<luma(hit.main));
+        let faked=target(Cue{impact:1.0,drop_edge:true,..cue(Scene::Hold,f)});
+        assert_eq!(h,faked);
+    }
+    #[test] fn atlas_core_is_lifted_and_rim_preserved(){
+        for i in 0..8{
+            let core=body_shade(0.5,0.7,0.0,0.5,i);
+            let rim=body_shade(0.5,0.7,1.0,0.95,i);
+            assert!((0.28..0.48).contains(&core));assert!(rim>core+0.55&&rim<=1.0);
+        }
+        assert!(arm_shade(0.75,0.0,0.8)>0.30);assert!(arm_shade(0.75,1.0,0.8)>0.75);
+    }
+    #[test] fn estimated_core_light_lifts_black_silhouettes(){
+        // Same linear texture × vertex × material-tint path as stock shader.
+        let f=[1.0,0.0,0.0];
+        let old_rgb=[0.10+0.62*f[0],0.018+0.34*f[1],0.022+0.36*f[2]];
+        let old=lin(0.07195)*0.16*luma(old_rgb);
+        let next=lin(body_shade(0.5,0.7,0.0,0.5,0))*0.16*1.35*luma(target(cue(Scene::Groove,f)).main);
+        assert!(next>old*12.0);
+    }
+    #[test] fn bounded_upload_cadence_even_with_changing_signal(){
+        let mut s=WashState::default();let mut prior=s.update(cue(Scene::Groove,[1.0,0.0,0.0]),1.0/60.0);
+        let mut changes=0;
+        for i in 0..60{let f=i as f32/60.0;let now=s.update(cue(Scene::Groove,[f,1.0-f,0.4]),1.0/60.0);
+            if now!=prior{changes+=1;prior=now;}}
+        assert!(changes<=13&&changes>=3);
+    }
+}

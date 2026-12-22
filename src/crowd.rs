@@ -2,6 +2,8 @@
 mod tiktok_crowd;
 #[path = "crowd_motion.rs"]
 mod crowd_motion;
+#[path = "crowd_lighting.rs"]
+mod crowd_lighting;
 
 use crowd_motion::{Cue, Floor, Passage, SECTORS, SHOULDER_Y};
 
@@ -51,6 +53,7 @@ struct CrowdState {
     level: f32,
     phones: f32,
     floor: Floor,
+    wash: crowd_lighting::WashState,
 }
 impl Default for CrowdState {
     fn default() -> Self {
@@ -58,6 +61,7 @@ impl Default for CrowdState {
             level: 0.72,
             phones: 0.0,
             floor: Floor::default(),
+            wash: crowd_lighting::WashState::default(),
         }
     }
 }
@@ -272,13 +276,13 @@ fn atlas_image() -> Image {
                 alpha = ((0.008 - d) / 0.016).clamp(0.0, 1.0);
                 let rim = (1.0 - (d.abs() / 0.020)).clamp(0.0, 1.0).powf(1.5);
                 let top_w = 0.18 + 0.82 * ((v - 0.52) / 0.48).clamp(0.0, 1.0).powf(1.4);
-                shade = 0.045 + 0.055 * v * v + 0.95 * rim * top_w;
+                shade = crowd_lighting::body_shade(u, v, rim, top_w, col);
             } else if col < 4 {
                 let d = arms_sdf(p, col);
                 alpha = ((0.007 - d) / 0.014).clamp(0.0, 1.0);
                 let rim = (1.0 - (d.abs() / 0.014)).clamp(0.0, 1.0).powf(1.5);
                 let top_w = 0.25 + 0.75 * ((v - 0.70) / 0.30).clamp(0.0, 1.0);
-                shade = 0.04 + 0.04 * v + 0.80 * rim * top_w;
+                shade = crowd_lighting::arm_shade(v, rim, top_w);
             } else if col == 4 {
                 // One small rounded chassis + camera preview. Texture mips
                 // naturally merge the screen into a pinprick at wide angles.
@@ -572,13 +576,13 @@ fn spawn_crowd(
     let atlas = images.add(atlas_image());
     let body_mat = CutoutHandle::new(
         &atlas,
-        Color::srgb(0.72, 0.04, 0.05),
+        Color::srgb(0.50, 0.40, 0.43),
         baseline,
         &mut cutouts,
         &mut materials,
     );
     let arms_mat = materials.add(StandardMaterial {
-        base_color: Color::srgba(0.72, 0.04, 0.05, 0.0),
+        base_color: Color::srgba(0.50, 0.40, 0.43, 0.0),
         base_color_texture: Some(atlas.clone()),
         alpha_mode: AlphaMode::Blend,
         cull_mode: None,
@@ -599,7 +603,7 @@ fn spawn_crowd(
         .collect();
     let fg_mat = CutoutHandle::new(
         &atlas,
-        Color::srgb(0.39, 0.03, 0.04),
+        Color::srgb(0.38, 0.34, 0.39),
         baseline,
         &mut cutouts,
         &mut materials,
@@ -637,7 +641,7 @@ fn spawn_crowd(
         let tint3 = TINTS[rng.pick(TINTS.len())];
         let stage_k = 1.12 - 0.38 * ((z + 19.0) / 62.0).clamp(0.0, 1.0);
         let lum = stage_k * (0.92 + 0.13 * center) * rng.range(0.90, 1.08);
-        let tint = [tint3[0] * lum, tint3[1] * lum, tint3[2] * lum, 1.0];
+        let tint = [tint3[0] * lum * 1.35, tint3[1] * lum * 1.35, tint3[2] * lum * 1.35, 1.0];
         let phase = crowd_motion::sector(x, z, rng.pick(PHASES));
         let dist_norm =
             (((x.abs() - 8.0).max(0.0) / 26.0).powi(2) + ((z - 4.0) / 27.0).powi(2)).sqrt();
@@ -798,7 +802,7 @@ fn spawn_crowd(
         let scale = rng.range(0.92, 1.05);
         let h = 1.85 * scale;
         let g = rng.range(0.13, 0.19);
-        let tint = [g, g * 0.97, g * 1.02, 1.0];
+        let tint = [g * 1.35, g * 0.97 * 1.35, g * 1.02 * 1.35, 1.0];
         let phase = crowd_motion::sector(x, z, rng.pick(PHASES));
         let c = Vec3::new(x, -0.15, z);
         fg[phase].impostor(c, h * 0.62, h, rng.pick(8), tint, true);
@@ -809,7 +813,7 @@ fn spawn_crowd(
             let pos = Vec3::new(side * rng.range(25.0, 34.0), -0.1, rng.range(-6.0, 27.0));
             let h = rng.range(1.70, 1.95);
             let g = rng.range(0.13, 0.19);
-            let tint = [g, g * 0.97, g * 1.02, 1.0];
+            let tint = [g * 1.35, g * 0.97 * 1.35, g * 1.02 * 1.35, 1.0];
             let phase = crowd_motion::sector(pos.x, pos.z, rng.pick(PHASES));
             fg[phase].impostor(pos, h * 0.62, h, rng.pick(8), tint, true);
         }
@@ -979,15 +983,33 @@ fn update_crowd(
         } else {
             1.0
         };
+        let scene = if passage == Passage::Quiet {
+            crowd_lighting::Scene::Quiet
+        } else if music.silence_stage == 1 || direction.holding {
+            crowd_lighting::Scene::Hold
+        } else {
+            match passage {
+                Passage::Quiet => crowd_lighting::Scene::Quiet,
+                Passage::Breakdown => crowd_lighting::Scene::Break,
+                Passage::Groove => crowd_lighting::Scene::Groove,
+                Passage::Build => crowd_lighting::Scene::Build,
+                Passage::High => crowd_lighting::Scene::High,
+                Passage::Drop => crowd_lighting::Scene::Drop,
+            }
+        };
+        let wash = state.wash.update(crowd_lighting::Cue {
+            scene, field:f, accent:field.accent, energy, impact:direction.impact,
+            drop_edge:direction.drop_edge, reset:music.resuming_view,
+        }, dt);
         let mut want = [
-            (0.10 + 0.62 * f[0]) * dim,
-            (0.018 + 0.34 * f[1]) * dim,
-            (0.022 + 0.36 * f[2]) * dim,
-            0.82 * dim,
+            wash.main[0],
+            wash.main[1],
+            wash.main[2],
+            wash.arms_alpha,
             state.phones,
-            (0.05 + 0.34 * f[0]) * dim,
-            (0.012 + 0.18 * f[1]) * dim,
-            (0.015 + 0.20 * f[2]) * dim,
+            wash.foreground[0],
+            wash.foreground[1],
+            wash.foreground[2],
             f[0] * 0.42,
             f[1] * 0.42,
             f[2] * 0.42,
