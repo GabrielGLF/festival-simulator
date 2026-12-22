@@ -1,3 +1,7 @@
+#[path = "firework_canvas.rs"]
+mod firework_canvas;
+#[path = "fireworks_render.rs"]
+mod fireworks_render;
 #[path = "show_director.rs"]
 mod show_director;
 use show_director::{CueFrame, Director, Rhythm, Sample};
@@ -444,9 +448,8 @@ struct RigState {
     halo_collapsed: bool,
 
     confetti: Vec<ParticleSim>,
-    sparks: Vec<ParticleSim>,
+    fireworks: fireworks_render::State,
     confetti_was_active: bool,
-    spark_was_active: bool,
     co2_was_active: bool,
 
     flare_collapsed: bool,
@@ -502,15 +505,8 @@ impl Default for RigState {
                     ..default()
                 })
                 .collect(),
-            sparks: (0..300)
-                .map(|i| ParticleSim {
-                    phase: i as f32 * 0.53,
-                    max_life: 1.0,
-                    ..default()
-                })
-                .collect(),
+            fireworks: fireworks_render::State::default(),
             confetti_was_active: false,
-            spark_was_active: false,
             co2_was_active: false,
 
             flare_collapsed: true,
@@ -963,17 +959,6 @@ fn tile_rect(tile: usize) -> [f32; 4] {
     let b = tile_uv(tile, 1.0, 1.0);
     [a[0], a[1], b[0], b[1]]
 }
-const OCTA_DIRS: [[f32; 3]; 6] = [
-    [1.0, 0.0, 0.0],
-    [-1.0, 0.0, 0.0],
-    [0.0, 1.0, 0.0],
-    [0.0, -1.0, 0.0],
-    [0.0, 0.0, 1.0],
-    [0.0, 0.0, -1.0],
-];
-const OCTA_IDX: [u32; 24] = [
-    2, 4, 0, 2, 1, 4, 2, 5, 1, 2, 0, 5, 3, 0, 4, 3, 4, 1, 3, 1, 5, 3, 5, 0,
-];
 fn write_quad(
     pos: &mut [[f32; 3]],
     color: &mut [[f32; 4]],
@@ -1388,36 +1373,7 @@ fn spawn_light_rig(
         Visibility::default(),
         NoFrustumCulling,
     ));
-    let spark_mesh = {
-        let mut soup = Soup::default();
-        for i in 0..300 {
-            let base = (i * 6) as u32;
-            let e = emissive(confetti_colors[i % 4], 3.5);
-            for _ in 0..6 {
-                soup.pos.push([0.0, -10.0, 0.0]);
-                soup.color.push([e.red, e.green, e.blue, 1.0]);
-            }
-            soup.idx.extend(OCTA_IDX.iter().map(|&j| base + j));
-        }
-        meshes.add(soup.finish(false, false, true))
-    };
-    rig.spark_mesh = Some(spark_mesh.clone());
-    let spark_mat = materials.add(StandardMaterial {
-        base_color: Color::linear_rgba(1.0, 1.0, 1.0, 1.0),
-        unlit: true,
-        fog_enabled: false,
-        ..default()
-    });
-    commands.spawn((
-        DynMesh {
-            mesh: spark_mesh.clone(),
-        },
-        Mesh3d(spark_mesh),
-        MeshMaterial3d(spark_mat),
-        Transform::default(),
-        Visibility::default(),
-        NoFrustumCulling,
-    ));
+    rig.spark_mesh = Some(fireworks_render::spawn(&mut commands, &mut meshes, &mut materials, &mut images));
 }
 const CO2_X: [f32; 8] = [-28.0, -21.0, -14.0, -7.0, 7.0, 14.0, 21.0, 28.0];
 const FLAME_JETS: [(Vec3, Vec3, f32); 6] = [
@@ -1731,7 +1687,7 @@ fn light_director(
         show.flame_cooldown_until_beat = music.beat_total + 16.0;
         if energy > 0.68 && now > show.firework_cooldown_until {
             show.pending_fireworks = true;
-            show.firework_cooldown_until = now + 10.0;
+            show.firework_cooldown_until = now + 24.0 + (direction.drop_id % 3) as f32 * 4.0;
         }
         if now > show.strobe_cooldown_until {
             show.strobe_until_beat = music.beat_total + 4.0;
@@ -1789,6 +1745,16 @@ fn light_director(
     {
         show.co2_until_beat = music.beat_total + 2.0;
         show.co2_cooldown_until_beat = music.beat_total + 24.0;
+        // A sustained euphoric phrase can receive a sky accent, but never a
+        // false/missed drop or a routine four-beat repetition.
+        if energy >= 0.88 && show.smooth_energy >= 0.82
+            && direction.phrase_id.rem_euclid(4) == 2
+            && now > show.firework_cooldown_until
+        {
+            show.pending_fireworks = true;
+            show.firework_cooldown_until = now + 32.0;
+        }
+
         if energy > 0.90 && music.beat_total > show.flame_cooldown_until_beat {
             show.flame_until_beat = music.beat_total + 1.25;
             show.flame_cooldown_until_beat = music.beat_total + 32.0;
@@ -3000,6 +2966,7 @@ fn fx_particles(
     mut rig: ResMut<RigState>,
     mut meshes: ResMut<Assets<Mesh>>,
     mut flame_lights: Query<(&FlameLight, &mut PointLight)>,
+    mut sky_fx: Query<&mut Visibility, With<fireworks_render::FireworksVisual>>,
 ) {
     let dt = time.delta_secs().min(0.05);
     let t = time.elapsed_secs();
@@ -3115,32 +3082,13 @@ fn fx_particles(
             );
         }
     }
-    if show.pending_fireworks {
-        show.pending_fireworks = false;
-        let centers = [
-            Vec3::new(-30.0, 42.0, -66.0),
-            Vec3::new(0.0, 50.0, -72.0),
-            Vec3::new(30.0, 42.0, -66.0),
-        ];
-        let mut ci = 0usize;
-        for p in rig.sparks.iter_mut() {
-            if p.life > 0.0 {
-                continue;
-            }
-            let center = centers[ci % 3];
-            ci += 1;
-            let th = show.range(0.0, PI * 2.0);
-            let ph = show.range(-1.0, 1.0).acos();
-            let speed = show.range(5.5, 11.5);
-            p.vel = Vec3::new(
-                ph.sin() * th.cos() * speed,
-                ph.cos() * speed,
-                ph.sin() * th.sin() * speed * 0.5,
-            );
-            p.pos = center;
-            p.max_life = show.range(1.6, 2.6);
-            p.life = p.max_life;
-        }
+    // Real, uninterrupted high-energy cues can start a sky chapter.
+    // The rendered flight and burst evolve independently of subsequent beats.
+    let cue = std::mem::take(&mut show.pending_fireworks);
+    if let Some(handle) = rig.spark_mesh.clone() {
+        let active = rig.fireworks.render(&mut meshes, &handle, show.cam_pos, &music, cue, dt);
+        let desired = if active { Visibility::Visible } else { Visibility::Hidden };
+        for mut v in &mut sky_fx { if *v != desired { *v = desired; } }
     }
     let mut confetti_active = false;
     for p in rig.confetti.iter_mut() {
@@ -3208,47 +3156,6 @@ fn fx_particles(
             }
         }
         rig.confetti_was_active = confetti_active;
-    }
-    let mut spark_active = false;
-    for p in rig.sparks.iter_mut() {
-        if p.life <= 0.0 {
-            continue;
-        }
-        p.life -= dt;
-        if p.life <= 0.0 {
-            p.pos.y = -10.0;
-            continue;
-        }
-        spark_active = true;
-        p.vel.y -= 6.5 * dt;
-        p.vel *= 1.0 - dt * 0.9;
-        p.pos += p.vel * dt;
-    }
-    if spark_active || rig.spark_was_active {
-        if let Some(handle) = rig.spark_mesh.clone() {
-            if let Some(mut mesh) = meshes.get_mut(&handle) {
-                if let Some(VertexAttributeValues::Float32x3(pos)) =
-                    mesh.attribute_mut(Mesh::ATTRIBUTE_POSITION)
-                {
-                    for (i, p) in rig.sparks.iter().enumerate() {
-                        let base = i * 6;
-                        if p.life <= 0.0 {
-                            for j in 0..6 {
-                                pos[base + j] = [0.0, -10.0, 0.0];
-                            }
-                            continue;
-                        }
-                        let s = (p.life / p.max_life).clamp(0.0, 1.0);
-                        let r = 0.14 * (0.35 + 0.65 * s);
-                        for (j, d) in OCTA_DIRS.iter().enumerate() {
-                            pos[base + j] =
-                                [p.pos.x + d[0] * r, p.pos.y + d[1] * r, p.pos.z + d[2] * r];
-                        }
-                    }
-                }
-            }
-        }
-        rig.spark_was_active = spark_active;
     }
     let qa_co2 = crate::qa_value("co2").as_deref() == Some("1");
     let co2_left = show.co2_until_beat - music.beat_total;
