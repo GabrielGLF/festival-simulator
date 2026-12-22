@@ -10,6 +10,7 @@ const PORT_Z: [f32; 3] = [-0.58, 0.0, 0.58];
 const LASER_Y: f32 = 0.68;
 const WASH_Y: f32 = -1.12;
 const BLADE_Y: f32 = -2.35;
+const GROUND_Y: f32 = 1.72;
 
 pub(super) fn laser_port(side: f32, station: usize, lens: usize) -> Vec3 {
     port(side, station, LASER_Y, PORT_Z[lens])
@@ -21,6 +22,10 @@ pub(super) fn wash_port(side: f32, station: usize) -> Vec3 {
 
 pub(super) fn blade_port(side: f32) -> Vec3 {
     port(side, 0, BLADE_Y, 0.0)
+}
+
+pub(super) fn ground_port(side: f32, station: usize) -> Vec3 {
+    port(side, station, GROUND_Y - TOWER_HEIGHT[station], 0.0)
 }
 
 fn port(side: f32, station: usize, dy: f32, dz: f32) -> Vec3 {
@@ -162,6 +167,19 @@ fn tower_mesh(h: f32) -> Mesh {
             Vec3::new(0.08, 0.38, 0.56),
             cube,
             WHITE,
+        );
+        // Individual floor aperture; the surrounding truss is still a single mesh.
+        m.box_at(
+            Vec3::new(side * 0.67, GROUND_Y, 0.0),
+            Vec3::new(0.61, 0.52, 0.66),
+            cube,
+            DARK,
+        );
+        m.box_at(
+            Vec3::new(side * 0.93, GROUND_Y, 0.0),
+            Vec3::new(0.08, 0.28, 0.44),
+            cube,
+            COLD,
         );
         if h == TOWER_HEIGHT[0] {
             m.box_at(

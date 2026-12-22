@@ -455,11 +455,15 @@ fn draw_signature(
     field: [f32; 3],
     accent: [f32; 3],
 ) {
-    // Palette stays recognizable through deck EQ changes: core color is
-    // architectural cold light, with warm cross-rails only in the grid.
+    // One center color per motif. Keep the screen as an independent layer
+    // and reserve the biggest changes for musical phrase transitions.
     const CYAN: [f32; 3] = [0.21, 1.52, 2.65];
     const ICE: [f32; 3] = [0.76, 1.56, 2.48];
     const GOLD: [f32; 3] = [2.08, 1.30, 0.38];
+    const GREEN: [f32; 3] = [0.10, 2.55, 0.44];
+    const MINT: [f32; 3] = [0.30, 2.26, 1.06];
+    const VIOLET: [f32; 3] = [1.21, 0.42, 2.32];
+    const UV: [f32; 3] = [0.81, 0.39, 2.34];
     let palette = mix(field, accent, 0.47);
     let violet = (palette[0] * 0.75 + palette[2] - palette[1]).clamp(0.0, 1.0);
     let cool = mix(CYAN, [0.95, 0.88, 2.65], violet * 0.35);
@@ -486,6 +490,21 @@ fn draw_signature(
             for (i, ray) in rays.iter_mut().take(per_side * 2).enumerate() {
                 let side = if i % 2 == 0 { -1.0 } else { 1.0 };
                 let spoke = (i / 2) as f32 / (per_side - 1) as f32;
+                // LSR/CITY: sparse violet comes before a tightly unified green
+                // hit. The outer banks arrive first; the inner spokes catch up.
+                let onset = (1.0 - spoke) * 0.34;
+                let entry = if showcase {
+                    1.0
+                } else {
+                    0.32 + 0.68 * smooth01(0.0, 0.28, motion - onset)
+                };
+                let hit = if showcase {
+                    GREEN
+                } else if energetic {
+                    mix(GREEN, cool, smooth01(1.35, 3.70, motion))
+                } else {
+                    mix(UV, cool, rise * 0.42)
+                };
                 if i / 2 < per_side / 2 {
                     let origin = LASER_POSITIONS[18 + i % 2];
                     let open = if energetic {
@@ -498,8 +517,8 @@ fn draw_signature(
                     *ray = shape(
                         origin,
                         Vec3::new(x, y, 44.0),
-                        cool,
-                        gain * stable * shade * (1.0 - spoke * 0.16),
+                        hit,
+                        gain * stable * shade * entry * (1.0 - spoke * 0.16),
                         0.27,
                         Profile::Rail,
                     );
@@ -512,8 +531,8 @@ fn draw_signature(
                     *ray = shape(
                         origin,
                         Vec3::new(x, y, origin.z + 24.0 + 7.5 * k as f32),
-                        if station == 0 { ICE } else { cool },
-                        gain * stable * shade * 0.77,
+                        hit,
+                        gain * stable * shade * entry * 0.77,
                         0.23,
                         Profile::Rail,
                     );
@@ -576,8 +595,10 @@ fn draw_signature(
             } else {
                 smooth01(8.0, 8.24, motion) * (1.0 - smooth01(10.0, 10.4, motion))
             };
-            // All rails originate on the existing roof rig or a side projector.
-            const LONGITUDINAL: [usize; 6] = [1, 3, 6, 11, 14, 16];
+            // Thunderdome: dual-layer crosshatch at the peak. The straight
+            // forward rails flank the center; the cross layer sits higher
+            // than the screen and starts at four actual projector towers.
+            const LONGITUDINAL: [usize; 6] = [0, 2, 4, 13, 15, 17];
             for (i, ray) in rays.iter_mut().take(12).enumerate() {
                 if i < 6 {
                     let origin = LASER_POSITIONS[LONGITUDINAL[i]];
@@ -596,8 +617,15 @@ fn draw_signature(
                     let origin = laser_towers::laser_port(side, station, j / 2);
                     *ray = shape(
                         origin,
-                        Vec3::new(-side * 37.0, 34.0, origin.z + 6.0 * (j / 2) as f32),
-                        GOLD,
+                        Vec3::new(
+                            -side * 37.0,
+                            30.5 + 2.2 * (j / 2) as f32,
+                            origin.z
+                                + 7.0
+                                    * (1.0 + (j / 2) as f32)
+                                    * if station == 0 { 1.0 } else { -1.0 },
+                        ),
+                        MINT,
                         gain * fade * stable * 0.37,
                         0.23,
                         Profile::Rail,
@@ -608,25 +636,40 @@ fn draw_signature(
         Signature::TowerCross => {
             let age = if showcase { 0.67 } else { motion - 12.0 };
             let envelope = smooth01(0.02, 0.26, age) * (1.0 - smooth01(1.60, 1.98, age));
+            // LASERSHIP: independently gated low ports answer the high gimbal
+            // banks on the opposite diagonal. No sweeping beam detaches.
+            let half = (age * 2.0).floor() as usize;
+            let color = [CYAN, VIOLET, MINT, GOLD];
             for (i, ray) in rays.iter_mut().take(12).enumerate() {
                 let side = if i % 2 == 0 { -1.0 } else { 1.0 };
                 let pair = i / 2;
                 let station = pair % 2;
                 let lens = pair / 2;
+                let low = lens == 2;
                 let f = lens as f32;
-                let origin = laser_towers::laser_port(side, station, lens);
+                let origin = if low {
+                    laser_towers::ground_port(side, station)
+                } else {
+                    laser_towers::laser_port(side, station, lens)
+                };
+                let lead = (station + i % 2 + usize::from(low)) % 2 == half % 2;
+                let rhythm = if showcase || lead { 1.0 } else { 0.26 };
                 let traverse = (-0.62 + 1.24 * smooth01(0.0, 2.0, age)) * 5.2;
                 let end = Vec3::new(
                     -side * (23.0 + 4.1 * f),
-                    26.0 + 4.8 * f,
+                    if low {
+                        31.5 + 2.0 * station as f32
+                    } else {
+                        26.0 + 4.8 * f
+                    },
                     origin.z + 13.0 + 7.0 * f + traverse,
                 );
                 *ray = shape(
                     origin,
                     end,
-                    if station == 0 { cool } else { GOLD },
-                    gain * envelope * stable * (0.46 + 0.13 * kick),
-                    0.255,
+                    color[(station + lens + half) % color.len()],
+                    gain * envelope * stable * rhythm * (0.46 + 0.13 * kick),
+                    if low { 0.205 } else { 0.255 },
                     Profile::Rail,
                 );
             }
@@ -875,7 +918,14 @@ mod tests {
         assert_eq!(crossed.iter().filter(|r| r.strength > 0.0).count(), 12);
         for (i, ray) in crossed.iter().take(12).enumerate() {
             let side = if i % 2 == 0 { -1.0 } else { 1.0 };
-            assert_eq!(ray.origin, laser_towers::laser_port(side, i / 2 % 2, i / 4));
+            let lens = i / 4;
+            let station = i / 2 % 2;
+            let expected = if lens == 2 {
+                laser_towers::ground_port(side, station)
+            } else {
+                laser_towers::laser_port(side, station, lens)
+            };
+            assert_eq!(ray.origin, expected);
             assert!(ray.origin.x * ray.end.x < 0.0 && ray.end.y >= 26.0);
         }
         assert!(draw(Signature::Hold).iter().all(|r| r.strength == 0.0));
