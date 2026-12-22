@@ -30,7 +30,9 @@ jobs:
           fetch-depth: 2
 
       - name: Testar eventos e assentos da plateia LIVE
-        run: node --test tests/*.test.mjs
+        run: |
+          node --test tests/*.test.mjs
+          python3 tests/test_retain_pages_revision.py
 
       # Reutilize somente os binários testados do mesmo código Rust.
       - name: Conferir se a prévia corresponde ao código deste deploy
@@ -115,6 +117,30 @@ jobs:
           grep -q "$GITHUB_SHA/aftermovie_ui.mjs" _site/index.html
           grep -q "$GITHUB_SHA/show3d_webgpu.js" _site/index.html
           ls -lh "_site/$GITHUB_SHA/"
+
+      - name: Preservar a revisão anterior para HTML em cache
+        env:
+          GH_TOKEN: ${{ github.token }}
+        run: |
+          # The previous deployment already passed the Pages job. Download its
+          # short-lived Pages artifact, never rebuild or fetch via public CDN.
+          # If it expired (for example, after a day without updates), keep
+          # the new site working; old cached HTML has had time to expire.
+          if previous="$(gh run list --workflow deploy.yml --branch main --status success --limit 1 --json databaseId,headSha --jq '.[0] | [.databaseId, .headSha] | @tsv')"; then
+            read -r run prior <<< "$previous"
+            if [[ "$run" =~ ^[0-9]+$ && "$prior" =~ ^[0-9a-f]{40}$ && "$prior" != "$GITHUB_SHA" ]]; then
+              old="$RUNNER_TEMP/previous-pages"
+              mkdir -p "$old"
+              if gh run download "$run" --name github-pages --dir "$old" &&
+                 python3 tools/retain_pages_revision.py "$old/artifact.tar" _site "$prior" "$GITHUB_SHA"; then
+                echo "Previous revision retained: $prior"
+              else
+                echo "::warning::Previous Pages artifact unavailable or invalid; publishing current revision only."
+              fi
+            fi
+          else
+            echo "::warning::Unable to look up previous deployment; publishing current revision only."
+          fi
 
       - name: Configurar Pages
         uses: actions/configure-pages@v5
