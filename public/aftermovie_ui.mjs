@@ -1,4 +1,4 @@
-import {clipDuration, confirmedDrop, cueFor, keepMoment} from './aftermovie_moments.mjs';
+import {clipDuration, confirmedDrop, cueFor, keepMoment, canStartMoment, extendForConfirmedDrop, pendingDropCue} from './aftermovie_moments.mjs';
 import {collect, recorderFor, renderAftermovie} from './aftermovie_export.mjs';
 
 const sheet = document.createElement('link');
@@ -32,7 +32,7 @@ const $ = id => box.querySelector('#' + id);
 const text = string => { $('am-status').textContent = string; };
 const toggle = $('am-toggle');
 let capture = null, active = null, job = null, finishing = null, busy = false;
-let moments = [], previous = null, epoch = 0, lastCueAt = -Infinity, startAt, timer = 0;
+let moments = [], previous = null, epoch = 0, lastCueAt = -Infinity, pendingDropAt = -Infinity, startAt, timer = 0;
 let urls = [];
 
 function panel(open) {
@@ -137,24 +137,39 @@ function trackHud() {
   if (!hud) return;
   const now = performance.now();
   try {
+    const live = hud.playing && !hud.silence && !(hud.silence_stage >= 2);
+    const edge = confirmedDrop(hud, previous);
+    if (!live) pendingDropAt = -Infinity;
+    // Mark/extend the in-flight clip before deciding that it has expired.
+    // On a late drop there may be only one HUD sample at exactly the cutoff.
+    if (active && edge && now < active.started + 14000) {
+      active.drop = true;
+      active.end = extendForConfirmedDrop(active.started, active.end, now, hud);
+    } else if (edge) {
+      pendingDropAt = now;
+    }
     if (active && now >= active.end) void finishClip();
-    const cue = cueFor(hud, previous, now - startAt > 12000 && !moments.length);
-    if (!active && !finishing && cue && now - lastCueAt > 15500) {
+    const dueDrop = pendingDropCue(pendingDropAt, now, live);
+    // While MediaRecorder finalizes the last clip, retain a fresh confirmed
+    // edge briefly; do not replay a stale cue after a pause or tab change.
+    const cue = dueDrop ? 'drop' : cueFor(hud, previous, now - startAt > 12000 && !moments.length);
+    if (!active && !finishing && canStartMoment(cue, now - lastCueAt)) {
       lastCueAt = now;
+      pendingDropAt = -Infinity;
       const recorder = recorderFor(capture);
       const finished = collect(recorder);
       finished.catch(() => {});
       recorder.start();
       active = {
         started: now, end: now + clipDuration(hud, cue), recorder, finished, epoch,
-        kind: cue, drop: false, shots: new Set(), startEnergy: Number(hud.energy) || 0,
+        kind: cue, drop: cue === 'drop', shots: new Set(), startEnergy: Number(hud.energy) || 0,
         peak: 0, audio: capture.getAudioTracks().length > 0
       };
       recorder.addEventListener('error', () => void stopCapture('O navegador interrompeu o gravador.'));
     }
     if (active) {
       active.peak = Math.max(active.peak, Number(hud.energy) || 0);
-      active.drop ||= confirmedDrop(hud, previous);
+      active.drop ||= edge;
       if (active.shots.size < 8) {
         const match = /câmera diretor:\s*([^·|\n]+)/i.exec(hud.extra || '');
         if (match) active.shots.add(match[1].trim());
@@ -201,7 +216,7 @@ $('am-start').addEventListener('click', async () => {
         void stopCapture('A aba compartilhada mudou. A captura foi encerrada.');
       }
     });
-    epoch++; moments = []; previous = window.__festivalLastHud || null; lastCueAt = -Infinity;
+    epoch++; moments = []; previous = window.__festivalLastHud || null; lastCueAt = -Infinity; pendingDropAt = -Infinity;
     resetLinks();
     panel(false);
     document.body.classList.add('am-capture');

@@ -13,6 +13,7 @@ import re
 p = argparse.ArgumentParser()
 p.add_argument('--executable', required=True)
 p.add_argument('--output', type=Path, required=True)
+p.add_argument('--late-drop', action='store_true', help='Confirm a real drop inside the cooldown after an expired false buildup.')
 args = p.parse_args()
 repo=Path(__file__).resolve().parents[1]
 browser_dir=args.output
@@ -82,18 +83,28 @@ with sync_playwright() as playwright:
     page.click('#am-start')
     page.wait_for_function("document.body.classList.contains('am-capture')")
     page.evaluate("feed('BUILDUP',false,6,48,'câmera diretor: cabine')")
-    page.wait_for_timeout(700)
+    if args.late_drop:
+        # False forecast, no new cue while the clip finishes (~10.3 s at
+        # 128 BPM). A real confirmation at 11 s is inside the old 15.5 s
+        # lockout, and must still produce a second distinct recording.
+        page.wait_for_timeout(600)
+        page.evaluate("feed('BREAKDOWN',false,null,25,'câmera diretor: cabine')")
+        page.wait_for_timeout(10700)
+    else:
+        page.wait_for_timeout(700)
     page.evaluate("feed('DROP',true,null,95,'câmera diretor: frontal aberto')")
     page.wait_for_timeout(2600)
     page.keyboard.press('Alt+Shift+KeyM')
     page.wait_for_function("document.querySelector('#am-downloads a') !== null")
     assert page.evaluate('__track.readyState') == 'ended'
-    assert page.locator('#am-downloads a').inner_text().find('drop') >= 0
+    links=page.locator('#am-downloads a')
+    assert links.count() == (2 if args.late_drop else 1), links.all_inner_texts()
+    assert 'drop' in links.first.inner_text(), links.all_inner_texts()
     with page.expect_download() as item:
-        page.click('#am-downloads a')
+        links.first.click()
     item.value.save_as(browser_dir/item.value.suggested_filename)
     page.click('#am-export')
-    page.wait_for_function("Array.from(document.querySelectorAll('#am-downloads a')).some(a=>a.textContent==='Baixar aftermovie')", timeout=15000)
+    page.wait_for_function("Array.from(document.querySelectorAll('#am-downloads a')).some(a=>a.textContent==='Baixar aftermovie')", timeout=30000 if args.late_drop else 15000)
     with page.expect_download() as item:
         page.get_by_role('link',name='Baixar aftermovie').click()
     item.value.save_as(browser_dir/item.value.suggested_filename)
