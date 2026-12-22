@@ -4,7 +4,7 @@ set -euo pipefail
 root="$(cd "$(dirname "${BASH_SOURCE[0]}")/.." && pwd)"
 tmp="$(mktemp -d)"
 trap 'rm -f "$tmp"/model-*; rmdir "$tmp"' EXIT
-for model in crowd_lighting crowd_motion show_director firework_canvas led_layout panel; do
+for model in crowd_lighting crowd_motion show_director camera_sky firework_canvas led_layout panel; do
   printf '\n== %s ==\n' "$model"
   printf '#[path="%s/src/%s.rs"] mod %s;\n' "$root" "$model" "$model" \
     | rustc --edition 2021 --test -o "$tmp/model-$model" -
