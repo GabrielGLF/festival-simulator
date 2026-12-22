@@ -94,6 +94,7 @@ fn main() {
     let mut mask=Vec::new();
     let mut pcol=Vec::new();
     let mut pixels=Vec::new();
+    GATE_CHECK
     let mut scratch=ScreenScratch::default();
     for n in 0..SCREEN_PROGRAMS.len() {
         let m=example(n,4);
@@ -150,16 +151,53 @@ fn main() {
     println!("mean over musical cycles {:.3} ms/frame",total/6.0);
 }
 """
+gate_check = """
+    {
+        let mut m=example(0,0);
+        m.drop=false;m.playing=true;m.musical_state="GROOVE".into();
+        m.festival_energy=54.0;m.beat_total=16.0;m.beat_phase=0.0;
+        let mut g=ScreenScratch::default();
+        screen_grid_directed(&m,1.0,primary,accent,128,40,&mut g,Some((16.0,false,false)));
+        let old=g.selection.unwrap();
+        let pixels_before=g.grid.clone();
+        for i in 1..20 {
+            m.beat_total=16.0+i as f32*0.1;m.beat_phase=m.beat_total.fract();
+            m.musical_state=if i%2==0{"GROOVE"}else{"HIGH_ENERGY"}.into();
+            screen_grid_directed(&m,1.0+i as f32*0.05,primary,accent,128,40,&mut g,Some((m.beat_total,false,false)));
+            assert!(g.selection==Some(old),"state chatter should not restart the selected program");
+        }
+        assert!(g.grid!=pixels_before,"holding the program must not freeze animation");
+        m.musical_state="HIGH_ENERGY".into();m.beat_total=18.2;
+        screen_grid_directed(&m,2.2,primary,accent,128,40,&mut g,Some((18.2,false,false)));
+        assert!(g.selection==Some(old));
+        m.beat_total=19.02;
+        screen_grid_directed(&m,2.6,primary,accent,128,40,&mut g,Some((19.02,false,false)));
+        assert!(g.selection.unwrap().family==ScreenFamily::High);
+        m.beat_total=19.11;
+        screen_grid_directed(&m,2.65,primary,accent,128,40,&mut g,Some((19.11,true,false)));
+        assert!(g.selection.unwrap().family==ScreenFamily::Drop);
+        assert!(g.dissolve.is_none(),"confirmed impact must be crisp");
+        m.beat_total=19.2;
+        let impact=g.selection;
+        screen_grid_directed(&m,2.7,primary,accent,128,40,&mut g,Some((19.2,false,true)));
+        assert!(g.selection==impact,"hold must preserve the actual displayed clip");
+        m.resuming_view=true;m.beat_total=48.1;
+        screen_grid_directed(&m,4.0,primary,accent,128,40,&mut g,Some((48.1,false,false)));
+        assert!(g.selection.unwrap().family==ScreenFamily::High);
+        assert!(g.dissolve.is_none());
+        println!("PASS: actual screen painter holds during chatter, animates, quantizes stable transitions, cuts on confirmed drop and resets on resume");
+    }
+""" if "screen_cue_gate::" in body else ""
 drawing = "render_screen_program(n,&ctx,primary,accent,128,40,&mut out,ART&mut pcol,&mut mask);"
 drawing = drawing.replace("ART", "&mut art," if fitted else "")
 with tempfile.TemporaryDirectory() as d:
     tmp = pathlib.Path(d)
-    for f in ("panel.rs", "led_layout.rs", "led_varied.rs"):
+    for f in ("panel.rs", "led_layout.rs", "led_varied.rs") + (("screen_cue_gate.rs",) if "screen_cue_gate::" in body else ()):
         if f == "panel.rs" or fitted:
             (tmp / f).write_text(contents("src/"+f))
-    modules = "mod panel;\n" + ("mod led_layout;mod led_varied;\n" if fitted else "")
+    modules = "mod panel;\n" + ("mod led_layout;mod led_varied;\n" if fitted else "") + ("mod screen_cue_gate;\n" if "screen_cue_gate::" in body else "")
     shim = shim.replace('let mut art=Vec::new();','') if not fitted else shim
     main = main.replace('let mut art=Vec::new();', '') if not fitted else main
-    (tmp / "screen.rs").write_text(shim + modules + support + body + main.replace("DRAW", drawing))
+    (tmp / "screen.rs").write_text(shim + modules + support + body + main.replace("DRAW", drawing).replace("GATE_CHECK",gate_check))
     subprocess.run(["rustc","--edition","2021","-O",str(tmp/"screen.rs"),"-o", str(tmp/"render")],check=True)
     subprocess.run([str(tmp/"render"),str(out),str(args.bench)],check=True)

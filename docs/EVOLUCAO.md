@@ -853,3 +853,45 @@ prioridade SSE, além de ambos builds. PR #30 integrado ao main em
 Candidata visual #26 recomposta com os arquivos exatos do fallback,
 incluindo CI para ambas as regressões de transporte. Rodada 23
 já compilada em 3a3d65c8 (CI 51159302232), ainda requer RTX.
+
+**Rodada 24 publicada 18h12 BRT:** revisão 1fb9027c179b1277878e2f6240fccad205eef974,
+CI de produção 51169219635 aprovado. Oito módulos HTTP 200;
+bloco HTTP/SSE idêntico e imports do polling nos dois renderizadores.
+Candidata integrada 93df5d5d (CI 51169351241) também aprovada.
+
+## Rodada 25 — 22/12/2026, 18h15 BRT — direção VJ com troca de temas musical
+
+**Motivação:** em software VJ profissional como [Resolume Beat Snap](https://resolume.com/support/en/7/clips),
+o início de um clipe pode esperar uma batida, sem atrasar os efeitos
+animados dentro dele. A equipe [Vision Impossible, EDC Quantum Valley](https://vision-impossible.nl/project/edc-las-vegas-2025/)
+combina conteúdo customizado com operação ao vivo. Na nossa implementação,
+a classificação da música podia mudar entre GROOVE e HIGH_ENERGY a cada
+amostra e recomeçar os dissolves antes de terminar; pequenas correções
+de fase também podiam alternar entre os slots adjacentes.
+
+**Mudanças:** um seletor leve separa troca de tema de animação musical.
+Ao pedir mudança ordinária de família, a nova precisa permanecer
+estável até a primeira batida inteira após pelo menos meio beat
+(espera entre 0,5 e 1,5 beats, não aplicada ao kick/LED/laser).
+Oscilações curtas mantêm o tema atual em movimento. As trocas programadas
+de slots de 8/16 beats continuam imediatas; pequenas correções de fase
+para trás não reexibem o slot anterior. Drop confirmado entra na primeira
+atualização, sem dissolve ao mudar para família Drop; hold cancela
+pendência. Pausa, seek, retomada, silêncio e sobreposição TikTok continuam
+com ressincronização limpa. Mantém os 28 temas, conteúdo, dimensões
+e cadência dos efeitos por frequência e microtransientes. Não cria
+entidade, textura, drawcall, material ou repaint adicional; decide
+apenas o tema pintado. Não alterar a intensidade do drop ou silenciar
+o show para mascarar o problema.
+
+**Arquivos:** `src/screen_cue_gate.rs`, `src/main.rs`,
+`tests/test_show_models.sh`, `tools/qa_led_layout.py`,
+`.github/workflows/candidate-check.yml`.
+**Testes:** 101 modelos Rust (6 novos), 31 Node e bootstrap visibilidade
+aprovados. Exercício do pintor extraído do código real: estados alternando
+a cada 0,1 beat não reiniciam o tema, mas pixels continuam animados; mudança
+estável no beat inteiro, drop sem dissolve, hold e resume corretos.
+Comparação de 28 PPM fixos: byte a byte idênticos à revisão anterior.
+Composição CPU média isolada ~0,237–0,249 ms contra ~0,229 ms em execução
+separada (não GPU/FPS, variação de carga); teste do pintor agora no CI.
+Candidata #26, ambos builds e RTX/VirtualDJ pendentes; não publicada.
