@@ -768,3 +768,45 @@ geometria/câmeras na RTX pendentes; não publicada.
 também conferiu que a criação usa as três constantes e a função de
 sincronismo usa os slots; não é captura do feixe real. A candidata
 continua usando o CI de ambos os renderizadores.
+
+**Rodada 22:** CI 51152798193 aprovado em 84712b1f, ambos os builds,
+testes e navegador SSE. Artefato 17588271055. Inspeção dos 36 aparelhos
+e desempenho na RTX pendentes.
+
+## Rodada 23 — 22/12/2026, 17h15 BRT — dois novos emblemas no telão
+
+**Motivação:** Gabriel prefere uma biblioteca de temas e símbolos
+musicais, em vez de uma narrativa fixa com anéis. [Vision Impossible](https://vision-impossible.nl/vjing-live-operating/)
+(EDC e Transmission) cria conteúdos para diferentes estilos, e
+[Disclosure / NOVAK](https://www.novak.uk/our-work/disclosure) demonstra
+o valor de uma silhueta que se reconhece de longe. Como adaptação
+original (sem copiar o logo dos artistas), dois temas visuais novos:
+
+- **Máscara Astral:** máscara geométrica facetada e centralizada, olhos
+  que respondem ao kick, detalhes das faces ligados a médios e barras
+  laterais aos agudos/hi-hats.
+- **Fênix:** pássaro de cobre e âmbar, asas que se abrem com a batida,
+  penas articuladas em camadas e bordas que acendem nos agudos.
+
+Os dois ficam dentro do mesmo retângulo útil do LED, preservando
+a simetria horizontal e a orientação vertical correta. Não substituem
+nem renomeiam os 26 programas anteriores. Máscara em passagens de
+respiro, groove, buildup e drop; fênix em buildup, high e drop.
+Dissolve, paletas globais, luzes, lasers retos, DJ e TikTok preservados.
+Usam a matriz existente de 128×40, mesmo material e textura, sem novo
+mesh, entidade, draw ou upload por quadro. O custo de composição pode
+variar, portanto a RTX continua sendo o gate de publicação.
+
+**Arquivos:** `src/led_varied.rs`, `src/main.rs`,
+`tools/test_led_entrypoint.py`, `tools/test_led_perf.cjs`.
+**Validação:** 95 modelos Rust aprovados (2 novos testes cobrindo ambos
+os símbolos em três tamanhos, quatro instantes, simetria, limites,
+centro visual e resposta de áudio a beat fixo). 26 Node aprovados.
+O extrator do pintor real produziu as 28 imagens: os 26 programas
+anteriores são byte a byte iguais no fixture, os novos foram inspecionados
+e revisados para corrigir a orientação vertical e reforçar as silhuetas.
+Composição de CPU isolada ~0,264 e ~0,281 ms/quadro nos novos temas;
+o conjunto ~0,259 ms/quadro versus ~0,219 ms na rodada anterior em
+execuções consecutivas (variação de máquina, não FPS de render).
+Não é teste de GPU ou VirtualDJ. Incluídos os IDs 26 e 27 nos roteiros
+de inspeção de navegador e RTX. Candidata #26; CI e inspeção real pendentes.

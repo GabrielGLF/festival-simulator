@@ -195,7 +195,7 @@ async function clean(){
   await begin();
   if(mode==="all"||mode==="fit") {
    const hashes=[];
-   for(const program of [9,12,19,20,22,23,24,25]) {
+   for(const program of [9,12,19,20,22,23,24,25,26,27]) {
     await stage("new",{wide:true,program},async(w,audit)=>{
      hashes.push(await snapshot(w,"led-"+program.toString().padStart(2,"0")));
      console.log(JSON.stringify({pass:"fit",program,audit}));
