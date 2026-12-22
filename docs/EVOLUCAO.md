@@ -495,3 +495,36 @@ nenhum código de diagnóstico entrou na produção. Execução física
 pendente porque o computador pessoal está desligado. O roteiro é para
 verificar, não uma alegação antecipada de que as novas versões passaram
 na RTX.
+
+## Rodada 17 — 22/12/2026, 12h45 BRT — reflexo cinematográfico coerente com a câmera
+
+**Motivação:** as câmeras do Freedom Stage de Tomorrowland foram operadas
+pela Epic Cinema com foco na imagem semelhante à visão presencial
+([RED, relato da equipe](https://www.reddigitalcinema.com/beyond-cinema-stories/tomorrowland-multi-cam-live)).
+A documentação de [efeitos ópticos da Unreal Engine](https://dev.epicgames.com/documentation/en-us/unreal-engine/add-post-process-volumes)
+também descreve o flare como reflexo de luz que entra na lente. No festival,
+a intensidade do reflexo era escolhida pela proximidade do raio à câmera,
+independentemente da orientação da lente. Um raio atrás da câmera podia
+aparecer como um risco brilhante na frente, inclusive em movimento FPV.
+
+**Mudanças:** a escolha do único reflexo já existente passa a considerar
+a incidência frontal. A intensidade original é preservada para luz
+diretamente à frente; dissolve suavemente durante a virada de câmera e
+não seleciona luz de trás. Não há replay do reflexo enquanto a música
+se ressincroniza após aba oculta. Preserva a forma, cor, tamanho, limite
+de brilho, seleção por proximidade, efeitos originais do palco, tomadas,
+controles manuais e todas as torres. Não altera os raios visíveis, seus
+movimentos ou sincronização musical; não adiciona malhas, materiais,
+entidades, passes, amostras de textura nem draw calls. Um produto escalar
+e uma interpolação polinomial por candidato ativo; rejeita cedo os de trás.
+
+**Arquivos:** `src/light.rs`, `src/camera_flare.rs`,
+`tests/test_show_models.sh`, `.github/workflows/candidate-optics.yml`.
+
+**Testes/estado:** 76 testes Rust modelos (4 novos: fonte de trás,
+intensidade original frontal, 1000 passos de rotação contínua e prioridade
+da luz frontal), 18 Node aprovados. Build WebGL2 e WebGPU isolado em CI
+pendente; não há medição RTX nem comprovação visual. Candidata separada
+das rodadas 15–16 do [PR #26](https://github.com/GabrielGLF/festival-simulator/pull/26),
+sem publicação automática. Na integração preservar as entradas 15–16
+antes da 17 e unir os modelos de regressão nas duas branches.

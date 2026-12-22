@@ -1,0 +1,45 @@
+name: Festival candidate (no deploy)
+on:
+  push:
+    branches: [feature/continuous-camera-optics]
+permissions:
+  contents: read
+jobs:
+  candidate:
+    runs-on: ubuntu-latest
+    timeout-minutes: 40
+    steps:
+      - uses: actions/checkout@v4
+      - uses: dtolnay/rust-toolchain@stable
+        with:
+          targets: wasm32-unknown-unknown
+      - uses: Swatinem/rust-cache@v2
+        with:
+          key: festival-optics-preview
+      - name: Tests
+        run: |
+          bash tests/test_show_models.sh
+          node --test tests/*.test.mjs
+          cargo test --locked --manifest-path tests/micro-contract/Cargo.toml
+      - name: Build WebGL2 and patched WebGPU, identical to production
+        run: |
+          curl -fsSL https://github.com/wasm-bindgen/wasm-bindgen/releases/download/0.2.130/wasm-bindgen-0.2.130-x86_64-unknown-linux-musl.tar.gz | tar xz
+          root="$PWD"
+          bindgen="$root/wasm-bindgen-0.2.130-x86_64-unknown-linux-musl/wasm-bindgen"
+          cargo build --locked --release --target wasm32-unknown-unknown
+          "$bindgen" --target web --no-typescript --out-dir "$root/site" --out-name show3d "$root/target/wasm32-unknown-unknown/release/show3d.wasm"
+          stage="$RUNNER_TEMP/festival-webgpu-stage"
+          python3 tools/prepare_wgpu_web_cache.py --stage "$stage" --cache-limits --reuse-materials --direct-uniforms
+          (
+            cd "$stage"
+            CARGO_TARGET_DIR="$root/target" CARGO_PROFILE_RELEASE_CODEGEN_UNITS=16 cargo build --locked --release --target wasm32-unknown-unknown --features webgpu,fast_material_data
+          )
+          "$bindgen" --target web --no-typescript --out-dir "$root/site" --out-name show3d_webgpu "$root/target/wasm32-unknown-unknown/release/show3d.wasm"
+          cp index.html "$root/site/"
+          cp -R public "$root/site/"
+          printf '%s\n' "$GITHUB_SHA" > "$root/site/revision.txt"
+      - uses: actions/upload-artifact@v4
+        with:
+          name: festival-optics-candidate
+          path: site/
+          retention-days: 7
