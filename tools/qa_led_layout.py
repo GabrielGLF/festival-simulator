@@ -128,7 +128,7 @@ fn main() {
         m.playing=mode!=5;
         m.drop=mode==4;
         m.musical_state=state.into();m.festival_energy=energy;
-        let mut seen=[false;24];
+        let mut seen=[false;SCREEN_PROGRAMS.len()];
         let started=std::time::Instant::now();
         for j in 0..360 {
             m.beat_total=j as f32*0.51;

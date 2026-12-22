@@ -11,6 +11,7 @@ pub(super) enum Passage { Quiet, Breakdown, Groove, Build, High, Drop }
 pub(super) struct Cue {
     pub passage: Passage,
     pub energy: f32,
+    pub vocal: f32,
     pub beat: f32,
     pub beats_to_drop: Option<f32>,
     pub drop_edge: bool,
@@ -23,10 +24,12 @@ pub(super) struct Pose {
     pub sway: f32,
     pub arms: f32,
     pub response: f32,
+    pub chorus: f32,
 }
 
 pub(super) struct Floor {
     heat: f32,
+    vocal_heat: f32,
     anticipation: f32,
     wave_age: f32,
     lead_side: usize,
@@ -35,7 +38,7 @@ pub(super) struct Floor {
 
 impl Default for Floor {
     fn default() -> Self {
-        Self { heat: 0.0, anticipation: 0.0, wave_age: 9.0, lead_side: 0, gesture: [0.0; SECTORS] }
+        Self { heat: 0.0, vocal_heat:0.0, anticipation: 0.0, wave_age: 9.0, lead_side: 0, gesture: [0.0; SECTORS] }
     }
 }
 
@@ -86,6 +89,17 @@ impl Floor {
         };
         follow(&mut self.heat, intensity, dt, 3.6, if quiet { 3.8 } else { 1.55 });
 
+        // A sung breakdown can lift hands without a kick or drop.
+        // Use a slow envelope on the existing approximate vocal signal;
+        // this is a gesture, not recognition of lyrics or a new cue.
+        let vocal_passage=matches!(cue.passage,Passage::Breakdown|Passage::Groove) && !cue.reset;
+        if quiet||cue.reset{self.vocal_heat=0.0;}
+        else {
+            let target=if vocal_passage{ramp(0.48,0.84,cue.vocal.clamp(0.0,1.0))}else{0.0};
+            follow(&mut self.vocal_heat,target,dt,2.6,2.2);
+        }
+        let vocal=if vocal_passage{self.vocal_heat}else{0.0};
+
         let anticipation = if matches!(cue.passage, Passage::Build | Passage::Groove | Passage::High) && !cue.reset {
             let progress = cue.beats_to_drop
                 .filter(|&beats| (0.0..=8.0).contains(&beats))
@@ -116,18 +130,30 @@ impl Floor {
             let hop_gain = if quiet { 0.0 } else { ramp(0.32, 0.90, self.heat) * 0.29 * style };
             let anticipation = ramp(0.10 + 0.11 * row + 0.065 * side, 0.88 + 0.02 * row, self.anticipation);
             let groove = if quiet { 0.0 } else { 0.08 + 0.57 * self.heat * style };
-            let hands = (groove + anticipation * 0.74 + wave * 0.66).min(1.0);
+            // Wider depth response and gentle alternate-side motion,
+            // rather than every person lifting an arm at exactly one beat.
+            let chorus=(0.26+0.20*style)*vocal
+                *(0.78+0.22*(cue.beat*TAU*0.125-phase*TAU).sin().abs());
+            let hands = (groove + anticipation * 0.74 + wave * 0.66 + chorus).min(1.0);
             follow(&mut self.gesture[i], hands, dt, 11.0, if quiet { 5.0 } else { 3.1 });
             let lateral = (cue.beat * (0.235 + side * 0.019) * TAU + phase * TAU).sin();
             let idle = (now * (1.2 + row * 0.13) + phase * TAU).sin();
             Pose {
                 jump: hop * hop_gain + wave * (0.19 + 0.045 * style) + idle * 0.014,
-                sway: lateral * if quiet { 0.0 } else { 0.022 + self.heat * 0.104 } + idle * 0.014,
+                sway: lateral * if quiet { 0.0 } else { 0.022 + self.heat * 0.104 + 0.033*vocal*style } + idle * 0.014,
                 arms: self.gesture[i],
                 response: wave,
+                chorus,
             }
         })
     }
+}
+
+// The screen of a phone stays neutral and does not strobe. An audible
+// vocal gesture raises its existing alpha slightly in the same sector.
+pub(super) fn phone_gain(base:f32,held:f32,drift:f32,response:f32,chorus:f32)->f32 {
+    (base*(0.82+0.12*held+0.055*drift+0.08*response
+        +0.28*chorus.clamp(0.0,0.46))).clamp(0.0,1.0)
 }
 
 #[cfg(test)]
@@ -135,7 +161,7 @@ mod tests {
     use super::*;
     const STEP: f32 = 1.0 / 60.0;
     fn cue(passage: Passage) -> Cue {
-        Cue { passage, energy: 0.75, beat: 0.0, beats_to_drop: None, drop_edge: false, reset: false }
+        Cue { passage, energy: 0.75, vocal:0.0, beat: 0.0, beats_to_drop: None, drop_edge: false, reset: false }
     }
     #[test]
     fn spatial_bands_keep_same_side_and_feather_boundaries() {
@@ -213,5 +239,51 @@ mod tests {
         let p = f.update(STEP, 0.0, Cue { reset: true, drop_edge: true, ..cue(Passage::Drop) });
         assert!(p.iter().all(|p| p.response == 0.0));
         assert_eq!(f.wave_age, 9.0);
+    }
+
+    #[test] fn vocal_breakdown_lifts_hands_without_a_fake_drop() {
+        let mut quiet_vocal=Floor::default();let mut chorus=Floor::default();
+        let base=cue(Passage::Breakdown);
+        let mut p=[Pose::default();SECTORS];let mut q=p;
+        for n in 0..240{
+            let b=Cue{beat:n as f32*STEP*2.0,..base};
+            p=quiet_vocal.update(STEP,n as f32*STEP,b);
+            q=chorus.update(STEP,n as f32*STEP,Cue{vocal:0.95,..b});
+        }
+        assert!(q[0].arms>p[0].arms+0.22);
+        for i in 0..SECTORS {
+            assert_eq!(q[i].jump,p[i].jump);
+            assert_eq!(q[i].response,0.0);
+        }
+        for n in 0..180 {
+            q=chorus.update(STEP,n as f32*STEP+4.0,Cue{passage:Passage::Quiet,vocal:1.0,..base});
+        }
+        assert!(q.iter().all(|p|p.arms<0.02&&p.response==0.0));
+        assert_eq!(chorus.vocal_heat,0.0);
+    }
+    #[test] fn vocals_do_not_override_drop_or_buildup(){
+        for passage in [Passage::Build,Passage::Drop,Passage::High] {
+            let mut a=Floor::default();let mut b=Floor::default();
+            for n in 0..180{
+                let c=Cue{beat:n as f32*STEP*2.0,..cue(passage)};
+                let x=a.update(STEP,n as f32*STEP,c);
+                let y=b.update(STEP,n as f32*STEP,Cue{vocal:1.0,..c});
+                for i in 0..SECTORS{assert_eq!(x[i].arms,y[i].arms);assert_eq!(x[i].sway,y[i].sway);}
+            }
+        }
+    }
+
+    #[test] fn phones_keep_original_gain_outside_chorus() {
+        for held in [-1.,0.,1.] {
+            for drift in [-1.,0.,1.] {
+                let before=(0.68f32*(0.82+0.12*held+0.055*drift+0.08*0.35)).clamp(0.,1.);
+                assert_eq!(phone_gain(0.68,held,drift,0.35,0.),before);
+            }
+        }
+        assert_eq!(phone_gain(0.0,0.2,0.3,0.8,0.46),0.0);
+        let normal=phone_gain(0.68,0.0,0.0,0.0,0.0);
+        let peak=phone_gain(0.68,0.0,0.0,0.0,0.46);
+        assert!(peak>normal&&peak-normal<0.09);
+        assert_eq!(phone_gain(1.0,1.0,1.0,1.0,1.0),1.0);
     }
 }

@@ -164,7 +164,8 @@ para a mesma publicação, sem perder o registro individual.
 
 **Rastreabilidade das rodadas 3 e 4:** PR #23, candidata exata
 eec8b01c469f53791d91fd0e6d1ba279edf00ccc, mesclado às 02h39 BRT em
-cddbb4665b171fe13c65877d422a55529c7e9723, run 50982986421 aguardando deploy.
+cddbb4665b171fe13c65877d422a55529c7e9723, run 50982986421 concluído.
+Publicado e verificado às 02h48 BRT (HTML e seis arquivos públicos HTTP 200).
 
 ## Rodada 5 — 22/12/2026, 02h33 BRT — eco musical nos LEDs da arquitetura
 
@@ -233,3 +234,264 @@ check WebGL2 e smoke com BUILDUP em beat 0,05 no Chrome SwiftShader passaram
 Trata-se de um caso de limite confirmado por cálculo e regressão; não atribui
 a ele bugs visuais sem reproduzi-los. A nuvem não serve como medição de FPS
 nem comprovação visual mantida em GPU pessoal.
+
+
+**Rastreabilidade das rodadas 5 e 6:** PR #24 candidato
+319eea74f87a391fee33c3d53b3866d1a76ea194, mesclado em
+2619db8ce475e30404fd4aa23ff56d5a583bf27a às 02h48 BRT. Run 50984284019:
+modelos e novo contrato de áudio no CI aprovados, build/deploy em andamento.
+
+## Rodada 7 — 22/12/2026, 02h37 BRT — atmosfera do céu integrada à narrativa musical
+
+**Motivação:** o cenário já tem três auroras em movimento e nebulosas, mas as
+auroras permaneciam independentes do clima musical. A produção virtual de
+[Lightning in a Bottle](https://chauvetprofessional.com/news/heather-shaw-liberating-vision/)
+explorou paisagens imersivas com luzes reativas; a entrevista
+[Going Beyond the Stage](https://chauvetprofessional.com/news/going-beyond-the-stage/)
+distingue a iluminação ambiente como apoio, sem tomar a frente do palco.
+A direção de [Gem and Jam](https://chauvetprofessional.com/news/cody-lisle-makes-gem-and-jam-festival-stage-glow-with-chauvet/)
+explora superfícies de brilho difuso e cor. Princípios adaptados ao tema cósmico
+do festival original.
+
+**Mudanças:** três auroras já existentes ganham uma modulação lenta de
+intensidade e uma mistura discreta com a paleta de acento do show. Breakdown
+favorece profundidade azul; buildup ganha corpo gradualmente junto da energia;
+drop deixa a dianteira óptica para lasers e fogos; silêncio/falso drop usa
+ambiente mais escuro e frio. Sem pulsar o céu inteiro a cada kick. Mantém as
+três famílias de cor originais, os mesmos movimentos, texturas, geometria,
+materiais e passe. A modulação é incorporada ao loop de atualização
+de emissivos que já existia; não adiciona nenhuma atualização de material nem
+afeta o restante da cenografia. Cinco testes para limites, contraste dos
+capítulos, silêncio, estabilidade e identidade das cores.
+
+**Arquivos:** `src/scenery.rs`, `src/sky_mood.rs`,
+`tests/test_show_models.sh`, `docs/EVOLUCAO.md`.
+
+**Testes e estado:** 56 modelos Rust, release WebGPU e check WebGL2 passaram.
+Inicialização de palco completo com o lote 7/8 em fixture de fogos/DROP na
+nuvem (SwiftShader) passou, mantendo ausência de raios curvos e HUD/frontal
+aberto. Intensidade visual da aurora deve ser refinada com a GPU real,
+não com screenshots de software.
+
+## Rodada 8 — 22/12/2026, 02h38 BRT — rastros de fumaça residual dos fogos
+
+**Motivação:** o efeito de fogos já tem seis desenhos, rastros e brilhos;
+os dois slots reservados de fumaça usavam o mesmo halo radial dos pontos
+luminosos. A fumaça não tem por que parecer um círculo regular. Referências
+visuais: [Tomorrowland Mainstage 2024 – Fireworks](https://store.tomorrowland.com/en-int/collections/wall-art/products/mainstage-2024-fireworks)
+e [galeria EDC 2018](https://www.insomniac.com/photos/2018-05-18-19-20-edc-las-vegas/75470/).
+O trabalho trata somente da aparência digital já presente na cena.
+
+**Mudanças:** textura de alpha própria para as duas fumaças residuais de cada
+capítulo, com múltiplos lóbulos irregulares, textura procedural suave e
+borda completamente transparente. Os primeiros instantes recebem um reflexo
+sutil da cor do respectivo estouro e depois retornam ao cinza quente discreto.
+Mantém os tiles anteriores de centelha e rastro com os mesmos 64×64 texels e
+a mesma função original, sem mudar trama, cores das estrelas ou coreografia.
+Atlas passa de 128×64 para 192×64 RGBA8, aumento de 16 KiB no nível base
+(com mesma única amostra), sem nova textura/material, malha, partícula,
+slot, entidade ou draw call. A textura é gerada só na inicialização.
+Três regressões de intervalos UV, transparência/bordas e irregularidade.
+
+**Arquivos:** `src/firework_smoke.rs`, `src/fireworks_render.rs`,
+`src/firework_canvas.rs`, `tests/test_show_models.sh`, `docs/EVOLUCAO.md`.
+
+**Testes e estado:** 59 modelos Rust, release WebGPU e check WebGL2 passaram.
+O mapa de alpha foi gerado isoladamente e inspecionado lado a lado com o halo
+anterior; foi refinado uma segunda vez para uma silhueta nebulosa e não
+geométrica. Candidata completa 7/8 carregou no Chrome SwiftShader em fixture
+de crisântemos e DROP, HUD frontal aberto, 2 lasers base, 16 acentos,
+4 washes, 0 curvas. Sem alegar render visual real na GPU de software.
+A aparência da composição em câmera real deve ser revisada na RTX.
+
+## Rodada 9 — 22/12/2026, 02h41 BRT — dois novos programas de símbolos no telão
+
+**Motivação:** Gabriel prefere símbolos e animações variadas, sem uma história
+literal imposta ou elementos deslocados. A produção de
+[Hardwell Symphonic](https://www.robe.cz/news/robe-gets-symphonic-for-hardwell)
+usa composições geométricas com contornos em pixels; o
+[Yuma Tent em Coachella](https://chauvetprofessional.com/news/chauvet-professional-helps-steve-lieberman-create-club-atmosphere-at-coachellas-yuma-tent/)
+privilegia contraste e padrões legíveis. As artes abaixo são originais e não
+reproduzem símbolos, logos ou ativos desses eventos.
+
+**Mudanças:** SIGILO (emblema geométrico monumental central, asas ópticas,
+recortes e contornos que respiram com a música) e ALFABETO ORBITAL (cinco
+glifos grandes em composição simétrica, animação alternada nos grupos de
+kick, médios e agudos/hi-hats) elevam o catálogo de 24 para 26 programas.
+Os 24 originais e seus identificadores permanecem; as novas opções entram
+nas famílias musicais conforme o caráter do desenho, sem alterar o motor de
+troca/transição, duração dos planos, centro do retângulo seguro, LED expandido
+ou overlays micro/TikTok. Sem texturas, vídeos, sprites, materiais ou
+render passes extras; cada quadro pinta uma das opções no grid existente.
+Regressões de simetria, limites de brilho, preenchimento e animação; o
+verificador de layout agora dimensiona sua lista pelo número de programas.
+
+**Arquivos:** `src/led_varied.rs`, `src/main.rs`, `tools/qa_led_layout.py`,
+`tests/test_show_models.sh`, `docs/EVOLUCAO.md`.
+
+**Testes e estado:** 61 modelos Rust passaram. Ambos os mapas LED 768×240
+gerados pelo compositor real foram visualmente inspecionados; o SIGILO foi
+redesenhado para um glifo em X com recorte (mais distinto do losango)
+e o ALFABETO passou de sete formas parcialmente recortadas para cinco
+inteiras. Medição isolada de composição CPU na nuvem: SIGILO 0,228 ms/quadro,
+ALFABETO ORBITAL 0,195 ms/quadro, média das famílias 0,218 ms/quadro.
+Comparação adicional em duas execuções consecutivas (mesmo ambiente e 50
+iterações por programa): 24 programas anteriores, média das famílias 0,218
+ms/quadro; 26 programas, 0,224 ms/quadro. Diferença 0,006 ms/quadro na
+composição isolada, não é FPS do jogo. Release WebGPU e check WebGL2 passaram.
+Qualidade ao vivo e desempenho na RTX ainda precisam de inspeção.
+
+## Rodada 10 — 22/12/2026, 02h42 BRT — atrações com movimento natural
+
+**Motivação:** nos brinquedos, a intensidade musical multiplicava a velocidade
+da roda e o avanço do trem (inclusive uma redução grande no silêncio), por
+isso a trajetória do trem podia parecer em câmera lenta durante uma pausa.
+O [EDC Las Vegas](https://www.insomniac.com/magazine/magic-moments-of-edc-las-vegas/)
+apresenta a roda como vista panorâmica e momento de pausa em relação à pista;
+o [EDC Orlando](https://www.insomniac.com/magazine/a-beginners-guide-to-edc-orlando-2016/)
+apresenta brinquedos como experiências independentes da apresentação musical.
+
+**Mudanças:** a roda segue seu relógio mecânico original em rotação constante;
+o carrinho segue a velocidade já calculada pela subida/descida/tração no
+trilho virtual, sem mudar de marcha por causa do kick. A energia e o silêncio
+continuam comandando as luzes decorativas através dos mesmos dois materiais
+compartilhados, com intensidade suave e limitada. Não altera posição, forma,
+trilhagem, velocidade básica ou quantidade das atrações, nem adiciona malhas,
+luzes, passes ou draws. Três regressões de relógio independente de FPS,
+avanço pela velocidade e resposta das luzes.
+
+**Arquivos:** `src/park.rs`, `src/midway_motion.rs`,
+`tests/test_show_models.sh`, `docs/EVOLUCAO.md`.
+
+**Testes e estado:** 64 modelos Rust e 18 testes Node aprovados. Os 13 testes
+do contrato de áudio (5 repetidos) também passaram com os fixtures PCM.
+Release WebGPU e check WebGL2 passaram no conjunto final; smoke do palco
+completo em fixture DROP + crisântemos + SIGILO (programa 24) no Chrome
+SwiftShader confirmou entrada e HUD: frontal aberto, 2 lasers base, 16
+acentos, 4 washes, 0 curvas, sem erro fatal. Isso não é medição RTX nem
+visual com música real. O efeito é puramente visual/virtual; inspeção final
+na GPU pessoal ainda pendente.
+
+**Rastreabilidade das rodadas 7–10:** candidata de QA acumulada na branch
+`feature/continuous-immersive-candidate` (código inicialmente verificado em
+3403e5f39adebb916bdccde4ccefa68e69ccce29), sem merge enquanto os lotes
+anteriores publicam. Alterações visuais precisam de revisão final; a
+composição e os contratos foram testados como descrito.
+
+## Rodada 11 — 22/12/2026, 02h48 BRT — plateia reage a partes vocais
+
+**Motivação:** numa pausa melódica de um show real, a multidão pode levantar
+as mãos cantando, mesmo sem kick forte. A cobertura de
+[EDC Mexico](https://www.insomniac.com/magazine/48-hours-at-edc-mexico/)
+relata momentos coletivos desse tipo e o produtor de trance
+[Dennis Sheperd](https://www.insomniac.com/music/track-of-the-day-dennis-sheperd-summer/)
+descreve a participação vocal da plateia durante breakdowns.
+
+**Mudanças:** um envelope lento do sinal aproximado de vocal do Bridge
+eleva os braços e acrescenta suave balanço nas oito regiões já animadas
+durante breakdown/groove, alternando intensidades para não parecer uma
+multidão mecânica. Não inventa um drop, salto, fala ou áudio de plateia;
+não interpreta letras. Variação inexistente em silêncio, retorno de aba,
+falso drop, buildup e impacto (esses momentos preservam a coreografia
+anterior). Usa os mesmos oito valores de movimento e mesmas malhas,
+sem animação individual, material, geometria, textura, draw ou atualização
+por pessoa adicional. Dois testes determinísticos de resposta vocal,
+sem fake-drop e sem substituir os movimentos previstos.
+
+**Arquivos:** `src/crowd_motion.rs`, `src/crowd.rs`, `docs/EVOLUCAO.md`.
+
+**Testes e estado:** 66 modelos Rust passaram; release WebGPU desta rodada
+compilou. As rodadas 11/12 foram testadas juntas em fixtures de breakdown
+com vocal 0 e 0,95 no Chrome SwiftShader; ambas abriram sem travamento/
+erro fatal, mas as capturas foram idênticas por limitação do ambiente de
+software. A reação vocal é validada pelo modelo, não por uma imagem real.
+
+## Rodada 12 — 22/12/2026, 02h49 BRT — resposta de luz dos celulares
+
+**Motivação:** nas apresentações coletivas, como o momento vocal relatado
+no [EDC Mexico](https://www.insomniac.com/magazine/48-hours-at-edc-mexico/),
+a plateia é parte do espetáculo. Os celulares virtuais já se movimentam
+junto da multidão, mas seu brilho não refletia o novo gesto vocal dos setores.
+
+**Mudanças:** mantém as telas de celular discretas, neutras e legíveis,
+ajustando apenas a intensidade dos oito materiais já existentes junto da
+resposta lenta de braços do mesmo setor. A luz levantada durante o canto
+se distribui progressivamente em vez de um flash global. Ganho adicional
+limitado, menor que 0,09 na intensidade de base típica de breakdown,
+sem aumentar a quantidade/tamanho de telas ou alterar ritmo do drop.
+Fora do trecho vocal é exatamente a fórmula anterior; desligado permanece
+apagado. Nenhuma entidade, malha, material, textura, draw ou passe novo.
+Regressão de neutralidade, limite e preservação do brilho original.
+
+**Arquivos:** `src/crowd_motion.rs`, `src/crowd.rs`, `docs/EVOLUCAO.md`.
+
+**Testes e estado:** 67 modelos Rust, release WebGPU e check WebGL2
+passaram; fixtures vocais abriram sem erro fatal. A fórmula sem vocal foi
+comparada exatamente ao ganho anterior e com limites de intensidade.
+A apresentação visual ainda precisa de inspeção na RTX.
+
+## Rodada 13 — 22/12/2026, 02h50 BRT — direção cromática contínua
+
+**Motivação:** o show troca paletas por capítulos de 16 ou 32 beats.
+Quando o estado musical muda entre esses dois grupos, o índice da paleta
+podia saltar instantaneamente mesmo num trecho suave. A direção de
+[Nick Whitehouse](https://chauvetprofessional.com/news/nick-whitehouse-contrasting-light/)
+valoriza a mudança musical intencional, não tudo ao mesmo tempo; a produção
+[Gig on the Beach](https://www.robe.cz/news/gig-on-the-beach) explora as camadas
+de luz e cores de acordo com o clima da música.
+
+**Mudanças:** uma única decisão cromática é calculada no diretor e reutilizada
+pelos lasers, feixes, LEDs e outras superfícies que já recebem FieldColors.
+Mantém as paletas, seus índices e a transição autorada anterior dentro
+do mesmo grupo; apenas atravessar entre 16/32 beats passa a dissolver
+por um beat. Se o drop é confirmado, permite o corte de cor imediatamente.
+Em falso drop, segura a cor e retoma sem salto; ao retornar de aba/seek,
+descarta transição antiga. O filtro do DJ continua aplicado em tempo real
+depois da edição, sem atraso adicional do knob; a troca manual de preset e
+pausa conservam a resposta original. Nenhum material, shader,
+malha, draw call ou luz novo; reduz cálculo duplicado das cores base
+em três sistemas existentes. Cinco regressões de fronteira de capítulo,
+impacto real, falso, seek e preservação da paleta original.
+
+**Arquivos:** `src/light.rs`, `src/color_editor.rs`,
+`tests/test_show_models.sh`, `docs/EVOLUCAO.md`.
+
+**Testes e estado:** 72 modelos Rust, release WebGPU e check WebGL2
+passaram. A candidata completa das rodadas 7–14 também carregou os seis
+fixtures de fogos no Chrome SwiftShader em 640×360; sem erro fatal.
+As capturas de software continuam idênticas e não comprovam a aparência
+do palco. A transição de cor se mantém validada pelo modelo e por compilação;
+calibração real pendente.
+
+## Rodada 14 — 22/12/2026, 02h51 BRT — protocolo de validação visual e desempenho
+
+**Motivação:** a nuvem usa SwiftShader sem RTX; o usuário quer nitidez em
+1080p e 60 FPS reais. Não se deve confundir captura de mapa LED, testes
+de modelo ou HUD com uma inspeção visual e de FPS no hardware dele.
+
+**Mudanças:** o verificador Chromium isolado agora inclui os dois novos
+programas 24/25, captura dos seis estilos de fogos no plano 12 e dois
+enquadramentos de plateia em breakdown (vocal baixo/alto). Pode conferir
+apenas os fogos (`--mode=sky`), plateia (`--mode=crowd`), LED ou desempenho.
+Acrescenta gate opcional `--strict`: exclusivamente WebGPU hardware
+NVIDIA em 1920×1080 nativo; mínimo 58 FPS (tolerância de medição para
+monitor de 60 Hz), p95 máximo 20 ms, raros quadros >50 ms e perda máxima
+de 3% sobre a versão basal comparada. Não habilita redução de resolução
+quando usado em modo estrito. Os JSONs de intervalos e capturas ficam
+locais para inspeção; o teste não instala nada nem mexe no navegador
+principal. Nenhuma alteração ao jogo em produção.
+
+**Arquivo:** `tools/test_led_perf.cjs`.
+
+**Testes e estado:** sintaxe validada em Node e opções de captura
+testadas em Chrome SwiftShader 640×360 (seis estilos de fogos
+e duas cenas de vocal). Todos carregaram; as imagens capturadas eram
+idênticas, portanto não servem de prova visual. O verificador foi
+refinado para comparar hashes das capturas: em hardware exige arquivos
+distintos, em software marca o resultado inconclusivo. A tentativa
+diagnóstica isolada de leitura direta da textura do GPU e um teste
+de injeção de pacotes frescos no browser de software também expiraram;
+nenhum código de diagnóstico entrou na produção. Execução física
+pendente porque o computador pessoal está desligado. O roteiro é para
+verificar, não uma alegação antecipada de que as novas versões passaram
+na RTX.
