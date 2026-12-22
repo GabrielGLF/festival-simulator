@@ -495,3 +495,48 @@ nenhum código de diagnóstico entrou na produção. Execução física
 pendente porque o computador pessoal está desligado. O roteiro é para
 verificar, não uma alegação antecipada de que as novas versões passaram
 na RTX.
+
+## Rodada 18 — 22/12/2026, 13h15 BRT — aftermovie não perde o drop real
+
+**Motivação:** o [aftermovie oficial de Tomorrowland Brasil 2025](https://press.brasil.tomorrowland.com/the-official-tomorrowland-brasil-2025-aftermovie)
+é construído em torno de momentos marcantes do evento. No simulador, uma
+previsão falsa podia abrir um clipe sem impacto e bloquear o drop verdadeiro
+nos 15,5 segundos seguintes. O recorte também podia terminar precisamente
+quando o impacto finalmente chegava. Corrigir a seleção editorial é mais
+importante que adicionar mais efeitos ao vídeo.
+
+**Mudanças:** o drop confirmado pelo diretor pode iniciar gravação mesmo
+dentro do intervalo entre clipes; previsões, picos e viradas continuam
+sujeitos ao intervalo normal. Se o impacto chega no final de um clipe ativo,
+marca-o antes da finalização e estende sua cauda musical sem exceder os
+14 s já permitidos. Se o gravador estiver finalizando um clipe, mantém
+somente o drop fresco por até 750 ms; pausa/silêncio limpa a pendência.
+Preserva o máximo de três clipes, ordem cronológica no vídeo exportado,
+áudio loopback explícito, captura da aba autorizada e 1080p/30 FPS no
+arquivo exportado. Não grava continuamente nem muda o renderizador 3D;
+a lógica nova funciona apenas com a ferramenta de captura ativada.
+
+**Arquivos:** `public/aftermovie_moments.mjs`,
+`public/aftermovie_ui.mjs`, `tests/aftermovie_moments.test.mjs`,
+`tests/test_aftermovie_browser.py`, `.github/workflows/candidate-aftermovie.yml`.
+
+**Testes/estado:** 21 testes Node (3 novos: drop durante cooldown,
+cauda limitada e pendência com expiração) e sintaxe JS/Python aprovados.
+Teste Chromium local bloqueado por binário ausente e CDN de instalação
+HTTP 403. Adicionado cenário de integração em Chromium no CI: falso
+buildup, confirmação real em ~11 s e exportação dos dois trechos;
+o cenário original também roda. Valida dimensões de vídeo e presença
+do áudio sintético com ffprobe. Build isolado WebGL2/WebGPU e teste
+browser pendentes. Não alegar captura de VirtualDJ real. Candidata
+separada de #26 e #27; preservar as entradas 15–17 na integração.
+
+**Verificação 13h45 BRT:** a primeira execução de CI (51106852168)
+aprovou os 72 modelos Rust, os 13 testes de contrato e os 21 Node.
+O Chromium realizou os dois cenários de gravação, com um e dois clipes,
+e exportou `festival-aftermovie.webm` em ambos. A etapa seguinte falhou
+porque o runner não tem o executável ffprobe; os builds foram saltados.
+O verificador usa agora a biblioteca PyAV 19.1.0 apenas no ambiente
+isolado de CI ([wheels oficiais](https://pypi.org/project/av/19.1.0/)),
+decodificando o vídeo, verificando 1920×1080, duração mínima e quadro de
+áudio. Playwright fixado em 1.66.1, a versão comprovada. Nenhuma alteração
+adicional no simulador. Nova execução pendente.

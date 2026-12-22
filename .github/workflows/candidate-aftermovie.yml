@@ -1,0 +1,81 @@
+name: Festival candidate (no deploy)
+on:
+  push:
+    branches: [feature/continuous-aftermovie-retention]
+permissions:
+  contents: read
+jobs:
+  candidate:
+    runs-on: ubuntu-latest
+    timeout-minutes: 40
+    steps:
+      - uses: actions/checkout@v4
+      - uses: dtolnay/rust-toolchain@stable
+        with:
+          targets: wasm32-unknown-unknown
+      - uses: Swatinem/rust-cache@v2
+        with:
+          key: festival-aftermovie-preview
+      - name: Tests
+        run: |
+          bash tests/test_show_models.sh
+          node --test tests/*.test.mjs
+          cargo test --locked --manifest-path tests/micro-contract/Cargo.toml
+      - name: Browser aftermovie integration (synthetic display and audio)
+        run: |
+          python3 -m venv "$RUNNER_TEMP/aftermovie-env"
+          source "$RUNNER_TEMP/aftermovie-env/bin/activate"
+          python3 -m pip install --only-binary=:all: playwright==1.66.1 av==19.1.0
+          browser="$(command -v google-chrome || command -v chromium)"
+          test -n "$browser"
+          python3 tests/test_aftermovie_browser.py --executable "$browser" --output "$RUNNER_TEMP/aftermovie-normal"
+          python3 tests/test_aftermovie_browser.py --executable "$browser" --output "$RUNNER_TEMP/aftermovie-late" --late-drop
+          python3 - <<'PYQA'
+          import os, pathlib, av
+          for name in ("aftermovie-normal", "aftermovie-late"):
+              folder = pathlib.Path(os.environ["RUNNER_TEMP"]) / name
+              file, = folder.glob("festival-aftermovie.*")
+              with av.open(str(file)) as media:
+                  video = media.streams.video[0]
+                  assert (video.width, video.height) == (1920, 1080)
+                  assert len(media.streams.audio) >= 1
+                  first = last = None
+                  frames = 0
+                  for frame in media.decode(video=0):
+                      if frame.pts is None:
+                          continue
+                      t = float(frame.pts * frame.time_base)
+                      if first is None:
+                          first = t
+                      last = t
+                      frames += 1
+                  assert first is not None and last is not None
+                  duration = last - first
+                  assert frames > 30 and duration > (9.0 if name.endswith("late") else 1.8), (frames, duration)
+              with av.open(str(file)) as media:
+                  audio = next(media.decode(audio=0))
+                  assert audio.samples > 0
+              print(name, "1920x1080, decoded audio, frames", frames, "duration", round(duration, 2))
+          PYQA
+      - name: Build WebGL2 and patched WebGPU, identical to production
+        run: |
+          curl -fsSL https://github.com/wasm-bindgen/wasm-bindgen/releases/download/0.2.130/wasm-bindgen-0.2.130-x86_64-unknown-linux-musl.tar.gz | tar xz
+          root="$PWD"
+          bindgen="$root/wasm-bindgen-0.2.130-x86_64-unknown-linux-musl/wasm-bindgen"
+          cargo build --locked --release --target wasm32-unknown-unknown
+          "$bindgen" --target web --no-typescript --out-dir "$root/site" --out-name show3d "$root/target/wasm32-unknown-unknown/release/show3d.wasm"
+          stage="$RUNNER_TEMP/festival-webgpu-stage"
+          python3 tools/prepare_wgpu_web_cache.py --stage "$stage" --cache-limits --reuse-materials --direct-uniforms
+          (
+            cd "$stage"
+            CARGO_TARGET_DIR="$root/target" CARGO_PROFILE_RELEASE_CODEGEN_UNITS=16 cargo build --locked --release --target wasm32-unknown-unknown --features webgpu,fast_material_data
+          )
+          "$bindgen" --target web --no-typescript --out-dir "$root/site" --out-name show3d_webgpu "$root/target/wasm32-unknown-unknown/release/show3d.wasm"
+          cp index.html "$root/site/"
+          cp -R public "$root/site/"
+          printf '%s\n' "$GITHUB_SHA" > "$root/site/revision.txt"
+      - uses: actions/upload-artifact@v4
+        with:
+          name: festival-aftermovie-candidate
+          path: site/
+          retention-days: 7
