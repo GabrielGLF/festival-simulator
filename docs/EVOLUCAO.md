@@ -555,6 +555,58 @@ das rodadas 15–16 do [PR #26](https://github.com/GabrielGLF/festival-simulator
 sem publicação automática. Na integração preservar as entradas 15–16
 antes da 17 e unir os modelos de regressão nas duas branches.
 
+## Rodada 18 — 22/12/2026, 13h15 BRT — aftermovie não perde o drop real
+
+**Motivação:** o [aftermovie oficial de Tomorrowland Brasil 2025](https://press.brasil.tomorrowland.com/the-official-tomorrowland-brasil-2025-aftermovie)
+é construído em torno de momentos marcantes do evento. No simulador, uma
+previsão falsa podia abrir um clipe sem impacto e bloquear o drop verdadeiro
+nos 15,5 segundos seguintes. O recorte também podia terminar precisamente
+quando o impacto finalmente chegava. Corrigir a seleção editorial é mais
+importante que adicionar mais efeitos ao vídeo.
+
+**Mudanças:** o drop confirmado pelo diretor pode iniciar gravação mesmo
+dentro do intervalo entre clipes; previsões, picos e viradas continuam
+sujeitos ao intervalo normal. Se o impacto chega no final de um clipe ativo,
+marca-o antes da finalização e estende sua cauda musical sem exceder os
+14 s já permitidos. Se o gravador estiver finalizando um clipe, mantém
+somente o drop fresco por até 750 ms; pausa/silêncio limpa a pendência.
+Preserva o máximo de três clipes, ordem cronológica no vídeo exportado,
+áudio loopback explícito, captura da aba autorizada e 1080p/30 FPS no
+arquivo exportado. Não grava continuamente nem muda o renderizador 3D;
+a lógica nova funciona apenas com a ferramenta de captura ativada.
+
+**Arquivos:** `public/aftermovie_moments.mjs`,
+`public/aftermovie_ui.mjs`, `tests/aftermovie_moments.test.mjs`,
+`tests/test_aftermovie_browser.py`, `.github/workflows/candidate-aftermovie.yml`.
+
+**Testes/estado:** 21 testes Node (3 novos: drop durante cooldown,
+cauda limitada e pendência com expiração) e sintaxe JS/Python aprovados.
+Teste Chromium local bloqueado por binário ausente e CDN de instalação
+HTTP 403. Adicionado cenário de integração em Chromium no CI: falso
+buildup, confirmação real em ~11 s e exportação dos dois trechos;
+o cenário original também roda. Valida dimensões de vídeo e presença
+do áudio sintético com ffprobe. Build isolado WebGL2/WebGPU e teste
+browser pendentes. Não alegar captura de VirtualDJ real. Candidata
+separada de #26 e #27; preservar as entradas 15–17 na integração.
+
+**Verificação 13h45 BRT:** a primeira execução de CI (51106852168)
+aprovou os 72 modelos Rust, os 13 testes de contrato e os 21 Node.
+O Chromium realizou os dois cenários de gravação, com um e dois clipes,
+e exportou `festival-aftermovie.webm` em ambos. A etapa seguinte falhou
+porque o runner não tem o executável ffprobe; os builds foram saltados.
+O verificador usa agora a biblioteca PyAV 19.1.0 apenas no ambiente
+isolado de CI ([wheels oficiais](https://pypi.org/project/av/19.1.0/)),
+decodificando o vídeo, verificando 1920×1080, duração mínima e quadro de
+áudio. Playwright fixado em 1.66.1, a versão comprovada. Nenhuma alteração
+adicional no simulador. Nova execução pendente.
+
+**Validação concluída 14h45 BRT:** CI 51113478937 aprovado integralmente.
+Chromium confirmou os dois cenários, exportou WebM 1920×1080 e PyAV
+decodificou áudio e vídeo: cenário normal 98 quadros/3,23 s;
+cenário de drop real após previsão falsa 385 quadros/12,85 s.
+WebGPU e WebGL2 aprovados. PR #28 integrado em
+`1be34667190da30c5749f3fe3e4f18142c9f48c2`, publicação em andamento.
+
 ## Rodada 19 — 22/12/2026, 13h45 BRT — validação integrada da cabine e óptica
 
 **Motivação:** uma única sessão na RTX deve testar as melhorias juntas,
@@ -575,7 +627,13 @@ Não acrescenta campos nem custo ao renderizador em produção.
 
 **Testes/estado:** 84 testes Rust modelos, 18 Node e sintaxe do roteiro
 aprovados. Os builds isolados dos PRs #26 e #27 foram aprovados
-(51093321322 e 51099947136). Nova compilação conjunta pendente;
+(51093321322 e 51099947136). Compilação conjunta 51113742222 aprovada;
 prova visual e FPS da RTX/VirtualDJ real ainda pendentes. PR #28
 inclui a rodada 18 independente (captura de aftermovie); manter as entradas
 por ordem após integração, inclusive se ela for publicada primeiro.
+
+**Integração 14h47 BRT:** candidata recomposta sobre a versão que contém
+a correção do aftermovie (rodada 18). Nenhuma modificação adicional de
+renderização. Reexecutar os testes de ambos os componentes, gerar o
+pacote atualizado e validar em uma única sessão RTX antes da publicação
+das rodadas 15–17 e 19.

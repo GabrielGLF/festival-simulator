@@ -41,3 +41,21 @@ export function clipDuration(hud, kind) {
   const pre = kind === 'buildup' ? clamp(hud.countdown ?? hud.beats_to_drop, 0, 7) : 0;
   return clamp((pre + 16) * beat, 6500, 14000);
 }
+
+
+// A false prediction must not consume the opportunity to record an actual
+// drop. Only a director-confirmed edge bypasses the ordinary clip cooldown.
+export function canStartMoment(cue, elapsedSinceStart) {
+  return !!cue && (cue === 'drop' || elapsedSinceStart > 15500);
+}
+
+// A late confirmed impact should have a musical tail rather than ending at
+// the predicted marker. Preserve the same 14-second maximum capture length.
+export function extendForConfirmedDrop(started, end, now, hud) {
+  return Math.max(end, Math.min(started + 14000, now + clipDuration(hud, 'drop')));
+}
+
+export function pendingDropCue(pendingAt, now, playing) {
+  return playing && Number.isFinite(pendingAt) && now - pendingAt >= 0
+    && now - pendingAt <= 750;
+}
