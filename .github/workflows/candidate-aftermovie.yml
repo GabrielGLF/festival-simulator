@@ -25,21 +25,37 @@ jobs:
         run: |
           python3 -m venv "$RUNNER_TEMP/aftermovie-env"
           source "$RUNNER_TEMP/aftermovie-env/bin/activate"
-          python3 -m pip install playwright
+          python3 -m pip install --only-binary=:all: playwright==1.66.1 av==19.1.0
           browser="$(command -v google-chrome || command -v chromium)"
           test -n "$browser"
           python3 tests/test_aftermovie_browser.py --executable "$browser" --output "$RUNNER_TEMP/aftermovie-normal"
           python3 tests/test_aftermovie_browser.py --executable "$browser" --output "$RUNNER_TEMP/aftermovie-late" --late-drop
           python3 - <<'PYQA'
-          import json, os, pathlib, subprocess
+          import os, pathlib, av
           for name in ("aftermovie-normal", "aftermovie-late"):
               folder = pathlib.Path(os.environ["RUNNER_TEMP"]) / name
               file, = folder.glob("festival-aftermovie.*")
-              probe = json.loads(subprocess.check_output(["ffprobe", "-v", "error", "-show_streams", "-of", "json", str(file)]))
-              video = next(s for s in probe["streams"] if s["codec_type"] == "video")
-              assert (video["width"], video["height"]) == (1920, 1080)
-              assert any(s["codec_type"] == "audio" for s in probe["streams"])
-              print(name, video["codec_name"], "1920x1080, audio present")
+              with av.open(str(file)) as media:
+                  video = media.streams.video[0]
+                  assert (video.width, video.height) == (1920, 1080)
+                  assert len(media.streams.audio) >= 1
+                  first = last = None
+                  frames = 0
+                  for frame in media.decode(video=0):
+                      if frame.pts is None:
+                          continue
+                      t = float(frame.pts * frame.time_base)
+                      if first is None:
+                          first = t
+                      last = t
+                      frames += 1
+                  assert first is not None and last is not None
+                  duration = last - first
+                  assert frames > 30 and duration > (9.0 if name.endswith("late") else 1.8), (frames, duration)
+              with av.open(str(file)) as media:
+                  audio = next(media.decode(audio=0))
+                  assert audio.samples > 0
+              print(name, "1920x1080, decoded audio, frames", frames, "duration", round(duration, 2))
           PYQA
       - name: Build WebGL2 and patched WebGPU, identical to production
         run: |

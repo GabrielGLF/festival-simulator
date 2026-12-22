@@ -529,3 +529,14 @@ o cenário original também roda. Valida dimensões de vídeo e presença
 do áudio sintético com ffprobe. Build isolado WebGL2/WebGPU e teste
 browser pendentes. Não alegar captura de VirtualDJ real. Candidata
 separada de #26 e #27; preservar as entradas 15–17 na integração.
+
+**Verificação 13h45 BRT:** a primeira execução de CI (51106852168)
+aprovou os 72 modelos Rust, os 13 testes de contrato e os 21 Node.
+O Chromium realizou os dois cenários de gravação, com um e dois clipes,
+e exportou `festival-aftermovie.webm` em ambos. A etapa seguinte falhou
+porque o runner não tem o executável ffprobe; os builds foram saltados.
+O verificador usa agora a biblioteca PyAV 19.1.0 apenas no ambiente
+isolado de CI ([wheels oficiais](https://pypi.org/project/av/19.1.0/)),
+decodificando o vídeo, verificando 1920×1080, duração mínima e quadro de
+áudio. Playwright fixado em 1.66.1, a versão comprovada. Nenhuma alteração
+adicional no simulador. Nova execução pendente.
