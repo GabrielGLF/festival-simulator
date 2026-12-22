@@ -19,10 +19,11 @@ if args.shots:
 cases = (
     ("buildup-sweep", "buildup", 9.1, 0, None, "l.base > 0 && l.vertical > 0 && l.curve === 0"),
     ("buildup-rise", "buildup", 11.1, 0, None, "l.base > 0 && l.vertical > 0 && l.curve === 0"),
-    ("drop-fan", "drop", 16.2, 0, "fan", "l.base <= 2 && l.sync === 12 && l.curve === 0"),
-    ("drop-canopy", "drop", 21.2, 2, "canopy", "l.sync === 10 && l.curve === 0"),
+    ("drop-fan", "drop", 16.2, 0, "fan", "l.base <= 2 && l.sync === 16 && l.curve === 0"),
+    ("drop-canopy", "drop", 21.2, 2, "canopy", "l.sync === 12 && l.washes === 4 && l.curve === 0"),
     ("drop-grid", "drop", 24.2, 2, "grid", "l.base === 0 && l.sync === 12 && l.curve === 0"),
-    ("drop-arch", "drop", 28.8, 0, "arch", "l.curve === 12 && l.sync === 12"),
+    ("drop-tower-cross", "drop", 28.8, 0, "tower-cross", "l.curve === 0 && l.sync === 12"),
+    ("legacy-arch-is-straight", "drop", 28.8, 0, "arch", "l.curve === 0 && l.sync > 0"),
     ("breakdown-phones", "breakdown", 10.8, 14, None, "l.vertical === 0 && l.curve === 0"),
     ("blackout", "silence", 10.8, 0, None, "l.base === 0 && l.sync === 0 && l.vertical === 0 && l.curve === 0"),
 )
@@ -55,7 +56,7 @@ with sync_playwright() as p:
         assert page.evaluate("window.__festivalBackend") == args.backend
         assert not page.locator("#look-switch").count()
         summary = page.evaluate("window.__festivalLighting")
-        assert summary["base"] <= 30 and summary["sync"] <= 12 and summary["washes"] <= 8, summary
+        assert summary["base"] <= 30 and summary["sync"] <= 16 and summary["washes"] <= 10, summary
         if args.shots:
             page.screenshot(path=args.shots / f"{name}.jpg", type="jpeg", quality=92, timeout=120_000)
         print(name, summary, flush=True)

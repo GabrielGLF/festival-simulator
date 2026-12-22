@@ -2,8 +2,8 @@
 // A baked core and penumbra replace stacked geometry and point particles.
 use super::*;
 
-pub(super) const BEAT_RAY_COUNT: usize = 12;
-pub(super) const WASH_COUNT: usize = 8;
+pub(super) const BEAT_RAY_COUNT: usize = 16;
+pub(super) const WASH_COUNT: usize = 10;
 pub(super) const EXTRA_COUNT: usize = BEAT_RAY_COUNT + WASH_COUNT;
 const RIBBON_COUNT: usize = LASER_COUNT + EXTRA_COUNT;
 const TILE: u32 = 96;
@@ -17,9 +17,6 @@ pub(super) struct CueRay {
     pub strength: f32,
     pub width: f32,
     profile: Profile,
-    // For a visual figure only: matched cross sections at neighboring
-    // vertices keep the rendered ribbon continuous between its segments.
-    curve_tangents: Option<[Vec3; 2]>,
 }
 impl CueRay {
     pub const OFF: Self = Self {
@@ -29,7 +26,6 @@ impl CueRay {
         strength: 0.0,
         width: 0.0,
         profile: Profile::Beam,
-        curve_tangents: None,
     };
 }
 
@@ -47,7 +43,7 @@ pub(super) enum Signature {
     Fan,
     Canopy,
     Grid,
-    Arch,
+    TowerCross,
     Hold,
 }
 
@@ -57,7 +53,7 @@ fn requested_signature() -> Option<Signature> {
         Some("fan") => Some(Signature::Fan),
         Some("canopy") => Some(Signature::Canopy),
         Some("grid") => Some(Signature::Grid),
-        Some("arch") => Some(Signature::Arch),
+        Some("tower-cross") => Some(Signature::TowerCross),
         _ => None,
     })
 }
@@ -70,21 +66,26 @@ fn drop_signature(local: f32, energy: f32) -> Option<Signature> {
     } else if (8.0..10.4).contains(&local) && energy >= 0.70 {
         Some(Signature::Grid)
     } else if (12.0..14.0).contains(&local) {
-        Some(Signature::Arch)
+        Some(Signature::TowerCross)
     } else {
         None
     }
 }
 
 fn pre_drop_hold(music: &Music, show: &LightShow) -> bool {
-    show.locked_drop_beat.map(|beat| beat - music.beat_total)
+    show.locked_drop_beat
+        .map(|beat| beat - music.beat_total)
         .or_else(|| music.drop_beats_remaining())
         .is_some_and(|remaining| (0.0..0.92).contains(&remaining))
 }
 
 pub(super) fn signature(stage: Show, music: &Music, show: &LightShow) -> Option<Signature> {
-    if !music.playing || music.silence || music.silence_stage >= 2 || music.resuming_view
-        || show.master < 0.01 || matches!(stage, Show::Idle | Show::Low | Show::Breakdown)
+    if !music.playing
+        || music.silence
+        || music.silence_stage >= 2
+        || music.resuming_view
+        || show.master < 0.01
+        || matches!(stage, Show::Idle | Show::Low | Show::Breakdown)
     {
         return None;
     }
@@ -107,14 +108,17 @@ pub(super) fn base_signature_gain(motif: Option<Signature>, pair: usize, front_b
         Some(Signature::Fan) if front_bank && pair == 0 => 0.64,
         Some(Signature::Fan | Signature::Grid) => 0.0,
         Some(Signature::Canopy) => 0.38,
-        Some(Signature::Arch) => 0.56,
+        Some(Signature::TowerCross) => 0.26,
         Some(Signature::Hold) => 0.30,
         None => 1.0,
     }
 }
 
 pub(super) fn moving_wash_density(motif: Option<Signature>, full: f32) -> f32 {
-    if matches!(motif, Some(Signature::Fan | Signature::Grid)) {
+    if matches!(
+        motif,
+        Some(Signature::Fan | Signature::Grid | Signature::TowerCross)
+    ) {
         // Gate actual broad translucent geometry: lowering alpha alone does
         // not lower the number of covered pixels.
         full * 0.60
@@ -128,18 +132,25 @@ pub(super) fn moving_wash_gain(motif: Option<Signature>) -> f32 {
         Some(Signature::Fan) => 0.82,
         Some(Signature::Canopy) => 0.54,
         Some(Signature::Grid) => 0.50,
-        Some(Signature::Arch) => 0.64,
+        Some(Signature::TowerCross) => 0.53,
         Some(Signature::Hold) => 0.52,
         None => 1.0,
     }
 }
 
 fn floor_wash_gain(motif: Option<Signature>, pair: usize) -> f32 {
+    if pair == 4 {
+        return match motif {
+            None => 1.0,
+            Some(Signature::Canopy) => 0.44,
+            _ => 0.0,
+        };
+    }
     match motif {
         Some(Signature::Fan) if matches!(pair, 1 | 3) => 0.73,
         Some(Signature::Fan) => 0.0,
-        Some(Signature::Canopy | Signature::Grid | Signature::Arch) if pair == 3 => 0.49,
-        Some(Signature::Canopy | Signature::Grid | Signature::Arch | Signature::Hold) => 0.0,
+        Some(Signature::Canopy | Signature::Grid | Signature::TowerCross) if pair == 3 => 0.49,
+        Some(Signature::Canopy | Signature::Grid | Signature::TowerCross | Signature::Hold) => 0.0,
         None => 1.0,
     }
 }
@@ -201,10 +212,12 @@ pub(super) fn spawn(
             TILE as f32
         };
         let sync_slot = (LASER_COUNT..LASER_COUNT + BEAT_RAY_COUNT).contains(&i);
-        // Sync slots can become adjoining quads. Sample a constant atlas
-        // row to prevent the texture's end taper from repeating at every join.
-        // Straight sync hits get their fade in vertex alpha instead.
-        let (v0, v1) = if sync_slot { (0.18, 0.18) } else { (v, 1.0 - v) };
+        // Straight sync hits set their fade with per-vertex alpha.
+        let (v0, v1) = if sync_slot {
+            (0.18, 0.18)
+        } else {
+            (v, 1.0 - v)
+        };
         [(tile + 0.5) / w, v0, (tile + TILE as f32 - 0.5) / w, v1]
     });
     let mesh = meshes.add(quad_mesh(&rects));
@@ -239,6 +252,7 @@ pub(super) fn choreograph(
         return rays;
     }
     let beat = music.beat_in_bar() as usize;
+    let pulses = BEAT_RAY_COUNT / 2;
     let bar = music.bar().rem_euclid(8) as usize;
     let phase = music.beat_phase.clamp(0.0, 1.0);
     let kick = (-phase * 8.2).exp();
@@ -252,12 +266,13 @@ pub(super) fn choreograph(
     let bass = music.instruments.bass.clamp(0.0, 1.0);
     let hi = music.hand.eq_high_k().clamp(0.0, 1.25);
     let is_drop = stage == Show::Drop;
-    let local = music.beat_total.rem_euclid(4.0) - 2.0;
     if let Some(motif) = signature_motif {
         // The richest local beats articulate geometry, not stronger strobes.
         let audio = music.audio_detail.as_ref();
         let texture_gain = audio.map_or(1.0, |detail| {
-            if detail.silence { 0.88 } else {
+            if detail.silence {
+                0.88
+            } else {
                 0.95 + (0.08 * detail.band(6) + 0.09 * detail.transient(1))
             }
         });
@@ -270,67 +285,68 @@ pub(super) fn choreograph(
         };
         let gain = master * hi * texture_gain;
         draw_signature(
-            &mut rays[..BEAT_RAY_COUNT], motif, motion, stage, gain, kick, impact, showcase, field, accent,
+            &mut rays[..BEAT_RAY_COUNT],
+            motif,
+            motion,
+            stage,
+            gain,
+            kick,
+            impact,
+            showcase,
+            field,
+            accent,
         );
     } else if !music.resuming_view {
-        let figure = if is_drop && (0.0..2.0).contains(&local) {
-            match bar {
-                2 => Some(Figure::Iris),
-                6 => Some(Figure::Wave),
-                _ => None,
-            }
-        } else {
-            None
-        };
-        if let Some(figure) = figure {
-            draw_figure(&mut rays[..BEAT_RAY_COUNT], figure, local, field, accent, master * hi, kick);
-        } else {
         for (i, ray) in rays[..BEAT_RAY_COUNT].iter_mut().enumerate() {
             let pair = i / 2;
             let side = if i % 2 == 0 { -1.0 } else { 1.0 };
             let strength = match stage {
-                Show::Drop if beat == 0 => (0.95 * kick + 0.23 * impact) * (1.0 - pair as f32 * 0.045),
+                Show::Drop if beat == 0 => {
+                    (0.95 * kick + 0.23 * impact) * (1.0 - pair as f32 * 0.045)
+                }
                 Show::Drop if pair % 2 == beat % 2 => 0.82 * kick,
-                Show::Drop if pair == (beat + bar) % 6 => 0.47 * offbeat,
+                Show::Drop if pair == (beat + bar) % pulses => 0.47 * offbeat,
                 Show::High if pair % 3 == (beat + bar) % 3 => 0.73 * kick,
                 Show::Buildup if pair % 3 == (beat + bar) % 3 => 0.57 * kick,
-                Show::Buildup if show.smooth_energy > 0.62 && pair == (beat + bar + 1) % 6 => {
+                Show::Buildup if show.smooth_energy > 0.62 && pair == (beat + bar + 1) % pulses => {
                     0.35 * offbeat
                 }
-                Show::Groove if pair == (beat + bar) % 6 => 0.46 * kick,
+                Show::Groove if pair == (beat + bar) % pulses => 0.46 * kick,
                 _ => 0.0,
             } * master
                 * hi;
             if strength < 0.017 {
                 continue;
             }
-            let f = pair as f32 / 5.0;
+            let f = (pair % 4) as f32 / 3.0;
             // Wide sky fan on the drop; crossed, tighter fills while building.
             let cross = if is_drop && (bar % 2 == 0 || beat == 0) {
                 side
             } else {
                 -side
             };
-            let origin = Vec3::new(side * (22.0 + 26.0 * f), 22.0 + 9.0 * (1.0 - f), -27.5);
-            let target = Vec3::new(
-                cross * (8.0 + 35.0 * f),
-                9.0 + 27.0 * f + if is_drop { 12.0 } else { 0.0 },
-                27.0,
-            );
+            let origin = if pair < 4 {
+                LASER_POSITIONS[if i % 2 == 0 { pair * 2 } else { 17 - pair * 2 }]
+            } else {
+                laser_towers::laser_port(side, (pair - 4) / 2, pair % 2 * 2)
+            };
+            let target = if pair < 4 {
+                Vec3::new(cross * (13.0 + 29.0 * f), 23.4 + 16.0 * f, 34.0)
+            } else {
+                Vec3::new(-side * (14.0 + 9.0 * f), 25.8 + 8.0 * f, origin.z + 22.0)
+            };
             let tint = emissive(
                 mix(field, accent, if pair % 3 == 0 { 0.82 } else { 0.20 }),
                 2.35,
             );
             *ray = CueRay {
                 origin,
-                end: origin + (target - origin).normalize() * 67.0,
+                end: target,
                 tint: [tint.red + 0.12, tint.green + 0.12, tint.blue + 0.12],
                 strength,
                 width: if is_drop { 0.30 } else { 0.25 },
                 profile: Profile::Beam,
-            curve_tangents: None,
             };
-        }
         }
     }
     if skip_washes {
@@ -340,17 +356,29 @@ pub(super) fn choreograph(
     for (i, ray) in rays[BEAT_RAY_COUNT..].iter_mut().enumerate() {
         let pair = i / 2;
         let side = if i % 2 == 0 { -1.0 } else { 1.0 };
-        let strength = match stage {
-            Show::Idle => 0.0,
-            Show::Breakdown if pair == (bar % 2) => 0.39 + bass * 0.10,
-            Show::Low if pair == 0 => 0.31 + kick * 0.06,
-            Show::Groove if pair == (bar + beat / 2) % 4 => 0.36 + kick * 0.32,
-            Show::Buildup if pair <= 1 + (beat / 2) => 0.25 + kick * 0.49 + bass * 0.11,
-            Show::High if pair % 2 == beat % 2 => 0.36 + kick * 0.55,
-            Show::Drop if beat == 0 => 0.36 + kick * 0.86 + impact * 0.20,
-            Show::Drop if pair % 2 == beat % 2 => 0.30 + kick * 0.58,
-            Show::Drop => 0.19,
-            _ => 0.0,
+        let strength = if pair == 4 {
+            // Slim extra floor blade. Use spare space after the opening,
+            // not another full-width cone on top of the dense fan.
+            match stage {
+                Show::Groove if (beat + bar) % 4 == 2 => 0.22 + 0.26 * kick,
+                Show::Buildup if beat >= 2 => 0.24 + 0.30 * kick,
+                Show::High if beat % 2 == 1 => 0.36 + 0.32 * kick,
+                Show::Drop if beat % 2 == 1 => 0.28 + 0.43 * kick,
+                _ => 0.0,
+            }
+        } else {
+            match stage {
+                Show::Idle => 0.0,
+                Show::Breakdown if pair == (bar % 2) => 0.39 + bass * 0.10,
+                Show::Low if pair == 0 => 0.31 + kick * 0.06,
+                Show::Groove if pair == (bar + beat / 2) % 4 => 0.36 + kick * 0.32,
+                Show::Buildup if pair <= 1 + (beat / 2) => 0.25 + kick * 0.49 + bass * 0.11,
+                Show::High if pair % 2 == beat % 2 => 0.36 + kick * 0.55,
+                Show::Drop if beat == 0 => 0.36 + kick * 0.86 + impact * 0.20,
+                Show::Drop if pair % 2 == beat % 2 => 0.30 + kick * 0.58,
+                Show::Drop => 0.19,
+                _ => 0.0,
+            }
         } * master
             * floor_wash_gain(signature_motif, pair);
         if strength < 0.017 {
@@ -358,12 +386,33 @@ pub(super) fn choreograph(
         }
         let f = pair as f32 / 3.0;
         let front = if is_drop { 5.0 } else { 0.0 };
-        let origin = Vec3::new(side * (8.5 + 14.0 * f), 27.0 + 5.0 * f, -24.0);
-        let end = Vec3::new(
-            side * (5.0 + 23.0 * f) + sweep * (2.0 + 3.0 * f),
-            0.093,
-            -14.0 + 22.0 * f + front,
-        );
+        let (origin, end) = if pair == 4 {
+            let origin = laser_towers::blade_port(side);
+            (
+                origin,
+                Vec3::new(side * (17.0 + sweep * 2.8), 0.093, origin.z + 13.5 + front),
+            )
+        } else if pair >= 2 {
+            let station = pair - 2;
+            let origin = laser_towers::wash_port(side, station);
+            (
+                origin,
+                Vec3::new(
+                    side * (23.5 + 3.0 * station as f32) + sweep * 2.4,
+                    0.093,
+                    origin.z + 8.0 + front,
+                ),
+            )
+        } else {
+            (
+                Vec3::new(side * (8.5 + 14.0 * f), 27.0 + 5.0 * f, -24.0),
+                Vec3::new(
+                    side * (5.0 + 23.0 * f) + sweep * (2.0 + 3.0 * f),
+                    0.093,
+                    -14.0 + 22.0 * f + front,
+                ),
+            )
+        };
         // Wide soft shafts remain a distinct warm/cool white layer,
         // not another bank of colored laser ribbons.
         let warm = [1.0, 0.92, 0.80];
@@ -381,21 +430,30 @@ pub(super) fn choreograph(
             end,
             tint: [tint.red, tint.green, tint.blue],
             strength,
-            width: if matches!(stage, Show::Breakdown | Show::Low) {
+            width: if pair == 4 {
+                1.16
+            } else if matches!(stage, Show::Breakdown | Show::Low) {
                 3.2
             } else {
                 2.0 + 0.5 * f
             },
             profile: Profile::Beam,
-        curve_tangents: None,
         };
     }
     rays
 }
 
 fn draw_signature(
-    rays: &mut [CueRay], motif: Signature, motion: f32, stage: Show,
-    gain: f32, kick: f32, impact: f32, showcase: bool, field: [f32; 3], accent: [f32; 3],
+    rays: &mut [CueRay],
+    motif: Signature,
+    motion: f32,
+    stage: Show,
+    gain: f32,
+    kick: f32,
+    impact: f32,
+    showcase: bool,
+    field: [f32; 3],
+    accent: [f32; 3],
 ) {
     // Palette stays recognizable through deck EQ changes: core color is
     // architectural cold light, with warm cross-rails only in the grid.
@@ -407,156 +465,185 @@ fn draw_signature(
     let cool = mix(CYAN, [0.95, 0.88, 2.65], violet * 0.35);
     let stable = if showcase { 1.0 } else { 0.86 + 0.14 * kick };
     let shape = |origin, end, tint, strength, width, profile| CueRay {
-        origin, end, tint, strength, width, profile, curve_tangents: None,
+        origin,
+        end,
+        tint,
+        strength,
+        width,
+        profile,
     };
     match motif {
         Signature::Hold => {}
         Signature::Fan => {
             let energetic = stage == Show::Drop || showcase;
-            let per_side = if energetic { 6 } else { 3 };
+            let per_side = if energetic { 8 } else { 4 };
             let rise = smooth01(0.0, if energetic { 3.25 } else { 1.8 }, motion);
-            let shade = if energetic { 0.61 + 0.17 * impact } else { 0.39 };
+            let shade = if energetic {
+                0.61 + 0.17 * impact
+            } else {
+                0.39
+            };
             for (i, ray) in rays.iter_mut().take(per_side * 2).enumerate() {
                 let side = if i % 2 == 0 { -1.0 } else { 1.0 };
                 let spoke = (i / 2) as f32 / (per_side - 1) as f32;
-                // Real wing positions, never centered in front of the LED wall.
-                let origin = if side < 0.0 { LASER_POSITIONS[18] } else { LASER_POSITIONS[19] };
-                let open = if energetic { 0.80 + 0.20 * rise } else { 0.43 + 0.27 * rise };
-                let x = side * (31.0 + (spoke * 2.0 - 1.0) * 43.0 * open);
-                let y = 17.0 + (PI * (0.14 + spoke * 0.72)).sin() * (11.0 + 11.0 * rise);
-                *ray = shape(origin, Vec3::new(x, y, 47.0), cool,
-                    gain * stable * shade * (1.0 - spoke * 0.16), 0.29, Profile::Rail);
+                if i / 2 < per_side / 2 {
+                    let origin = LASER_POSITIONS[18 + i % 2];
+                    let open = if energetic {
+                        0.80 + 0.20 * rise
+                    } else {
+                        0.55 + 0.25 * rise
+                    };
+                    let x = side * (24.0 + (spoke * 3.6 - 1.0) * 40.0 * open);
+                    let y = 25.0 + (PI * (0.16 + spoke * 1.3)).sin() * (8.0 + 11.0 * rise);
+                    *ray = shape(
+                        origin,
+                        Vec3::new(x, y, 44.0),
+                        cool,
+                        gain * stable * shade * (1.0 - spoke * 0.16),
+                        0.27,
+                        Profile::Rail,
+                    );
+                } else {
+                    let k = i / 2 - per_side / 2;
+                    let station = k % 2;
+                    let origin = laser_towers::laser_port(side, station, (k / 2) * 2);
+                    let x = -side * (13.0 + 7.0 * k as f32);
+                    let y = 28.0 + 2.8 * k as f32 + 6.0 * rise;
+                    *ray = shape(
+                        origin,
+                        Vec3::new(x, y, origin.z + 24.0 + 7.5 * k as f32),
+                        if station == 0 { ICE } else { cool },
+                        gain * stable * shade * 0.77,
+                        0.23,
+                        Profile::Rail,
+                    );
+                }
             }
         }
         Signature::Canopy => {
-            let spread = if showcase { 1.0 } else { smooth01(4.0, 5.25, motion) };
-            for (i, ray) in rays.iter_mut().take(10).enumerate() {
+            let spread = if showcase {
+                1.0
+            } else {
+                smooth01(4.0, 5.25, motion)
+            };
+            for (i, ray) in rays.iter_mut().take(12).enumerate() {
                 let side = if i % 2 == 0 { -1.0 } else { 1.0 };
-                let origin = if side < 0.0 { LASER_POSITIONS[18] } else { LASER_POSITIONS[19] };
+                let origin = if side < 0.0 {
+                    LASER_POSITIONS[18]
+                } else {
+                    LASER_POSITIONS[19]
+                };
                 let height = 24.0 + spread * 4.5;
                 if i < 2 {
                     // One quiet X-oriented plane per wing, entirely above
                     // crowd heads; its width and haze taper cost one quad.
-                    *ray = shape(origin, Vec3::new(side * 23.5, height, 47.0), cool,
-                        gain * (0.098 + 0.035 * spread) * stable, 11.0 + 5.5 * spread,
-                        Profile::Sheet);
-                } else {
-                    let spoke = (i / 2 - 1) as f32 / 3.0;
+                    *ray = shape(
+                        origin,
+                        Vec3::new(side * 23.5, height, 47.0),
+                        cool,
+                        gain * (0.098 + 0.035 * spread) * stable,
+                        11.0 + 5.5 * spread,
+                        Profile::Sheet,
+                    );
+                } else if i < 8 {
+                    let spoke = (i / 2 - 1) as f32 / 2.0;
                     let x = side * (14.0 + 36.0 * spoke);
-                    *ray = shape(origin, Vec3::new(x, height + 1.1 + 3.2 * spoke, 52.0), ICE,
-                        gain * stable * (0.32 - 0.055 * spoke), 0.22, Profile::Rail);
+                    *ray = shape(
+                        origin,
+                        Vec3::new(x, height + 1.1 + 3.2 * spoke, 52.0),
+                        ICE,
+                        gain * stable * (0.32 - 0.055 * spoke),
+                        0.22,
+                        Profile::Rail,
+                    );
+                } else {
+                    let station = (i - 8) / 2;
+                    let origin = laser_towers::laser_port(side, station, 1);
+                    *ray = shape(
+                        origin,
+                        Vec3::new(-side * 25.0, 29.0 + spread * 2.8, origin.z + 29.0),
+                        ICE,
+                        gain * stable * 0.34,
+                        0.205,
+                        Profile::Rail,
+                    );
                 }
             }
         }
         Signature::Grid => {
-            let fade = if showcase { 1.0 } else {
+            let fade = if showcase {
+                1.0
+            } else {
                 smooth01(8.0, 8.24, motion) * (1.0 - smooth01(10.0, 10.4, motion))
             };
-            // Six longitudinal rails from roof fixtures cross six transverse
-            // rails near roof height; no horizontal band through the DJ.
+            // All rails originate on the existing roof rig or a side projector.
             const LONGITUDINAL: [usize; 6] = [1, 3, 6, 11, 14, 16];
-            for (i, ray) in rays.iter_mut().enumerate() {
+            for (i, ray) in rays.iter_mut().take(12).enumerate() {
                 if i < 6 {
                     let origin = LASER_POSITIONS[LONGITUDINAL[i]];
-                    *ray = shape(origin, Vec3::new(origin.x, origin.y, 54.0), ICE,
-                        gain * fade * stable * 0.36, 0.235, Profile::Rail);
+                    *ray = shape(
+                        origin,
+                        Vec3::new(origin.x, origin.y, 54.0),
+                        ICE,
+                        gain * fade * stable * 0.36,
+                        0.235,
+                        Profile::Rail,
+                    );
                 } else {
-                    let z = -15.5 + (i - 6) as f32 * 13.0;
-                    let s = if i % 2 == 0 { -1.0 } else { 1.0 };
-                    *ray = shape(Vec3::new(s * 40.0, 30.46, z), Vec3::new(-s * 40.0, 30.46, z),
-                        GOLD, gain * fade * stable * 0.30, 0.215, Profile::Rail);
+                    let j = i - 6;
+                    let side = if j % 2 == 0 { -1.0 } else { 1.0 };
+                    let station = (j / 2) % 2;
+                    let origin = laser_towers::laser_port(side, station, j / 2);
+                    *ray = shape(
+                        origin,
+                        Vec3::new(-side * 37.0, 34.0, origin.z + 6.0 * (j / 2) as f32),
+                        GOLD,
+                        gain * fade * stable * 0.37,
+                        0.23,
+                        Profile::Rail,
+                    );
                 }
             }
         }
-        Signature::Arch => {
-            // A virtual light sculpture, not a claim that the real laser
-            // changed direction in mid-air. Two coherent raised trails.
-            let u = if showcase { 0.85 } else { motion - 12.0 };
-            // The curve helper converts its inputs from sRGB; avoid feeding
-            // it HDR-linear values from the straight-ray palette.
-            draw_figure(
-                rays, Figure::Iris, u, [0.22, 0.68, 0.88], [0.68, 0.83, 0.95],
-                gain * 0.81, kick,
-            );
+        Signature::TowerCross => {
+            let age = if showcase { 0.67 } else { motion - 12.0 };
+            let envelope = smooth01(0.02, 0.26, age) * (1.0 - smooth01(1.60, 1.98, age));
+            for (i, ray) in rays.iter_mut().take(12).enumerate() {
+                let side = if i % 2 == 0 { -1.0 } else { 1.0 };
+                let pair = i / 2;
+                let station = pair % 2;
+                let lens = pair / 2;
+                let f = lens as f32;
+                let origin = laser_towers::laser_port(side, station, lens);
+                let traverse = (-0.62 + 1.24 * smooth01(0.0, 2.0, age)) * 5.2;
+                let end = Vec3::new(
+                    -side * (23.0 + 4.1 * f),
+                    26.0 + 4.8 * f,
+                    origin.z + 13.0 + 7.0 * f + traverse,
+                );
+                *ray = shape(
+                    origin,
+                    end,
+                    if station == 0 { cool } else { GOLD },
+                    gain * envelope * stable * (0.46 + 0.13 * kick),
+                    0.255,
+                    Profile::Rail,
+                );
+            }
         }
     }
 }
 
-#[derive(Clone, Copy)]
-enum Figure {
-    Iris,
-    Wave,
-}
-
-// A screen-style light graphic in the virtual scene, not rays from a
-// physical emitter. Two strokes share the twelve straight-sync slots.
-fn draw_figure(
-    rays: &mut [CueRay], figure: Figure, local: f32, field: [f32; 3], accent: [f32; 3],
-    master: f32, kick: f32,
-) {
-    const SEGMENTS: usize = BEAT_RAY_COUNT / 2;
-    let envelope = smooth01(0.04, 0.25, local) * (1.0 - smooth01(1.62, 1.98, local));
-    let strength = (0.61 + 0.30 * kick) * envelope * master;
-    if strength <= 0.017 {
-        return;
-    }
-    let span = 23.0 + 3.0 * envelope;
-    let drift = (local * PI).sin() * 0.20;
-    for (rail, pair) in rays.chunks_exact_mut(SEGMENTS).enumerate() {
-        let sign = if rail == 0 { 1.0 } else { -1.0 };
-        let tint = emissive(mix(field, accent, if rail == 0 { 0.76 } else { 0.25 }), 2.7);
-        let nodes: [(Vec3, Vec3); SEGMENTS + 1] = std::array::from_fn(|i| {
-            let part = i as f32 / SEGMENTS as f32;
-            let x = (part * 2.0 - 1.0) * span;
-            let (height, dydt) = match figure {
-                Figure::Iris => {
-                    let (s, c) = (PI * part).sin_cos();
-                    let amplitude = if rail == 0 { 9.4 } else { -6.2 };
-                    (amplitude * s, amplitude * PI * c)
-                }
-                Figure::Wave => {
-                    let (s, c) = (2.0 * PI * part - local * PI * 0.92).sin_cos();
-                    (4.8 * s + sign * 2.2, 9.6 * PI * c)
-                }
-            };
-            (
-                Vec3::new(x, 24.0 + height + envelope * 1.2, -9.0 + x * drift + rail as f32 * 0.14),
-                Vec3::new(2.0 * span, dydt, 2.0 * span * drift),
-            )
-        });
-        for (i, ray) in pair.iter_mut().enumerate() {
-            let (origin, from) = nodes[i];
-            let (end, to) = nodes[i + 1];
-            *ray = CueRay {
-                origin, end,
-                tint: [tint.red + 0.24, tint.green + 0.24, tint.blue + 0.24],
-                strength,
-                width: 0.36,
-                profile: Profile::Beam,
-                curve_tangents: Some([from, to]),
-            };
-        }
-    }
-}
-fn view_side(tangent: Vec3, position: Vec3, view: Vec3) -> Vec3 {
-    let side = tangent.cross(view - position);
-    if side.length_squared() < 1e-6 {
-        tangent.cross(if tangent.y.abs() > tangent.x.abs() { Vec3::X } else { Vec3::Y })
-            .normalize_or_zero()
-    } else {
-        side.normalize_or_zero()
-    }
-}
 fn corners(ray: CueRay, view: Vec3, wide: bool) -> [Vec3; 4] {
     if matches!(ray.profile, Profile::Sheet) {
         let root = Vec3::X * 0.28;
         let edge = Vec3::X * ray.width;
-        return [ray.origin - root, ray.origin + root, ray.end + edge, ray.end - edge];
-    }
-    if let Some([from, to]) = ray.curve_tangents {
-        let start = view_side(from, ray.origin, view) * ray.width;
-        let end = view_side(to, ray.end, view) * ray.width;
-        return [ray.origin - start, ray.origin + start, ray.end + end, ray.end - end];
+        return [
+            ray.origin - root,
+            ray.origin + root,
+            ray.end + edge,
+            ray.end - edge,
+        ];
     }
     let dir = (ray.end - ray.origin).normalize_or_zero();
     let mut side = dir.cross(view - ray.origin);
@@ -565,9 +652,14 @@ fn corners(ray: CueRay, view: Vec3, wide: bool) -> [Vec3; 4] {
         side = dir.cross(if dir.y.abs() > 0.9 { Vec3::X } else { Vec3::Y });
     }
     let axis = side.normalize_or_zero();
-    let start = axis * if wide { 0.15 } else if matches!(ray.profile, Profile::Rail) {
-        ray.width
-    } else { ray.width * 0.42 };
+    let start = axis
+        * if wide {
+            0.15
+        } else if matches!(ray.profile, Profile::Rail) {
+            ray.width
+        } else {
+            ray.width * 0.42
+        };
     let end = axis * ray.width;
     [
         ray.origin - start,
@@ -599,7 +691,6 @@ pub(super) fn draw_ribbons(
             strength: rgba[3],
             width: 0.28,
             profile: Profile::Beam,
-        curve_tangents: None,
         });
     let rays = lasers.chain(rig.beat_lights).map(|ray| {
         if ray.tint.into_iter().fold(0.0, f32::max) * ray.strength > 0.002 {
@@ -625,9 +716,6 @@ pub(super) fn draw_ribbons(
                 }] += 1;
                 if i < 18 && rig.vertical_lasers {
                     counts[3] += 1;
-                }
-                if ray.curve_tangents.is_some() {
-                    counts[4] += 1;
                 }
             }
         }
@@ -661,11 +749,8 @@ pub(super) fn draw_ribbons(
                 ray.strength.clamp(0.0, 1.0),
             ],
         );
-        if (LASER_COUNT..LASER_COUNT + BEAT_RAY_COUNT).contains(&slot)
-            && ray.curve_tangents.is_none()
-        {
-            // Profiles tune optical falloff in the same vertices; curved
-            // strips keep matching alpha at joins.
+        if (LASER_COUNT..LASER_COUNT + BEAT_RAY_COUNT).contains(&slot) {
+            // Profiles tune optical falloff in the same vertices.
             let tail = match ray.profile {
                 Profile::Beam => 0.12,
                 Profile::Rail => 0.57,
@@ -703,26 +788,35 @@ mod tests {
         assert_eq!(drop_signature(8.2, 0.6), None);
         assert_eq!(drop_signature(8.2, 0.9), Some(Signature::Grid));
         assert_eq!(drop_signature(11.0, 0.9), None);
-        assert_eq!(drop_signature(13.0, 0.9), Some(Signature::Arch));
+        assert_eq!(drop_signature(13.0, 0.9), Some(Signature::TowerCross));
         assert_eq!(drop_signature(20.0, 0.9), None);
     }
 
     #[test]
     fn foreground_washes_leave_space_for_each_motif() {
-        let count = |motif| (0..4).filter(|&pair| floor_wash_gain(motif, pair) > 0.0).count();
+        let count = |motif| {
+            (0..4)
+                .filter(|&pair| floor_wash_gain(motif, pair) > 0.0)
+                .count()
+        };
         assert_eq!(count(None), 4);
         assert_eq!(count(Some(Signature::Fan)), 2);
-        for motif in [Signature::Grid, Signature::Canopy, Signature::Arch] {
+        for motif in [Signature::Grid, Signature::Canopy, Signature::TowerCross] {
             assert_eq!(count(Some(motif)), 1);
             assert!(moving_wash_gain(Some(motif)) < 0.7);
         }
         assert_eq!(count(Some(Signature::Hold)), 0);
+        assert_eq!(floor_wash_gain(Some(Signature::Fan), 4), 0.0);
+        assert!(floor_wash_gain(Some(Signature::Canopy), 4) > 0.0);
     }
 
     #[test]
     fn dense_signatures_replace_instead_of_stacking_foreground_layers() {
         for pair in 0..9 {
-            assert_eq!(base_signature_gain(Some(Signature::Fan), pair, true) > 0.0, pair == 0);
+            assert_eq!(
+                base_signature_gain(Some(Signature::Fan), pair, true) > 0.0,
+                pair == 0
+            );
             assert_eq!(base_signature_gain(Some(Signature::Fan), pair, false), 0.0);
             assert_eq!(base_signature_gain(Some(Signature::Grid), pair, true), 0.0);
             assert_eq!(base_signature_gain(None, pair, true), 1.0);
@@ -737,8 +831,18 @@ mod tests {
     fn showcase_fixed_budget_and_high_sheets() {
         let draw = |sig| {
             let mut rays = [CueRay::OFF; BEAT_RAY_COUNT];
-            draw_signature(&mut rays, sig, 1.0, Show::Drop, 1.0, 0.8, 0.3, true,
-                [0.1, 0.3, 0.8], [0.9, 0.2, 0.4]);
+            draw_signature(
+                &mut rays,
+                sig,
+                1.0,
+                Show::Drop,
+                1.0,
+                0.8,
+                0.3,
+                true,
+                [0.1, 0.3, 0.8],
+                [0.9, 0.2, 0.4],
+            );
             rays
         };
         let fan = draw(Signature::Fan);
@@ -748,11 +852,32 @@ mod tests {
             assert!(pair[0].strength > 0.0);
         }
         let canopy = draw(Signature::Canopy);
-        assert_eq!(canopy.iter().filter(|r|matches!(r.profile, Profile::Sheet)).count(), 2);
-        assert!(canopy[..2].iter().all(|r|r.origin.y > 22.0 && r.end.y > 22.0));
+        assert_eq!(
+            canopy
+                .iter()
+                .filter(|r| matches!(r.profile, Profile::Sheet))
+                .count(),
+            2
+        );
+        assert!(
+            canopy[..2]
+                .iter()
+                .all(|r| r.origin.y > 22.0 && r.end.y > 22.0)
+        );
         let grid = draw(Signature::Grid);
-        assert!(grid.iter().all(|r|r.strength > 0.0 && r.origin.y >= 30.0 && r.end.y >= 30.0));
-        assert!(draw(Signature::Arch).iter().all(|r|r.curve_tangents.is_some()));
-        assert!(draw(Signature::Hold).iter().all(|r|r.strength == 0.0));
+        assert_eq!(
+            grid.iter()
+                .filter(|r| r.strength > 0.0 && r.end.y >= 30.0)
+                .count(),
+            12
+        );
+        let crossed = draw(Signature::TowerCross);
+        assert_eq!(crossed.iter().filter(|r| r.strength > 0.0).count(), 12);
+        for (i, ray) in crossed.iter().take(12).enumerate() {
+            let side = if i % 2 == 0 { -1.0 } else { 1.0 };
+            assert_eq!(ray.origin, laser_towers::laser_port(side, i / 2 % 2, i / 4));
+            assert!(ray.origin.x * ray.end.x < 0.0 && ray.end.y >= 26.0);
+        }
+        assert!(draw(Signature::Hold).iter().all(|r| r.strength == 0.0));
     }
 }
