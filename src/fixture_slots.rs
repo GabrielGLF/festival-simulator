@@ -2,6 +2,13 @@
 //! Every beam pivot owns exactly one matching decorative moving-head body.
 pub(crate) const ROW_COUNTS: [usize; 3] = [16, 8, 12];
 pub(crate) const COUNT: usize = ROW_COUNTS[0] + ROW_COUNTS[1] + ROW_COUNTS[2];
+pub(crate) fn row(index: usize) -> Option<u8> {
+    if index < ROW_COUNTS[0] {Some(0)}
+    else if index < ROW_COUNTS[0] + ROW_COUNTS[1] {Some(1)}
+    else if index < COUNT {Some(2)}
+    else {None}
+}
+
 
 /// Slots are sparse and keyed by fixture ID, not ECS iteration order.
 /// Missing pivots leave their head untouched instead of impersonating an
@@ -33,6 +40,10 @@ mod tests {
     fn inventory_matches_all_three_physical_rows() {
         assert_eq!(ROW_COUNTS, [16, 8, 12]);
         assert_eq!(COUNT, 36);
+        for i in 0..COUNT {
+            assert_eq!(row(i), Some(if i<16{0}else if i<24{1}else{2}));
+        }
+        assert_eq!(row(COUNT), None);
     }
 
     #[test]

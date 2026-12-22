@@ -895,3 +895,46 @@ Comparação de 28 PPM fixos: byte a byte idênticos à revisão anterior.
 Composição CPU média isolada ~0,237–0,249 ms contra ~0,229 ms em execução
 separada (não GPU/FPS, variação de carga); teste do pintor agora no CI.
 Candidata #26, ambos builds e RTX/VirtualDJ pendentes; não publicada.
+
+**Rodada 25:** CI 51171855100 aprovado em 28f7560e, pintor real
+confirmou estabilidade, animação, troca musical e corte de drop;
+ambos os builds aprovados. CPU isolada no runner ~0,216 ms/quadro.
+Candidata ainda não publicada; teste RTX pendente.
+
+## Rodada 26 — 22/12/2026, 18h45 BRT — feixes com três camadas espectrais
+
+**Motivação:** [Transmission Elysium](https://www.robe.cz/news/robe-transmitted-to-the-netherlands)
+coloca luz em torres e estruturas elevadas para criar camadas e
+contraste espacial. [Gryffin / Julien Reux](https://chauvetprofessional.com/news/seamless-looks-for-gryffin-by-julien-reux-with-chauvet-professional-and-4wall/)
+explora camadas por tipo de luminária para acompanhar a música.
+Na nossa versão, o mesmo campo cromático alimentava as 36 cabeças
+móveis. Lasers e LED reagiam aos microtransientes, mas as volumétricas
+e suas lentes não diferenciavam os ataques rápidos por frequência.
+
+**Mudanças:** acentos de áudio reais (micro_hits) agora repercutem em
+três grupos físicos existentes: graves âmbar na truss que aponta para
+a plateia; médios violeta na truss interna; agudos/hi-hats azul-gelo
+na fileira de chão voltada ao céu. Acento aplicado depois da suavização
+de base, sem deixar a cauda do suavizador atrasar as notas seguintes.
+Amostra recente ganha por grupo; nenhum ataque significa saída
+exatamente anterior. A camada altera cromaticidade do feixe, lente
+e gobo/reflexo juntos, com blend máximo 0,53, pico linear preservado
+e alpha inalterado; não altera ganho, geometria, visibilidade ou gate.
+A cromaticidade ainda pode variar a luminância percebida: revisar
+exposição do palco/plateia na RTX. Blackout, espera pré-drop,
+impacto forte, assinaturas de laser e fogos preservam o look anterior.
+Não acrescenta luz, entidade, drawcall, material, textura nem passe;
+há pequenas alterações nas atualizações de materiais existentes.
+Novo teste isolado de inspeção `--mode=beam` (incluído em all) com
+pacotes sintéticos de 43 ms, três frequências e estado sem acentos.
+Não é um modo novo no festival nem teste de áudio real.
+
+**Arquivos:** `src/beam_spectral.rs`, `src/light.rs`,
+`src/fixture_slots.rs`, `tests/test_show_models.sh`,
+`tools/test_led_perf.cjs`.
+**Testes locais:** 105 modelos Rust (4 novos mais mapeamento completo
+das 36 cabeças no teste de inventário), 31 Node, visibilidade e
+sintaxe do roteiro aprovados. Testes cobrem cor por grupo, pico/alpha,
+resultados escuros sem luz inventada, ataques recentes e ausência de
+cauda. Não há medida RTX/FPS; ambos builds e inspeção visual pendentes.
+Candidata integrada #26, não publicada.
