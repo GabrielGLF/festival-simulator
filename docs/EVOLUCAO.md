@@ -581,3 +581,10 @@ CI WebGL2/WebGPU e contrato pendentes; branch independente
 sobre a rodada 18 publicada. Não publicar antes da aprovação da
 compilação e dos testes. Após integração preservar ordem 15–21 no
 diário da candidata visual #26.
+
+**Regressão adicional:** `tests/test_bridge_sse_browser.py` usa Chromium
+real em CI e servidor HTTP sintético na mesma rota /events. Entrega
+duas mensagens, mantém o socket aberto e travado, exige nova conexão
+entregando a terceira mensagem; verifica sequência e exatamente duas
+conexões. A nuvem local não contém Chromium executável, portanto o
+teste fica no CI. Sem conexão ao VirtualDJ ou uso do PC pessoal.

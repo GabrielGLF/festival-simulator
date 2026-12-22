@@ -22,6 +22,14 @@ jobs:
           node --test tests/*.test.mjs
           node tools/test_visibility_bootstrap.mjs
           cargo test --locked --manifest-path tests/micro-contract/Cargo.toml
+      - name: Chromium real stalled SSE connection
+        run: |
+          python3 -m venv "$RUNNER_TEMP/stream-env"
+          source "$RUNNER_TEMP/stream-env/bin/activate"
+          python3 -m pip install --only-binary=:all: playwright==1.66.1
+          browser="$(command -v google-chrome || command -v chromium)"
+          test -n "$browser"
+          python3 tests/test_bridge_sse_browser.py --executable "$browser"
       - name: Build WebGL2 and patched WebGPU, identical to production
         run: |
           curl -fsSL https://github.com/wasm-bindgen/wasm-bindgen/releases/download/0.2.130/wasm-bindgen-0.2.130-x86_64-unknown-linux-musl.tar.gz | tar xz
