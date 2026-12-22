@@ -90,3 +90,72 @@ VirtualDJ sintético na nuvem não produziu HUD conectado, portanto a validaçã
 integrada foi feita com o demo/fixture. Nenhuma medida nova de FPS na RTX nem
 validação da apresentação ao vivo. Candidata de baixo custo com regras
 determinísticas e comportamento de enquadramento confirmado.
+
+**Rastreabilidade da rodada 2:** PR #22 mesclado em 1b2f1d4b510f225e26758bc429ad12658f837f98;
+run 50981793237 em publicação. Rodada 1 verificada no site público às 02h31 BRT:
+HTML apontava ao SHA correto e ambos JS/WASM (WebGPU/WebGL2), TikTok e aftermovie
+retornaram HTTP 200 com os tipos de conteúdo previstos.
+
+## Rodada 3 — 22/12/2026, 02h28 BRT — contraste entre fogos e feixes
+
+**Motivação:** em um plano real da rodada de fogos, lasers verdes atravessam o céu
+e disputam atenção com os rastros dourados. A direção de
+[Nick Whitehouse](https://chauvetprofessional.com/news/nick-whitehouse-contrasting-light/)
+enfatiza contrastes entre momentos e a de
+[We Belong Here 2026](https://chauvetprofessional.com/news/chauvet-professional-helps-moshe-baskin-create-we-belong-here-festivals-engaging-vibe/)
+equilibra os elementos de luz para que um não apague o outro. Aplicação independente
+desses princípios no festival virtual, sem copiar o rig.
+
+**Mudanças:** capítulo aéreo inicia um envelope rápido e termina com retorno suave.
+Só os feixes apontados para cima têm intensidade reduzida gradualmente conforme
+o ângulo, chegando a 48% do ganho original; leque branco do céu chega a 52%.
+Todos os feixes horizontais e descendentes, incluindo os da plateia, mantêm
+exatamente seu ritmo e intensidade. As quatro faixas de microtransientes têm
+prioridade e ficam completamente intocadas, assim como o alinhamento retilíneo,
+os padrões e movimento dos lasers, os washes, o LED central, a cor, o número de
+feixes, materiais, geometrias e passes. Fora do capítulo e na retomada após
+silêncio/aba suspensa, não há alteração do ganho. Nenhuma atualização adicional
+de material, nenhum draw call novo; apenas fatores escalares nas atualizações
+já existentes. Cinco regressões de contraste e recuperação no pipeline.
+
+**Arquivos:** `src/light.rs`, `src/sky_light_balance.rs`,
+`tests/test_show_models.sh`, `docs/EVOLUCAO.md`.
+
+**Testes e estado:** 37 testes Rust, 18 Node; release WebGPU e check WebGL2
+da rodada 3 passaram. As rodadas 3 e 4 foram testadas juntas: no demo DROP
+com crisântemos e direção, a candidata em Chrome SwiftShader 640×360 informou
+2 lasers base, 16 acentos sincronizados, 4 washes e 0 raios curvos, sem erro
+fatal. Não havia sinal Bridge no fixture (micro=0); o modelo testa ganho
+neutro e o código preserva os quatro slots micro. A calibração visual da
+intensidade e as medidas na RTX ainda são pendentes.
+
+## Rodada 4 — 22/12/2026, 02h30 BRT — alamedas com acabamento noturno
+
+**Motivação:** os três acessos a atrações usam o mesmo piso genérico, com
+quadriculado e linhas pouco legíveis. [Forbidden Forest](https://visual-architects.com/project/forbidden-forest/)
+usa uma passagem de arcos iluminados para orientar o público;
+[BlueDot](https://visual-architects.com/project/bluedot-festival/) explora uma
+identidade cósmica e marcos geométricos de orientação. A proposta abaixo
+reinterpreta esses princípios no piso original sem instalar novas estruturas.
+
+**Mudanças:** placas de pedra escura com variação por peça, juntas com
+microchanfro e granulação não repetitiva, canais embutidos de borda, pontos âmbar
+com iluminação difusa desenhada no material, faixas de orientação verde-azuladas
+segmentadas e discretas, marca orbital central e chevrons nos dois sentidos.
+Todas as três entradas permanecem nas mesmas posições/dimensões. O mapa de
+256×384 RGBA partilhado e opaco continua com a mesma resolução, um material
+unlit, a mesma malha e os mesmos lotes. Alteração de cor gerada uma única vez
+na inicialização, sem iluminação física adicional, shaders, texturas,
+entidades ou trabalho por frame. Quatro regressões determinísticas adicionadas.
+
+**Arquivos:** `src/park/promenade.rs`, `src/promenade_surface.rs`,
+`tests/test_show_models.sh`, `docs/EVOLUCAO.md`.
+
+**Testes e estado:** textura final isolada inspecionada em comparação lado a lado
+com a anterior (mapas de cor diretamente gerados, não render 3D nem benchmark).
+A intensidade dos pontos e da marca orbital foi refinada após inspeção.
+41 testes Rust (37 anteriores + 4 do piso), 18 Node, release WebGPU e check WebGL2
+passaram. Inicialização do palco completo no Chrome SwiftShader com fixture de
+fogos/DROP completada sem erro fatal. Composição final e FPS na RTX ainda
+pendentes; não foi alterada a resolução do festival. Rodadas 3 e 4 preparadas
+para a mesma publicação, sem perder o registro individual.

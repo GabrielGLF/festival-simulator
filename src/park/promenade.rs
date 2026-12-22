@@ -4,35 +4,18 @@ use bevy::asset::RenderAssetUsages;
 use bevy::prelude::*;
 use bevy::render::render_resource::{Extent3d, TextureDimension, TextureFormat};
 
+#[path = "../promenade_surface.rs"]
+mod promenade_surface;
 fn asphalt() -> Image {
-    const W:u32=256;
-    const H:u32=384;
-    let mut data=Vec::with_capacity((W*H*4) as usize);
-    for y in 0..H {
-        for x in 0..W {
-            let u=x as f32/W as f32;
-            let v=y as f32/H as f32;
-            let dx=(u-0.5).abs()*2.0;
-            let edge=((1.0-dx)*13.0).clamp(0.0,1.0)
-                * (v*22.0).clamp(0.0,1.0) * ((1.0-v)*22.0).clamp(0.0,1.0);
-            let slab=(x.wrapping_add((y/30%2)*41)%82<2 || y%30<2) as u32 as f32;
-            let grain=((x.wrapping_mul(0x7fb5_d329) ^ y.wrapping_mul(0x81da_b2e1))
-                .rotate_left(5) & 255) as f32/255.0;
-            let lamp=(v*5.0).fract()-0.5;
-            let warm=0.095 / (1.0+20.0*lamp*lamp+90.0*(dx-0.80).powi(2));
-            let cool=0.076*(1.0-dx*dx)*(0.36+0.64*(1.0-v));
-            let dash=if (0.83..0.847).contains(&dx) && (v*26.0).fract()<0.62 {0.17} else {0.0};
-            let base=(0.09+grain*0.038-slab*0.045)*edge;
-            let px=[
-                base+edge*(warm*1.6+cool*0.48+dash*1.1),
-                base*1.06+edge*(warm*0.95+cool*0.85+dash*0.90),
-                base*1.18+edge*(warm*0.50+cool+dash*0.58),
-            ];
-            data.extend_from_slice(&[ (px[0]*255.0) as u8,(px[1]*255.0) as u8,(px[2]*255.0) as u8,255 ]);
+    let (w,h)=(promenade_surface::W,promenade_surface::H);
+    let mut data=Vec::with_capacity((w*h*4) as usize);
+    for y in 0..h {
+        for x in 0..w {
+            data.extend_from_slice(&promenade_surface::pixel(x,y));
         }
     }
     Image::new(
-        Extent3d{width:W,height:H,depth_or_array_layers:1},
+        Extent3d{width:w,height:h,depth_or_array_layers:1},
         TextureDimension::D2,data,TextureFormat::Rgba8UnormSrgb,RenderAssetUsages::default())
 }
 
