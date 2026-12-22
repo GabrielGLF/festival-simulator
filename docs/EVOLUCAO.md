@@ -332,8 +332,11 @@ redesenhado para um glifo em X com recorte (mais distinto do losango)
 e o ALFABETO passou de sete formas parcialmente recortadas para cinco
 inteiras. Medição isolada de composição CPU na nuvem: SIGILO 0,228 ms/quadro,
 ALFABETO ORBITAL 0,195 ms/quadro, média das famílias 0,218 ms/quadro.
-Não é FPS do jogo. Compilação completa em andamento; qualidade ao vivo e
-desempenho na RTX ainda precisam de inspeção.
+Comparação adicional em duas execuções consecutivas (mesmo ambiente e 50
+iterações por programa): 24 programas anteriores, média das famílias 0,218
+ms/quadro; 26 programas, 0,224 ms/quadro. Diferença 0,006 ms/quadro na
+composição isolada, não é FPS do jogo. Release WebGPU e check WebGL2 passaram.
+Qualidade ao vivo e desempenho na RTX ainda precisam de inspeção.
 
 ## Rodada 10 — 22/12/2026, 02h42 BRT — atrações com movimento natural
 
@@ -357,6 +360,17 @@ avanço pela velocidade e resposta das luzes.
 **Arquivos:** `src/park.rs`, `src/midway_motion.rs`,
 `tests/test_show_models.sh`, `docs/EVOLUCAO.md`.
 
-**Testes e estado:** 64 modelos Rust aprovados, incluindo 3 regressões das
-atrações. Compilação e smoke do lote ainda pendentes. O efeito é puramente
-visual/virtual; precisa de inspeção integrada no festival.
+**Testes e estado:** 64 modelos Rust e 18 testes Node aprovados. Os 13 testes
+do contrato de áudio (5 repetidos) também passaram com os fixtures PCM.
+Release WebGPU e check WebGL2 passaram no conjunto final; smoke do palco
+completo em fixture DROP + crisântemos + SIGILO (programa 24) no Chrome
+SwiftShader confirmou entrada e HUD: frontal aberto, 2 lasers base, 16
+acentos, 4 washes, 0 curvas, sem erro fatal. Isso não é medição RTX nem
+visual com música real. O efeito é puramente visual/virtual; inspeção final
+na GPU pessoal ainda pendente.
+
+**Rastreabilidade das rodadas 7–10:** candidata de QA acumulada na branch
+`feature/continuous-immersive-candidate` (código inicialmente verificado em
+3403e5f39adebb916bdccde4ccefa68e69ccce29), sem merge enquanto os lotes
+anteriores publicam. Alterações visuais precisam de revisão final; a
+composição e os contratos foram testados como descrito.
