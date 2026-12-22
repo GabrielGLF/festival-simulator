@@ -540,3 +540,44 @@ isolado de CI ([wheels oficiais](https://pypi.org/project/av/19.1.0/)),
 decodificando o vídeo, verificando 1920×1080, duração mínima e quadro de
 áudio. Playwright fixado em 1.66.1, a versão comprovada. Nenhuma alteração
 adicional no simulador. Nova execução pendente.
+
+**Rodada 18 publicada:** produção 51127385980, revisão
+1be34667190da30c5749f3fe3e4f18142c9f48c2. Chromium e PyAV
+confirmaram vídeo 1920×1080 e áudio em ambos os cenários (98 quadros
+e 3,23 s no normal, 385 quadros e 12,85 s no drop tardio).
+Oito módulos públicos HTTP 200; UI e seleção de trechos idênticas às testadas.
+
+## Rodada 21 — 22/12/2026, 15h45 BRT — recuperação do sinal musical SSE
+
+**Motivação:** a produção [CK Productions em Tomorrowland](https://ckproductions.tv/portfolio/tomorrowland/)
+descreve a necessidade de sincronizar controladores de efeitos e luz;
+o festival virtual depende do sinal push do Bridge a ~30 Hz para
+reagir sem uma espera adicional. A conexão EventSource podia permanecer
+aberta sem enviar eventos, ficando indefinidamente relegada ao polling.
+Além disso, callbacks de uma conexão já substituída referenciavam a
+variável global e poderiam fechar a conexão nova. A especificação
+[HTML/EventSource](https://html.spec.whatwg.org/multipage/server-sent-events.html)
+define o fechamento explícito e o mecanismo de reconexão.
+
+**Mudanças:** cada conexão identifica seus próprios callbacks; qualquer
+frame ou erro tardio de fonte antiga é ignorado. Um watchdog de 1 Hz
+fecha conexão que não entrega JSON musical há >=3 s, inclusive durante
+handshake travado, e reconecta com backoff de 500 ms até 5 s, voltando
+a 500 ms apenas quando chegam dados musicais. Não repete a última
+batida ou altera seq até chegar novo frame. A página oculta não dispara
+watchdog; ao retornar verifica a fonte, preservando o epoch de resume
+e a proteção contra replay do Rust. O polling HTTP existente e o demo
+continuam funcionando durante a recuperação. Sem mudança no Bridge
+do Windows, WASM, lasers, animações, materiais ou renderização.
+
+**Arquivos:** `index.html`, `tests/bridge_sse_watchdog.test.mjs`,
+`.github/workflows/candidate-stream.yml`.
+
+**Testes/estado:** 26 Node (5 novos: fluxo saudável 20 mensagens, stream
+travado, callback antigo, backoff até 5 s, aba oculta/retorno) e bootstrap
+de visibilidade aprovados. Testes exercitam o script real em VM com
+EventSource/relógio controlados; não medem latência real do VirtualDJ.
+CI WebGL2/WebGPU e contrato pendentes; branch independente
+sobre a rodada 18 publicada. Não publicar antes da aprovação da
+compilação e dos testes. Após integração preservar ordem 15–21 no
+diário da candidata visual #26.
