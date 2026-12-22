@@ -1004,3 +1004,34 @@ decodificável em 1920x1080 com áudio sintético; ambos builds aprovados.
 PR #31, revisão `3d6f5c767b8637a154d9c9a744dccd6fe7c8308a`.
 Reintegrada à main visual validada na RTX, sem mudança em Rust,
 com rerun de todos os testes e ambos builds.
+
+## Rodada 28 — 22/12/2026, 19h45 BRT — leitura da plateia nas câmeras
+
+**Motivação:** nas capturas reais da RTX da rodada 26, a plateia ainda
+fica quase preta em breakdown, apesar de melhorias anteriores na
+wash. O multiplicador linear de cor dos vértices (1,35) aplicado a
+uma textura sRGB escura e ao tint sRGB deixa o produto final muito
+baixo. Referências de cobertura de público e câmera:
+[Rocking The Daisies](https://www.robe.cz/news/robe-rocks-the-daisies-in-sa)
+e [Goldrush](https://chauvetprofessional.com/news/luis-torres-reflects-wide-range-of-artists-at-goldrush-with-chauvet-professional/).
+
+**Mudanças:** exposição pré-calculada dos mesmos cartões da multidão
+varia com a distância do palco (2,82x primeira fila, 2,46x fundos,
+2,10–1,96x silhuetas em primeiro plano). A exposição linear agora faz
+parte dos vértices existentes, mantendo os mesmos personagens,
+colunas de textura, máscaras, materiais, contagens, mãos e celulares.
+Reduz apenas o piso de Quiet e Hold para preservar contraste no
+silêncio e falso drop; em breakdown e frases ativas o público
+deve ganhar presença sem disputar a tela com o palco. Sem luz,
+drawcall, shader, atualização por quadro ou geometria adicional.
+Não altera o palco nem a direção musical.
+
+**Arquivos:** `src/crowd.rs`, `src/crowd_lighting.rs`,
+`tools/test_led_perf.cjs`, `.github/workflows/candidate-crowd-readability.yml`.
+**Testes locais:** 106 modelos Rust (novo modelo de ganho linear
+limitado, ordenação da profundidade e relação quiet/breakdown),
+32 Node, bootstrap e sintaxe QA. Novo cenário `--mode=crowd-contrast`
+permite comparação A/B das câmeras aérea e pista lateral com
+breakdown e drop fixos. Testes de cor são estimativas matemáticas,
+não prova de luminância real. Candidata aguardando builds e
+comparação de imagens/performance na RTX, não publicada.

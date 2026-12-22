@@ -1,4 +1,4 @@
-// LED framing acceptance in isolated Chromium, Node 22+. Usage: node this.cjs NEW [STOCK] [--mode=all|fit|sky|crowd|dj|beam|perf] [--strict] [--seconds=20] [--out=DIR]
+// LED framing acceptance in isolated Chromium, Node 22+. Usage: node this.cjs NEW [STOCK] [--mode=all|fit|sky|crowd|crowd-contrast|dj|beam|perf] [--strict] [--seconds=20] [--out=DIR]
 "use strict";
 const A=require("node:assert/strict"),C=require("node:crypto"),FS=require("node:fs"),P=require("node:path"),OS=require("node:os");
 const {spawn}=require("node:child_process"),H=require("node:http"),{setTimeout:wait}=require("node:timers/promises");
@@ -6,7 +6,7 @@ const argv=process.argv.slice(2), opt=(n,d)=>argv.find(a=>a.startsWith("--"+n+"=
 const roots=argv.filter(s=>!s.startsWith("--")).map(p=>FS.realpathSync(P.resolve(p)));
 A(roots.length>0&&roots.length<=2,"Specify candidate directory and optional baseline directory");
 const mode=opt("mode","all"),seconds=Number(opt("seconds","20")),out=P.resolve(opt("out","festival-signal-qa"));
-A(["all","fit","sky","crowd","dj","beam","perf"].includes(mode));A(seconds>=10&&seconds<=90);
+A(["all","fit","sky","crowd","crowd-contrast","dj","beam","perf"].includes(mode));A(seconds>=10&&seconds<=90);
 const soft=argv.includes("--software"), strict=argv.includes("--strict");
 const width=Number(opt("width","1920")),height=Math.round(width*9/16);
 A(Number.isInteger(width)&&width>=640&&width<=3840);
@@ -221,6 +221,20 @@ async function clean(){
     });
    }
    verifyCaptureDiversity("crowd",hashes);
+  }
+  if(mode==="crowd-contrast") {
+   // Paired wide and low camera fixtures. Compare the actual audience
+   // silhouettes, depth, and stage visibility; not only whole-frame hashes.
+   for(const variant of (roots[1]?["stock","new"]:["new"])){
+    for(const cam of [5,7]) for(const state of ["breakdown","drop"]){
+     await stage(variant,{cam,state,beat:100.15,vocal:state==="breakdown"?0.95:0},async(w,audit)=>{
+      await wait(1500);
+      const name="crowd-contrast-"+variant+"-"+cam+"-"+state;
+      const hash=await snapshot(w,name);
+      console.log(JSON.stringify({pass:"crowd-contrast",variant,cam,state,hash,audit}));
+     });
+    }
+   }
   }
   if(mode==="all"||mode==="beam"){
    // Live synthetic spectral packets, not a fixed-beat QA state (which

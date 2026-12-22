@@ -33,11 +33,11 @@ pub(super) fn target(c:Cue)->Wash {
     // A neutral slate/warm backlight stays beneath the saturated stage colors.
     // Never make a red or blue show erase faces/heads on its opposite channels.
     let (floor,color_gain,accent_gain,arms_alpha): (f32,f32,f32,f32)=match c.scene {
-        Scene::Quiet=>(0.33,0.06,0.06,0.26),
+        Scene::Quiet=>(0.25,0.04,0.05,0.26),
         Scene::Break=>(0.43,0.17,0.10,0.49),
         Scene::Groove=>(0.46+e*0.08,0.24,0.11,0.72),
         Scene::Build=>(0.47+e*0.09,0.27,0.11,0.76),
-        Scene::Hold=>(0.37,0.10,0.09,0.49),
+        Scene::Hold=>(0.33,0.08,0.07,0.49),
         Scene::High=>(0.53+e*0.04,0.29,0.13,0.82),
         Scene::Drop=>(0.54+e*0.04+0.09*impact,0.27,0.12,0.82),
     };
@@ -89,6 +89,14 @@ impl WashState{
         } 
         self.published
     }
+}
+
+/// Baked linear vertex exposure for the original audience cards. The
+/// distant front rows get more of the stage wash; the camera-near
+/// silhouettes remain subdued. No new vertices, lights or shader cost.
+pub(super) fn vertex_gain(z:f32, foreground:bool)->f32 {
+    let depth=normalized((z+19.0)/62.0);
+    if foreground { 2.10-0.14*depth } else { 2.82-0.36*depth }
 }
 
 /// Baked luminance details. Neither function touches the atlas alpha mask.
@@ -143,6 +151,27 @@ mod tests{
         let old=lin(0.07195)*0.16*luma(old_rgb);
         let next=lin(body_shade(0.5,0.7,0.0,0.5,0))*0.16*1.35*luma(target(cue(Scene::Groove,f)).main);
         assert!(next>old*12.0);
+    }
+    #[test] fn audience_exposure_has_depth_and_preserves_quiet_contrast(){
+        let front=vertex_gain(-19.0,false);
+        let rear=vertex_gain(43.0,false);
+        let fg=vertex_gain(43.0,true);
+        assert!(front>rear&&rear>fg&&fg>1.35);
+        // Actual existing vertex colours are linear. Even the brightest
+        // spectator's authored 0.20 tint and lum range stay below 1.
+        assert!(0.20*1.12*1.05*1.08*front<0.75);
+        for z in [-30.0,-19.0,0.0,43.0,60.0,f32::NAN] {
+            assert!((1.9..=2.82).contains(&vertex_gain(z,true)));
+            assert!((2.45..=2.82).contains(&vertex_gain(z,false)));
+        }
+        // Retain the original black-out silhouette despite the new baked
+        // gain. Breakdown and drop now reveal the people rather than just
+        // the illuminated stage. This is a linear math test, not a pixel claim.
+        let f=[1.0,0.0,0.0];
+        let q=target(cue(Scene::Quiet,f));
+        let old_quiet=[0.33+0.06+0.06*0.04,0.336+0.06*0.20,0.37+0.06*0.72];
+        assert!((0.8..1.3).contains(&(front*luma(q.main)/(1.35*luma(old_quiet)))));
+        assert!(luma(target(cue(Scene::Break,f)).main)*rear > luma(q.main)*front*1.6);
     }
     #[test] fn bounded_upload_cadence_even_with_changing_signal(){
         let mut s=WashState::default();let mut prior=s.update(cue(Scene::Groove,[1.0,0.0,0.0]),1.0/60.0);

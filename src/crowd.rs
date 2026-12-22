@@ -641,7 +641,8 @@ fn spawn_crowd(
         let tint3 = TINTS[rng.pick(TINTS.len())];
         let stage_k = 1.12 - 0.38 * ((z + 19.0) / 62.0).clamp(0.0, 1.0);
         let lum = stage_k * (0.92 + 0.13 * center) * rng.range(0.90, 1.08);
-        let tint = [tint3[0] * lum * 1.35, tint3[1] * lum * 1.35, tint3[2] * lum * 1.35, 1.0];
+        let gain = crowd_lighting::vertex_gain(z, false);
+        let tint = [tint3[0] * lum * gain, tint3[1] * lum * gain, tint3[2] * lum * gain, 1.0];
         let phase = crowd_motion::sector(x, z, rng.pick(PHASES));
         let dist_norm =
             (((x.abs() - 8.0).max(0.0) / 26.0).powi(2) + ((z - 4.0) / 27.0).powi(2)).sqrt();
@@ -802,7 +803,8 @@ fn spawn_crowd(
         let scale = rng.range(0.92, 1.05);
         let h = 1.85 * scale;
         let g = rng.range(0.13, 0.19);
-        let tint = [g * 1.35, g * 0.97 * 1.35, g * 1.02 * 1.35, 1.0];
+        let gain = crowd_lighting::vertex_gain(z, true);
+        let tint = [g * gain, g * 0.97 * gain, g * 1.02 * gain, 1.0];
         let phase = crowd_motion::sector(x, z, rng.pick(PHASES));
         let c = Vec3::new(x, -0.15, z);
         fg[phase].impostor(c, h * 0.62, h, rng.pick(8), tint, true);
@@ -813,7 +815,8 @@ fn spawn_crowd(
             let pos = Vec3::new(side * rng.range(25.0, 34.0), -0.1, rng.range(-6.0, 27.0));
             let h = rng.range(1.70, 1.95);
             let g = rng.range(0.13, 0.19);
-            let tint = [g * 1.35, g * 0.97 * 1.35, g * 1.02 * 1.35, 1.0];
+            let gain = crowd_lighting::vertex_gain(pos.z, true);
+            let tint = [g * gain, g * 0.97 * gain, g * 1.02 * gain, 1.0];
             let phase = crowd_motion::sector(pos.x, pos.z, rng.pick(PHASES));
             fg[phase].impostor(pos, h * 0.62, h, rng.pick(8), tint, true);
         }
