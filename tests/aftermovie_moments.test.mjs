@@ -1,6 +1,6 @@
 import test from 'node:test';
 import assert from 'node:assert/strict';
-import {clipDuration, confirmedDrop, cueFor, keepMoment, canStartMoment, extendForConfirmedDrop, pendingDropCue} from '../public/aftermovie_moments.mjs';
+import {clipDuration, confirmedDrop, cueFor, keepMoment, canStartMoment, extendForConfirmedDrop, pendingDropCue, captureHudFresh} from '../public/aftermovie_moments.mjs';
 
 test('uses buildup, confirmed drop edges and dynamic changes over generic loudness', () => {
   const live = {playing:true,bpm:140,state:'GROOVE',energy:53};
@@ -58,4 +58,14 @@ test('fresh drop waits for recorder finalization but never survives pause or bac
   assert.equal(pendingDropCue(1000,1200,false),false);
   assert.equal(pendingDropCue(-Infinity,1200,true),false);
   assert.equal(pendingDropCue(1000,900,true),false);
+});
+
+test('capture rejects frozen HUD and a suspended tracking interval, but tolerates normal jitter', () => {
+  assert.equal(captureHudFresh(900, 1000, 920), true);
+  assert.equal(captureHudFresh(0, 1250, 1200), true);
+  assert.equal(captureHudFresh(0, 1251, 1200), false);
+  assert.equal(captureHudFresh(1999, 2000, 700), false);
+  for (const value of [undefined, NaN, Infinity, 1001]) {
+    assert.equal(captureHudFresh(value, 1000, 920), false);
+  }
 });

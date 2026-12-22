@@ -59,3 +59,11 @@ export function pendingDropCue(pendingAt, now, playing) {
   return playing && Number.isFinite(pendingAt) && now - pendingAt >= 0
     && now - pendingAt <= 750;
 }
+
+// A clip with a frozen renderer or a suspended timer is not a highlight.
+// The renderer sends a new HUD at ~20 Hz; tolerate brief frame stalls.
+export function captureHudFresh(hudAt, now, lastTick) {
+  return Number.isFinite(hudAt) && Number.isFinite(now) && Number.isFinite(lastTick)
+    && now - hudAt >= 0 && now - hudAt <= 1250
+    && now - lastTick >= 0 && now - lastTick <= 1250;
+}

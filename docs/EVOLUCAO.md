@@ -636,3 +636,35 @@ como o DOM real). Sintaxe Python aprovada. Teste Chrome de servidor
 sintético real e ambos builds aguardam CI. Sem teste de VirtualDJ real.
 Não publicar antes de confirmar CI completo, preservar main e recompor
 a candidata visual após publicação.
+
+## Rodada 27 — 22/12/2026, 19h25 BRT — aftermovie sem imagens congeladas
+
+**Motivação:** [Aftermovie oficial EDC 2024](https://www.insomniac.com/video/edc-las-vegas-2024-aftermovie/):
+o destaque deve preservar o momento de verdade, não a tela parada.
+No simulador o HUD transmite cerca de 20 amostras/s, mas o extrator de
+momentos podia continuar usando energia e contagem antigas por tempo
+indefinido caso o render travasse. [MDN MediaRecorder](https://developer.mozilla.org/en-US/docs/Web/API/MediaRecorder/dataavailable_event)
+documenta que os intervalos e callbacks de captura podem sofrer atrasos.
+
+**Mudanças:** verifica monotonicamente a idade do HUD e do próprio
+intervalo de captura, com tolerância de 1,25 s para picos breves.
+Descarta somente o trecho ativo contaminado por congelamento,
+mantendo os trechos anteriores e a sessão de captura. Limpa a pendência
+de drop e reestabelece baseline no primeiro HUD da retomada, sem
+reexibir um drop histórico; a confirmação seguinte pode gravar
+normalmente. Encerramento manual também verifica a atualidade.
+Mantém seleção de três melhores momentos, exportação 1080p, áudio
+opt-in, cooldown e comportamento com silêncio. Nenhum recurso
+adicional de renderização; apenas uma marca temporal do HUD e
+verificação no timer já existente enquanto Aftermovie está ativo.
+
+**Arquivos:** `index.html`, `public/aftermovie_moments.mjs`,
+`public/aftermovie_ui.mjs`, `tests/aftermovie_moments.test.mjs`,
+`tests/test_aftermovie_browser.py`, `.github/workflows/candidate-aftermovie-fresh.yml`.
+**Testes locais:** 32 Node, bootstrap de visibilidade e sintaxe Python
+aprovados. Novo cenário Chromium congela HUD durante trecho com
+mais de 2 s, verifica descarte, não replay do drop durante retomada
+e captura do próximo drop confirmado; saída 1080p com áudio sintético
+será decodificada junto aos cenários anterior normal e drop tardio.
+Ambos builds e Chromium pendentes; sem teste de RTX/VirtualDJ real.
+Candidata isolada, não publicada.

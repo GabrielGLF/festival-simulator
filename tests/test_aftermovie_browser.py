@@ -14,6 +14,7 @@ p = argparse.ArgumentParser()
 p.add_argument('--executable', required=True)
 p.add_argument('--output', type=Path, required=True)
 p.add_argument('--late-drop', action='store_true', help='Confirm a real drop inside the cooldown after an expired false buildup.')
+p.add_argument('--stall-hud', action='store_true', help='Discard a frozen clip and avoid replaying the stale drop on recovery.')
 args = p.parse_args()
 repo=Path(__file__).resolve().parents[1]
 browser_dir=args.output
@@ -32,6 +33,9 @@ with sync_playwright() as playwright:
     page.add_init_script('''
     window.__synthDisplay = 0;
     let allowed, last;
+    window.__starts = 0;
+    const start = MediaRecorder.prototype.start;
+    MediaRecorder.prototype.start = function (...args) { window.__starts++; return start.apply(this, args); };
     navigator.mediaDevices.setCaptureHandleConfig = cfg => { allowed = cfg.handle; };
     navigator.mediaDevices.getDisplayMedia = async () => {
       const canvas = document.querySelector('#bevy');
@@ -64,9 +68,13 @@ with sync_playwright() as playwright:
         c.fillStyle='#fff';c.font='28px system-ui';c.fillText('FESTIVAL | CAPTURE QA',80,80);
         requestAnimationFrame(frame);
       }; requestAnimationFrame(frame);
-      window.feed = (state,drop,countdown,energy,extra) => window.__festivalHud(JSON.stringify({
-        bpm:128,state,drop,drops:drop?1:0,countdown,energy,extra,playing:true,source:'demo',offset:0
-      }));
+      let currentHud = null;
+      window.feed = (state,drop,countdown,energy,extra,drops=drop?1:0) => {
+        currentHud = {bpm:128,state,drop,drops,countdown,energy,extra,playing:true,source:'demo',offset:0};
+        window.__festivalHud(JSON.stringify(currentHud));
+      };
+      window.__freezeHud = false;
+      setInterval(() => { if (currentHud && !window.__freezeHud) window.__festivalHud(JSON.stringify(currentHud)); }, 50);
       feed('BREAKDOWN',false,null,25,'câmera diretor: cabine');
     }''')
     page.click('#am-toggle')
@@ -83,7 +91,16 @@ with sync_playwright() as playwright:
     page.click('#am-start')
     page.wait_for_function("document.body.classList.contains('am-capture')")
     page.evaluate("feed('BUILDUP',false,6,48,'câmera diretor: cabine')")
-    if args.late_drop:
+    if args.stall_hud:
+        page.wait_for_timeout(2500)
+        page.evaluate("window.__freezeHud=true")
+        page.wait_for_timeout(2100)
+        # A confirmed drop while our HUD was frozen is only a baseline on recovery.
+        page.evaluate("window.__freezeHud=false; feed('DROP',true,null,95,'câmera diretor: frontal aberto',1)")
+        page.wait_for_timeout(2400)
+        assert page.evaluate("__starts") == 1
+        page.evaluate("feed('DROP',true,null,95,'câmera diretor: frontal aberto',2)")
+    elif args.late_drop:
         # False forecast, no new cue while the clip finishes (~10.3 s at
         # 128 BPM). A real confirmation at 11 s is inside the old 15.5 s
         # lockout, and must still produce a second distinct recording.
@@ -92,11 +109,14 @@ with sync_playwright() as playwright:
         page.wait_for_timeout(10700)
     else:
         page.wait_for_timeout(700)
-    page.evaluate("feed('DROP',true,null,95,'câmera diretor: frontal aberto')")
+    if not args.stall_hud:
+        page.evaluate("feed('DROP',true,null,95,'câmera diretor: frontal aberto')")
     page.wait_for_timeout(2600)
     page.keyboard.press('Alt+Shift+KeyM')
     page.wait_for_function("document.querySelector('#am-downloads a') !== null")
     assert page.evaluate('__track.readyState') == 'ended'
+    if args.stall_hud:
+        assert page.evaluate("__starts") == 2
     links=page.locator('#am-downloads a')
     assert links.count() == (2 if args.late_drop else 1), links.all_inner_texts()
     assert 'drop' in links.first.inner_text(), links.all_inner_texts()
