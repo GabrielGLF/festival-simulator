@@ -674,3 +674,61 @@ na RTX ainda pendentes; não publicado. Integrada à mesma candidata
 #26 sobre a rodada 18 já publicada em 1be34667190da30c5749f3fe3e4f18142c9f48c2
 (CI de produção 51127385980 conferido; oito módulos HTTP 200 e arquivos
 do aftermovie idênticos aos testados).
+## Rodada 21 — 22/12/2026, 15h45 BRT — recuperação do sinal musical SSE
+
+**Motivação:** a produção [CK Productions em Tomorrowland](https://ckproductions.tv/portfolio/tomorrowland/)
+descreve a necessidade de sincronizar controladores de efeitos e luz;
+o festival virtual depende do sinal push do Bridge a ~30 Hz para
+reagir sem uma espera adicional. A conexão EventSource podia permanecer
+aberta sem enviar eventos, ficando indefinidamente relegada ao polling.
+Além disso, callbacks de uma conexão já substituída referenciavam a
+variável global e poderiam fechar a conexão nova. A especificação
+[HTML/EventSource](https://html.spec.whatwg.org/multipage/server-sent-events.html)
+define o fechamento explícito e o mecanismo de reconexão.
+
+**Mudanças:** cada conexão identifica seus próprios callbacks; qualquer
+frame ou erro tardio de fonte antiga é ignorado. Um watchdog de 1 Hz
+fecha conexão que não entrega JSON musical há >=3 s, inclusive durante
+handshake travado, e reconecta com backoff de 500 ms até 5 s, voltando
+a 500 ms apenas quando chegam dados musicais. Não repete a última
+batida ou altera seq até chegar novo frame. A página oculta não dispara
+watchdog; ao retornar verifica a fonte, preservando o epoch de resume
+e a proteção contra replay do Rust. O polling HTTP existente e o demo
+continuam funcionando durante a recuperação. Sem mudança no Bridge
+do Windows, WASM, lasers, animações, materiais ou renderização.
+
+**Arquivos:** `index.html`, `tests/bridge_sse_watchdog.test.mjs`,
+`.github/workflows/candidate-stream.yml`.
+
+**Testes/estado:** 26 Node (5 novos: fluxo saudável 20 mensagens, stream
+travado, callback antigo, backoff até 5 s, aba oculta/retorno) e bootstrap
+de visibilidade aprovados. Testes exercitam o script real em VM com
+EventSource/relógio controlados; não medem latência real do VirtualDJ.
+CI WebGL2/WebGPU e contrato pendentes; branch independente
+sobre a rodada 18 publicada. Não publicar antes da aprovação da
+compilação e dos testes. Após integração preservar ordem 15–21 no
+diário da candidata visual #26.
+
+**Regressão adicional:** `tests/test_bridge_sse_browser.py` usa Chromium
+real em CI e servidor HTTP sintético na mesma rota /events. Entrega
+duas mensagens, mantém o socket aberto e travado, exige nova conexão
+entregando a terceira mensagem; verifica sequência e exatamente duas
+conexões. A nuvem local não contém Chromium executável, portanto o
+teste fica no CI. Sem conexão ao VirtualDJ ou uso do PC pessoal.
+
+**Verificação 16h15 BRT:** CI 51140161526 aprovou modelos, contrato,
+26 testes Node e bootstrap, mas o Chromium não recebeu as duas mensagens
+iniciais e os builds foram pulados. A fixture agora serve o HTML de teste
+por um servidor HTTP real sem interceptação Playwright, mantendo duas
+origens localhost, exatamente a rota /events, e registra erros/requisições
+e estado inicial em caso de falha. O runtime não foi alterado nesta
+correção de teste. Ainda não publicar; nova execução pendente.
+
+**Verificação 16h24 BRT:** CI 51146291007 passou integralmente: 26 Node,
+modelos Rust e contrato, visibilidade e Chromium com HTTP real (2 conexões,
+3 frames ordenados; recuperação do socket sem encerrar pelo servidor).
+Builds WebGL2/WebGPU aprovados. PR #29 integrado a main em
+f2478c175a30b47bb9dafb1361d76204d9d82621, publicação Pages em andamento.
+Candidata visual #26 recomposta com o mesmo índice HTML, sem alterar
+a implementação visual das rodadas 15–17,19–20. A inspeção visual e FPS
+na RTX continua obrigatória para publicar a candidata visual.
