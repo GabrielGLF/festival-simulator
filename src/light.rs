@@ -1,5 +1,7 @@
 #[path = "light_batch.rs"]
 mod light_batch;
+#[path = "laser_towers.rs"]
+mod laser_towers;
 #[path = "fpv_path.rs"]
 mod fpv_path;
 use crate::drones::DroneShow;
@@ -1046,6 +1048,7 @@ fn spawn_light_rig(
     let plain_mat = materials.add(additive_vertex_mat_culled());
     rig.fixture_mat = Some(plain_mat.clone());
     light_batch::spawn(&mut commands, &mut meshes, &mut materials, &mut images);
+    laser_towers::spawn(&mut commands, &mut meshes, &mut materials);
     let sky_mat = materials.add(additive_mat(images.add(sky_beam_texture()), 0.0));
     commands.spawn((
         SkyFan {
