@@ -30,6 +30,7 @@ jobs:
           browser="$(command -v google-chrome || command -v chromium)"
           test -n "$browser"
           python3 tests/test_bridge_sse_browser.py --executable "$browser"
+          python3 tests/test_bridge_http_browser.py --executable "$browser"
       - name: Build WebGL2 and patched WebGPU, identical to production
         run: |
           curl -fsSL https://github.com/wasm-bindgen/wasm-bindgen/releases/download/0.2.130/wasm-bindgen-0.2.130-x86_64-unknown-linux-musl.tar.gz | tar xz

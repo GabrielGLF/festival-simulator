@@ -810,3 +810,46 @@ o conjunto ~0,259 ms/quadro versus ~0,219 ms na rodada anterior em
 execuções consecutivas (variação de máquina, não FPS de render).
 Não é teste de GPU ou VirtualDJ. Incluídos os IDs 26 e 27 nos roteiros
 de inspeção de navegador e RTX. Candidata #26; CI e inspeção real pendentes.
+## Rodada 24 — 22/12/2026, 17h45 BRT — polling musical não fica travado
+
+**Motivação:** quando o streaming push falha, o fallback /music mantém
+a sincronização enquanto o SSE se recupera. O código antigo
+[`ehttp 0.5`](https://docs.rs/crate/ehttp/0.5.0) guardava um booleano
+inflight até retorno da chamada; uma resposta HTTP que jamais terminava
+impedia tentativas novas. O usuário ficava sem áudio reativo nesse caminho.
+O [Fetch Standard](https://fetch.spec.whatwg.org/) prevê cancelamento
+explícito do request por sinal de abort.
+
+**Mudanças:** navegador passa a realizar o polling solicitado pelo Rust
+por um único fetch abortável, com deadline de 750 ms inclusive para
+corpo incompleto. O slot é liberado ao expirar, e callbacks antigos
+nunca escrevem no slot novo. Apenas o último resultado, com idade
+<180 ms desde recebimento, pode ser consumido uma vez. SSE novo cancela
+o fallback; troca para aba oculta também cancela e limpa o resultado.
+O contador de SSE não é alterado por polling, portanto o Rust continua
+distinguindo push e fallback. O intervalo e critérios originais do Rust
+(40 ms enquanto conectado, 1 s sem Bridge; fallback após 1 s sem SSE,
+demo após 2,5 s) e o caminho nativo anterior são mantidos. Sem mudança
+em Bridge Windows, detectores musicais, materiais, entidades, resolução,
+drawcalls nem processamento visual; a leitura do inbox web agora usa
+o import JS em vez de mutex. Nenhum pedido HTTP novo quando o SSE está
+estável além do comportamento inicial já existente.
+
+**Arquivos:** `index.html`, `src/music.rs`,
+`tests/bridge_http_fallback.test.mjs`, `tools/test_visibility_bootstrap.mjs`,
+`tests/test_bridge_http_browser.py`, `.github/workflows/candidate-poll.yml`.
+**Testes:** 31 Node (5 novos: deadline, corpo incompleto, callbacks
+atrasados, prioridade SSE, visibilidade, erro HTTP); regressão da
+visibilidade aprovada (mock corrigido para aceitar múltiplos listeners,
+como o DOM real). Sintaxe Python aprovada. Teste Chrome de servidor
+sintético real e ambos builds aguardam CI. Sem teste de VirtualDJ real.
+Não publicar antes de confirmar CI completo, preservar main e recompor
+a candidata visual após publicação.
+
+**Verificação 18h03 BRT:** CI 51165583125 passou todos os testes,
+Chromium real confirmou recuperação de resposta HTTP incompleta e
+prioridade SSE, além de ambos builds. PR #30 integrado ao main em
+1fb9027c179b1277878e2f6240fccad205eef974; publicação em andamento.
+Candidata visual #26 recomposta com os arquivos exatos do fallback,
+incluindo CI para ambas as regressões de transporte. Rodada 23
+já compilada em 3a3d65c8 (CI 51159302232), ainda requer RTX.
