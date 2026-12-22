@@ -258,6 +258,67 @@
     });
   }
   window.__readFestivalJson = () => window.__festivalMusicJson;
+  // HTTP fallback is requested by Rust only when SSE is stale. The
+  // old ehttp callback had no deadline: a hung response blocked all
+  // later fallback attempts. The browser owns exactly one abortable
+  // request and never lets it overwrite a subsequent SSE frame.
+  {
+    let pending = null, ready = null;
+    function retire(request) {
+      if (pending !== request) return;
+      pending = null;
+      clearTimeout(request.timer);
+      request.controller.abort();
+    }
+    window.__festivalCancelPoll = function () {
+      ready = null;
+      if (pending !== null) retire(pending);
+    };
+    window.__festivalPollMusic = function () {
+      if (pending !== null || document.hidden) return;
+      const request = {
+        controller: new AbortController(),
+        seq: window.__festivalMusicSeq,
+        started: performance.now(),
+        timer: null,
+      };
+      pending = request;
+      request.timer = setTimeout(() => retire(request), 750);
+      (async function () {
+        try {
+          const response = await fetch('http://127.0.0.1:5001/music', {
+            cache: 'no-store', signal: request.controller.signal,
+          });
+          if (!response.ok) return;
+          const text = await response.text();
+          const now = performance.now();
+          if (pending === request && !document.hidden
+              && request.seq === window.__festivalMusicSeq
+              && now - request.started < 750
+              && text.trimStart().charAt(0) === '{') {
+            ready = {text, seq: request.seq, received: now};
+          }
+        } catch (_) {
+          // Network errors and aborts both release the one request slot.
+        } finally {
+          if (pending === request) {
+            clearTimeout(request.timer);
+            pending = null;
+          }
+        }
+      })();
+    };
+    window.__takeFestivalPollJson = function () {
+      const result = ready;
+      ready = null;
+      if (result && !document.hidden && result.seq === window.__festivalMusicSeq
+          && performance.now() - result.received < 180) return result.text;
+      return null;
+    };
+    document.addEventListener('visibilitychange', () => {
+      if (document.hidden) window.__festivalCancelPoll();
+    });
+  }
   (function () {
     if (typeof EventSource === 'undefined') return;
     var delay = 500, timer = null, es = null, lastTraffic = 0;
@@ -285,6 +346,7 @@
         if (data.trimStart().charAt(0) !== '{') return;
         window.__festivalMusicJson = data;
         window.__festivalMusicSeq++;
+        window.__festivalCancelPoll();
         lastTraffic = performance.now();
         delay = 500;
       }
