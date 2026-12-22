@@ -521,3 +521,61 @@ na RTX.
 `candidate-check.yml` executa testes e produz os mesmos binários WebGL2/WebGPU da produção, mas somente em branch de QA, sem deploy ao site. Gera artefato com revisão exata para validação na RTX e evita perder código/compilação se a nuvem for reiniciada.
 
 **Verificações locais da candidata 15–16:** 80 testes determinísticos em Rust e 18 testes Node aprovados. Compilação integral dos dois backends ainda não certificada na revisão reconstruída; workflow separado executará este passo. O PR #25 (rodadas 7–14) foi integrado em 3e0b4d26acd2d12cf42739d91f953bcc1a023795 às 12h10 BRT; execução 51091765712 em publicação.
+
+## Rodada 17 — 22/12/2026, 12h45 BRT — reflexo cinematográfico coerente com a câmera
+
+**Motivação:** as câmeras do Freedom Stage de Tomorrowland foram operadas
+pela Epic Cinema com foco na imagem semelhante à visão presencial
+([RED, relato da equipe](https://www.reddigitalcinema.com/beyond-cinema-stories/tomorrowland-multi-cam-live)).
+A documentação de [efeitos ópticos da Unreal Engine](https://dev.epicgames.com/documentation/en-us/unreal-engine/add-post-process-volumes)
+também descreve o flare como reflexo de luz que entra na lente. No festival,
+a intensidade do reflexo era escolhida pela proximidade do raio à câmera,
+independentemente da orientação da lente. Um raio atrás da câmera podia
+aparecer como um risco brilhante na frente, inclusive em movimento FPV.
+
+**Mudanças:** a escolha do único reflexo já existente passa a considerar
+a incidência frontal. A intensidade original é preservada para luz
+diretamente à frente; dissolve suavemente durante a virada de câmera e
+não seleciona luz de trás. Não há replay do reflexo enquanto a música
+se ressincroniza após aba oculta. Preserva a forma, cor, tamanho, limite
+de brilho, seleção por proximidade, efeitos originais do palco, tomadas,
+controles manuais e todas as torres. Não altera os raios visíveis, seus
+movimentos ou sincronização musical; não adiciona malhas, materiais,
+entidades, passes, amostras de textura nem draw calls. Um produto escalar
+e uma interpolação polinomial por candidato ativo; rejeita cedo os de trás.
+
+**Arquivos:** `src/light.rs`, `src/camera_flare.rs`,
+`tests/test_show_models.sh`, `.github/workflows/candidate-optics.yml`.
+
+**Testes/estado:** 76 testes Rust modelos (4 novos: fonte de trás,
+intensidade original frontal, 1000 passos de rotação contínua e prioridade
+da luz frontal), 18 Node aprovados. Build WebGL2 e WebGPU isolado em CI
+pendente; não há medição RTX nem comprovação visual. Candidata separada
+das rodadas 15–16 do [PR #26](https://github.com/GabrielGLF/festival-simulator/pull/26),
+sem publicação automática. Na integração preservar as entradas 15–16
+antes da 17 e unir os modelos de regressão nas duas branches.
+
+## Rodada 19 — 22/12/2026, 13h45 BRT — validação integrada da cabine e óptica
+
+**Motivação:** uma única sessão na RTX deve testar as melhorias juntas,
+não em versões dispersas. Na produção real, o enquadramento do DJ e
+a iluminação precisam funcionar em conjunto (referência da equipe
+[FD Productions, livestream Tomorrowland](https://fdproductions.be/en/cases/livestreams/tomorrowland-livestreams-2/)).
+
+**Mudanças:** integrei as rodadas 15–17 em uma candidata baseada no PR #26,
+com as duas câmeras próximas da cabine, os reflexos ópticos e todas as
+regressões. O roteiro `tools/test_led_perf.cjs` ganhou opção `--mode=dj`:
+captura vocal baixo/alto no mesmo beat e nas câmeras 3 e 10,
+depois dois níveis de análise de áudio simulada aceitos pelo HUD na câmera 3.
+Compara hashes como proteção contra capturas congeladas, mas exige
+inspeção humana das poses, mãos/CDJ e medidores. O modo completo continua
+incluindo comparações nativas 1080p e gate estrito de FPS. O artefato da
+candidata inclui o roteiro em `qa/test_led_perf.cjs`, só no pacote isolado.
+Não acrescenta campos nem custo ao renderizador em produção.
+
+**Testes/estado:** 84 testes Rust modelos, 18 Node e sintaxe do roteiro
+aprovados. Os builds isolados dos PRs #26 e #27 foram aprovados
+(51093321322 e 51099947136). Nova compilação conjunta pendente;
+prova visual e FPS da RTX/VirtualDJ real ainda pendentes. PR #28
+inclui a rodada 18 independente (captura de aftermovie); manter as entradas
+por ordem após integração, inclusive se ela for publicada primeiro.

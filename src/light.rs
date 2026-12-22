@@ -8,6 +8,8 @@ mod architectural_accents;
 mod sky_light_balance;
 #[path = "camera_sky.rs"]
 mod camera_sky;
+#[path = "camera_flare.rs"]
+mod camera_flare;
 #[path = "firework_canvas.rs"]
 mod firework_canvas;
 #[path = "fireworks_render.rs"]
@@ -3892,9 +3894,15 @@ fn camera_director(
     show.cam_pos = cam_pos;
     show.cam_fwd = cam_fwd;
     let mut best: Option<(f32, [f32; 3], Vec3, Vec3)> = None;
-    if !music.silence {
+    if !music.silence && !music.resuming_view {
         for &(c, k, origin, dir) in rig.laser_state.iter() {
             if k < 0.08 {
+                continue;
+            }
+            // The incoming ray must face the lens; a rear source must not
+            // win the existing single-quad optical accent.
+            let facing = camera_flare::facing_gain(-dir.dot(cam_fwd));
+            if facing <= 0.0 {
                 continue;
             }
             let to_cam = cam_pos - origin;
@@ -3909,7 +3917,7 @@ fn camera_director(
             if align <= 0.01 {
                 continue;
             }
-            let strength = (align * soft_k(k)).clamp(0.0, 0.75);
+            let strength = (align * soft_k(k)).clamp(0.0, 0.75) * facing;
             if best.map(|(b, _, _, _)| strength > b).unwrap_or(true) {
                 best = Some((strength, c, closest, dir));
             }

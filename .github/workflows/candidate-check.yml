@@ -15,7 +15,7 @@ jobs:
           targets: wasm32-unknown-unknown
       - uses: Swatinem/rust-cache@v2
         with:
-          key: festival-dj-preview
+          key: festival-integrated-preview
       - name: Tests
         run: |
           bash tests/test_show_models.sh
@@ -37,9 +37,11 @@ jobs:
           "$bindgen" --target web --no-typescript --out-dir "$root/site" --out-name show3d_webgpu "$root/target/wasm32-unknown-unknown/release/show3d.wasm"
           cp index.html "$root/site/"
           cp -R public "$root/site/"
+          mkdir -p "$root/site/qa"
+          cp tools/test_led_perf.cjs "$root/site/qa/"
           printf '%s\n' "$GITHUB_SHA" > "$root/site/revision.txt"
       - uses: actions/upload-artifact@v4
         with:
-          name: festival-dj-candidate
+          name: festival-integrated-candidate
           path: site/
           retention-days: 7
