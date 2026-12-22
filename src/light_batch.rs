@@ -248,7 +248,6 @@ pub(super) fn choreograph(
     skip_washes: bool,
     signature_motif: Option<Signature>,
     now: f32,
-    story: crate::signal_story::Frame,
 ) -> [CueRay; EXTRA_COUNT] {
     let mut rays = [CueRay::OFF; EXTRA_COUNT];
     if !music.playing || music.silence || music.silence_stage >= 2 || show.master < 0.01 {
@@ -266,7 +265,6 @@ pub(super) fn choreograph(
     };
     let impact = show.impact.clamp(0.0, 1.0);
     let master = show.master * (1.0 - 0.85 * show.pre_drop);
-    let focus = story.focus();
     let bass = music.instruments.bass.clamp(0.0, 1.0);
     let hi = music.hand.eq_high_k().clamp(0.0, 1.25);
     let is_drop = stage == Show::Drop;
@@ -287,7 +285,7 @@ pub(super) fn choreograph(
         } else {
             music.beat_total.rem_euclid(4.0)
         };
-        let gain = master * hi * texture_gain * (1.0 - 0.44 * focus);
+        let gain = master * hi * texture_gain;
         draw_signature(
             &mut rays[..BEAT_RAY_COUNT],
             motif,
@@ -385,32 +383,6 @@ pub(super) fn choreograph(
             };
         }
     }
-    // Visual causality: iris expands at the center, then the same signal
-    // reaches inboard and outboard projectors. Override at most four existing
-    // accent ribbons: no new LEDs, light entities or transparent passes.
-    if story.chapter == crate::signal_story::Chapter::Reveal {
-        for slot in 0..4 {
-            let station = slot / 2;
-            let side = if slot % 2 == 0 { -1.0 } else { 1.0 };
-            let delay = 0.098 + 0.125 * station as f32 + if side * story.direction < 0.0 { 0.028 } else { 0.0 };
-            let age = story.release - delay;
-            if !(0.0..0.49).contains(&age) {
-                continue;
-            }
-            let gate = (age / 0.064).min(1.0) * (1.0 - age/0.49).powi(2);
-            let origin = laser_towers::laser_port(side, station, 1);
-            let hue = mix([0.12, 0.71, 1.0], [1.0, 0.49, 0.14], story.palette * 0.79);
-            let tint = emissive(hue, 3.0);
-            rays[MICRO_START + slot] = CueRay {
-                origin,
-                end: Vec3::new(side * (7.0 + age * 92.0), 31.0 + 24.0 * age, origin.z + 29.0),
-                tint: [tint.red, tint.green, tint.blue],
-                strength: (0.54 + story.energy * 0.31) * gate * master.max(0.42),
-                width: 0.26,
-                profile: Profile::Beam,
-            };
-        }
-    }
     if skip_washes {
         return rays;
     }
@@ -442,8 +414,7 @@ pub(super) fn choreograph(
                 _ => 0.0,
             }
         } * master
-            * floor_wash_gain(signature_motif, pair)
-            * (1.0 - 0.64 * focus);
+            * floor_wash_gain(signature_motif, pair);
         if strength < 0.017 {
             continue;
         }
