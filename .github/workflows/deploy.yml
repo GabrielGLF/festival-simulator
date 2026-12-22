@@ -68,6 +68,10 @@ jobs:
         with:
           targets: wasm32-unknown-unknown
 
+      - name: Validar modelos determinísticos do show
+        if: steps.modules.outputs.compile == 'yes'
+        run: bash tests/test_show_models.sh
+
       - uses: Swatinem/rust-cache@v2
         if: steps.modules.outputs.compile == 'yes'
 
