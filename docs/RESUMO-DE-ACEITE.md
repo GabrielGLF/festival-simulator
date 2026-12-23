@@ -1,6 +1,6 @@
 # Festival Simulator — resumo da evolução e aceite
 
-**Atualizado:** 23/12/2026, 11h45 (Brasília).
+**Atualizado:** 23/12/2026, 13h45 (Brasília).
 
 Este resumo separa o que já está no site do que está preparado para
 ser testado. O [diário técnico](EVOLUCAO.md) contém todas as mudanças,
@@ -55,6 +55,13 @@ foi rejeitada por baixa legibilidade; a segunda ampliou placas,
 contraste e profundidade aparente. Não está no site nem na
 candidata integrada; depende de teste RTX antes de qualquer
 incorporação.
+
+Rodada 61, diálogo de holofotes: alternância musical de banco
+esquerdo/direito com movimento gradual em trechos comuns de
+energia, sem modificar drops ou lasers. Cinco pares de capturas
+e trace do renderer validaram os ganhos e deslocamentos, com
+valores neutros no drop e na frase sem efeito. Independente
+do mosaico e da PR #35, sem publicação.
 
 ## Aceite objetivo antes da publicação
 
@@ -150,3 +157,4 @@ auditoria ou validação; não acrescenta recurso visual.
 | 58 | 15 fases e três impactos distintos, relógio funcional; tempo real aguarda RTX | QA funcional concluído; sem deploy |
 | 59 | 87 listeners e 318 nós DOM estáveis após coleta em três ciclos | QA concluído; sem deploy |
 | 60 | mosaico cinético industrial, 31 temas intactos e 300 casos de seleção | Experimento aprovado em QA; não publicado |
+| 61 | diálogo musical entre holofotes, pan suave e drop protegido | Experimento aprovado em QA; não publicado |

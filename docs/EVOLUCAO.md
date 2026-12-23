@@ -2402,3 +2402,52 @@ Evidência: `docs/qa/r60-visual-evidence.json`.
 PR #35 congelada em 420be1b; main permanece 8ca2f7bc.
 Validação real na RTX 5060 e VirtualDJ pendente; nenhuma
 mudança na versão pública nem no Bridge.
+
+
+## Rodada 61 — 23/12/2026, 13h45 BRT — pergunta e resposta entre holofotes
+
+**Status:** experimento separado, não publicado, fora da PR #35.
+Referências: [Steve Lieberman / CHAUVET](https://chauvetprofessional.com/news/steve-lieberman-inspired-light/),
+[Bobby Grey / CHAUVET](https://chauvetprofessional.com/news/bobby-grey-passionate-light/)
+e [Defqon.1 / Syncronorm](https://www.syncronorm.com/newsitem/defqon-2026).
+A ideia é variar o foco e direção de luz durante uma passagem
+musical, deixando os momentos de destaque fazerem contraste.
+
+Na segunda metade de certas frases de 32 batidas, os graves
+e a caixa conversam entre bancos espelhados dos moving heads.
+A atenção alterna direita/esquerda em cada passagem, com
+deslocamento gradual dos alvos para um lado da plateia.
+Frases neutras e sinais ambíguos mantêm o equilíbrio original.
+O ganho linear dos dois lados soma 2 (não é uma medida de
+luz física após tonemapping). Não adiciona malhas, materiais,
+lasers, flashes ou cues; não modifica drops confirmados, efeitos
+aéreos, blackout, controles ativos do DJ ou presets manuais.
+
+A primeira tentativa, somente intensidade, compilou e passou
+nos testes, mas foi rejeitada na revisão de dez capturas por
+ser sutil demais. Na segunda, o movimento lateral gradual
+dos feixes permite ver a resposta sem um salto abrupto.
+O estado protegido retorna imediatamente ao movimento original.
+
+**Validação:** CI 51372749200, quatro testes do modelo e
+regressões, compilações WebGL2 e WebGPU. CI 51378906035, 5/5
+comparações, dez capturas reais Chromium software 960×540.
+O trace opt-in do próprio renderer registrou:
+- kick: ganho esquerda 0,7606, direita 1,2394; pan +4,3098;
+- caixa: ganho esquerda 1,2987, direita 0,7013; pan −5,3757;
+- passagem invertida: esquerda 1,2394, direita 0,7606; pan −4,3098;
+- passagem neutra e drop protegido: ganhos 1,0/1,0, pan 0;
+  o drop explicitamente desabilitou a coreografia.
+
+Revisão visual confirma mudança angular dos feixes coloridos
+com continuidade do palco, tela e lasers. A área luminosa
+global nas capturas variou <0,3 ponto percentual entre os pares;
+isso é apenas uma comparação de imagens, não medição de FPS
+ou consumo/energia gráfica. A animação temporal impede afirmar
+identidade pixel a pixel entre capturas. Sem teste de áudio real.
+
+Revisão experimental: `b7fef91ddda29f77d5ed77703d2ff9da1c1b5691`.
+Artefato 17679353210, SHA256
+`e3a8839ad592a013ecbd81ffa10590a0035649a8a205aaefc6cd0ff83331dc95`.
+Evidência: `docs/qa/r61-beam-dialogue-evidence.json`.
+A candidata integrada e o site publicado permanecem inalterados.
