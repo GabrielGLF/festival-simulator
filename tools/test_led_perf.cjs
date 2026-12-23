@@ -1,4 +1,4 @@
-// LED framing acceptance in isolated Chromium, Node 22+. Usage: node this.cjs NEW [STOCK] [--mode=all|fit|sky|crowd|crowd-contrast|dj|beam|perf] [--strict] [--seconds=20] [--out=DIR]
+// LED framing acceptance in isolated Chromium, Node 22+. Usage: node this.cjs NEW [STOCK] [--mode=all|fit|sky|crowd|crowd-contrast|dj|beam|director|perf] [--strict] [--seconds=20] [--out=DIR]
 "use strict";
 const A=require("node:assert/strict"),C=require("node:crypto"),FS=require("node:fs"),P=require("node:path"),OS=require("node:os");
 const {spawn}=require("node:child_process"),H=require("node:http"),{setTimeout:wait}=require("node:timers/promises");
@@ -6,7 +6,7 @@ const argv=process.argv.slice(2), opt=(n,d)=>argv.find(a=>a.startsWith("--"+n+"=
 const roots=argv.filter(s=>!s.startsWith("--")).map(p=>FS.realpathSync(P.resolve(p)));
 A(roots.length>0&&roots.length<=2,"Specify candidate directory and optional baseline directory");
 const mode=opt("mode","all"),seconds=Number(opt("seconds","20")),out=P.resolve(opt("out","festival-signal-qa"));
-A(["all","fit","sky","crowd","crowd-contrast","dj","beam","perf"].includes(mode));A(seconds>=10&&seconds<=90);
+A(["all","fit","sky","crowd","crowd-contrast","dj","beam","director","perf"].includes(mode));A(seconds>=10&&seconds<=90);
 const soft=argv.includes("--software"), strict=argv.includes("--strict");
 const width=Number(opt("width","1920")),height=Math.round(width*9/16);
 A(Number.isInteger(width)&&width>=640&&width<=3840);
@@ -283,6 +283,41 @@ async function clean(){
     }
     verifyCaptureDiversity("dj-meter",hashes);
    });
+  }
+  if(mode==="director"){
+   // Sustained synthetic music across multiple camera phrases. Inspect
+   // the actual director's shots; no forced camera in this QA mode.
+   for(const variant of (roots[1]?["stock","new"]:["new"])){
+    await stage(variant,{},async(w,audit)=>{
+     await ev(w,"("+inject+")()");
+     const timeline=[],photos=new Set(),start=Date.now();
+     let prev="";
+     for(const [label,state,ms,extras] of [
+      ["groove","GROOVE",24000,{}],
+      ["high","HIGH_ENERGY",18000,{hard:true,accents:true}],
+      ["break","BREAKDOWN",16000,{}],
+      ["drop","DROP",9000,{id:101,hard:true}]
+     ]){
+      await scene(w,label,state,extras);
+      const untilTime=Date.now()+ms;
+      while(Date.now()<untilTime){
+       const extra=await ev(w,"window.__festivalLastHud?.extra||''");
+       const name=extra.match(/câmera diretor:\s*([^·|\n]+)/i)?.[1]?.trim()||"";
+       if(name&&name!==prev){
+        timeline.push({name,state,ms:Date.now()-start});prev=name;
+        if(!photos.has(name)&&photos.size<10){
+         photos.add(name);await wait(450);
+         await snapshot(w,"director-"+variant+"-"+photos.size);
+        }
+       }
+       await wait(230);
+      }
+     }
+     FS.writeFileSync(P.join(out,"director-"+variant+".json"),JSON.stringify({timeline,audit},null,2));
+     console.log(JSON.stringify({pass:"director",variant,cuts:timeline.length,distinct:new Set(timeline.map(x=>x.name)).size,timeline}));
+     A(new Set(timeline.map(x=>x.name)).size>=5,"Expected varied actual director shots: "+JSON.stringify(timeline));
+    });
+   }
   }
   if(mode==="all"||mode==="perf"){
    let old;

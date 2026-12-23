@@ -8,6 +8,8 @@ mod architectural_accents;
 mod sky_light_balance;
 #[path = "camera_sky.rs"]
 mod camera_sky;
+#[path = "camera_editor.rs"]
+mod camera_editor;
 #[path = "camera_flare.rs"]
 mod camera_flare;
 #[path = "beam_sweep_clock.rs"]
@@ -154,7 +156,7 @@ struct LightShow {
     rng: u64,
     cam_auto: bool,
     cam_shot: usize,
-    cam_prev_shot: usize,
+    cam_history: camera_editor::History,
     cam_from_pos: Vec3,
     cam_from_look: Vec3,
     cam_trans: f32,
@@ -218,7 +220,7 @@ impl Default for LightShow {
             rng: 0x1EAF_2026_1214,
             cam_auto: qa_cam.is_none(),
             cam_shot: qa_cam.unwrap_or(0).min(SHOTS.len() - 1),
-            cam_prev_shot: usize::MAX,
+            cam_history: camera_editor::History::new(qa_cam.unwrap_or(0).min(SHOTS.len() - 1)),
             cam_from_pos: SHOTS[0].from_pos,
             cam_from_look: SHOTS[0].from_look,
             cam_trans: 1.0,
@@ -1652,6 +1654,7 @@ fn light_director(
     }
     if keys.just_pressed(KeyCode::KeyC) {
         show.cam_auto = !show.cam_auto;
+        show.cam_pending = None;
         show.cam_since_beat = music.beat_total;
         if show.cam_auto {
             show.cam_hold_until_beat = -1000.0;
@@ -3575,7 +3578,7 @@ fn start_plan(show: &mut LightShow, idx: usize, beat: f32, trans_beats: f32, dur
         show.cam_plan_dur_beats = dur_beats.max(show.cam_plan_dur_beats);
         return;
     }
-    show.cam_prev_shot = show.cam_shot;
+    show.cam_history.record(idx);
     show.cam_shot = idx;
     show.cam_trans = 0.0;
     show.cam_trans_dur_beats = trans_beats;
@@ -3586,16 +3589,8 @@ fn start_plan(show: &mut LightShow, idx: usize, beat: f32, trans_beats: f32, dur
     show.cam_frozen_pose = None;
 }
 fn pick_plan(show: &mut LightShow, pool: &[usize]) -> usize {
-    for _ in 0..8 {
-        let idx = pool[(show.rand() * pool.len() as f32) as usize % pool.len()];
-        if idx != show.cam_shot && idx != show.cam_prev_shot {
-            return idx;
-        }
-    }
-    pool.iter()
-        .copied()
-        .find(|&i| i != show.cam_shot)
-        .unwrap_or(pool[0])
+    let random = show.rand();
+    show.cam_history.choose(pool, show.cam_shot, random)
 }
 fn plan_pool(st: Show, drones_active: bool) -> &'static [usize] {
     match st {
@@ -3695,6 +3690,17 @@ fn camera_director(
     }
     let fpv_locked = show.cam_shot == SHOT_FPV
         && show.cam_fpv_age < fpv_path::TOTAL_BEATS + fpv_path::REVEAL_HOLD_BEATS;
+    // Pending drone cuts are requests for a specific musical bar, not
+    // promises to reframe later after another cue takes precedence.
+    if let Some((_, at, _, _)) = show.cam_pending {
+        let interrupted = manual_hold || fpv_locked || music.resuming_view
+            || direction.holding || !music.playing || music.silence_stage >= 2
+            || anticipating || st == Show::Drop || music.impact_edge;
+        if camera_editor::pending_drone(at, beat, drones_active, interrupted)
+            == camera_editor::Pending::Cancel {
+            show.cam_pending = None;
+        }
+    }
     // Shot 12 (frontal aberto) covers both firework banks, the stage and
     // the audience. A close-up or a random aerial cut can lose the apex.
     let sky_cue = camera_sky::Cue {
@@ -3805,13 +3811,14 @@ fn camera_director(
             }
             let mut acted = false;
             if let Some((idx, at, trans, dur)) = show.cam_pending {
-                if beat >= at {
+                if camera_editor::pending_drone(at, beat, drones_active, false)
+                    == camera_editor::Pending::Fire {
                     show.cam_pending = None;
                     start_plan(&mut show, idx, beat, trans, dur);
                     acted = true;
                 }
             }
-            if !acted && drones_active && !show.cam_drones_was_active && st != Show::Drop {
+            if !acted && music.playing && drones_active && !show.cam_drones_was_active && st != Show::Drop {
                 let next_bar = (beat / 4.0).floor() * 4.0 + 4.0;
                 let idx = pick_plan(&mut show, &[SHOT_DRONE_WIDE, SHOT_DRONE_LATERAL]);
                 show.cam_pending = Some((idx, next_bar, 2.0, 16.0));

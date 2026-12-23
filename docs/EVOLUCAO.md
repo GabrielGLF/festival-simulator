@@ -1149,3 +1149,57 @@ da cabeça, contraste e limite de exposição do drop), 35 Node,
 visibilidade, retenção Python e sintaxe QA aprovados.
 Candidata atualizada em PR #32; repetir as oito capturas e benchmark
 na RTX antes de publicar as rodadas 28 e 31 juntas.
+
+### Validação final integrada das rodadas 28 e 31 — 22/12, 21h39 BRT
+
+PR #32 publicada em `6f02de679257e66ac8fb2ec7afe25c324d5d3b05`,
+deploy 51208817198 confirmado, HTML e oito ativos da revisão nova
+HTTP 200, quatro gráficos da revisão anterior também disponíveis.
+CI 51206520071 aprovou 108 modelos, 35 Node, pintor e ambos builds.
+Artefato 17610552829 conferido SHA256, fonte exata 1fd9d0ab.
+Quatro capturas finais RTX 5060, Blackwell WebGPU 1080p nativo,
+comparadas às oito anteriores. As faixas horizontais largas
+desapareceram visualmente e o drop deixou de parecer uma superfície
+uniforme. ROI JPEG média final cam5 breakdown 1,66/drop 11,86,
+cam7 breakdown 4,29/drop 27,61 (escala 0–255, não luma física).
+Em teste de 30 s, candidata aérea 59,77 FPS e FPV 59,87 FPS;
+repetição 20 s 58,55/59,85 FPS. p95 16,8 ms e zero intervalos >50 ms
+em ambas as execuções. Controle 30 s teve pausa anormal (43,83 FPS),
+não atribuir ganho causal. Testes de áudio sintético, não VirtualDJ
+real. Rodadas 29 e 30 também publicadas, retenção confirmada por
+26/16 recursos HTTP 200 e quatro módulos 3D idênticos byte a byte
+nas alterações de infraestrutura. 31 rodadas publicadas.
+
+## Rodada 32 — 22/12/2026, 21h45 BRT — direção de câmera com memória editorial
+
+**Motivação:** em shows reais, o enquadramento alterna sensação de
+escala, público e intérprete, não apenas câmeras escolhidas ao acaso.
+[UNITE with Tomorrowland e Sónar](https://www.disguise.one/en/insights/case-studies/sonar-and-tomorrowland)
+combina sinais ao vivo de câmeras e DJs; [Jonathan Healey, Ross Video](https://www.rossvideo.com/blog/prepared-for-the-unexpected-jonathan-healeys-approach-to-live-video/)
+descreve a direção musical por detalhes, timing e composição.
+O nosso seletor anteriormente evitava só as últimas duas posições,
+mas podia repetir a mesma família de enquadramento muitas vezes.
+
+**Mudanças:** histórico compacto de quatro cortes efetivos,
+penalizando repetição de posição, família (frontal, aérea, lateral,
+público, DJ, drone, hero, FPV) e mesmo lado. Desempate aleatório
+mantido; a escolha nunca sai do pool musical original. Holds não
+contam como cortes novos. Nenhuma mudança nos planos/posições,
+nas durações, na grua, no FPV protegido, no drop confirmado, nos
+fogos, no manual nem na trajetória da câmera. Um corte de drone
+agendado para a próxima barra agora expira se a apresentação
+acabar ou se a barra passar (tolerância 0,75 beat), se houver seek,
+pausa, retorno de aba, hold, antecipação/drop, impacto ou manual.
+Não tenta exibir o drone depois que seu momento passou. Se o pool
+só tem um plano, preserva a intenção original. Sem alocação por
+quadro, nova câmera, shader, draw calls ou geometria; só seleção
+editorial nos cortes e guarda do cue pendente.
+
+**Arquivos:** `src/camera_editor.rs`, `src/light.rs`,
+`tests/test_show_models.sh`, `tools/test_led_perf.cjs`,
+`.github/workflows/candidate-camera-editor.yml`.
+**Testes locais:** 113 modelos Rust (5 novos), 35 Node, bootstrap
+visibilidade, retenção Python e sintaxe QA. Novo teste isolado
+`--mode=director`: 67 s de groove/high/breakdown/drop sintéticos,
+registra timeline e captura enquadramentos reais sem forçar câmera.
+Aguarda builds; comparar câmera e FPS na RTX antes de publicar.
