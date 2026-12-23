@@ -2004,3 +2004,24 @@ composição: cada recorte será inspecionado visualmente.
 Sem benchmark, Windows/RTX, novo código de produção ou
 publicação. Aguardar a matriz, comparar bordas e
 propor somente correções necessárias.
+
+### Resultado — 23/12, 02h40 BRT
+
+CI 51257149818: **8/8 jobs; 31/31 programas** efetivamente
+renderizados. Oito grupos de evidência PNG, todos verificados:
+17630863934, 17630508045, 17629739944, 17629584772,
+17631745744, 17631710430, 17629869465 e 17631755548.
+Área interna iluminada 18,6–78,2%; 262–607 cores
+quantizadas. Contatos visuais mostram os símbolos
+centrados, diferenças de estilo e 28–30 com folga.
+Padrões contínuos (grades, faixas, espirais) ocupam
+intencionalmente a área. Um problema físico persistente
+foi localizado: as duas colunas ornamentais em
+`mainstage.rs::sculpture_detail`, x=±22,6, z=stage_z−0,6,
+atravessam a imagem por cima da face do LED z≈stage_z−1,6.
+Três anéis horizontais de latão visíveis e cordões
+verticais confundem-se com o conteúdo. Não é problema
+do painter: a posição é idêntica entre os 31 PNGs.
+Próxima rodada: recuar somente esse par de suportes,
+preservar geometria, proporção, materiais e restante do
+palco original; recapturar para comprovar. Não publicado.
