@@ -1,6 +1,6 @@
 # Festival Simulator — resumo da evolução e aceite
 
-**Atualizado:** 23/12/2026, 19h19 (Brasília).
+**Atualizado:** 23/12/2026, 19h45 (Brasília).
 
 Este resumo separa o que já está no site do que está preparado para
 ser testado. O [diário técnico](EVOLUCAO.md) contém todas as mudanças,
@@ -87,7 +87,11 @@ O teste inicial FPV teve uma pausa; o reteste obteve 59,82 FPS.
 O Bridge 0.17.1 registrou 5.295 pacotes PCM válidos, controles
 de filtro, loop e mixagem; FX permaneceu estável. O teste real
 com câmera automática teve variação de FPS, ainda em diagnóstico.
-A correção de câmera solicitada posteriormente está em validação.
+Rodada 65, correção da câmera: prioridade à visão geral do
+festival, closes automáticos limitados e intervalo de 48
+batidas. QA do WASM confirmou dois closes de oito batidas,
+separados por 53 batidas, ambos seguidos de visão geral.
+Compilada e verificada, ainda sem aceite RTX da revisão nova.
 
 ## Aceite objetivo antes da publicação
 
@@ -187,3 +191,4 @@ auditoria ou validação; não acrescenta recurso visual.
 | 62 | roda ORBIT, halo e iluminação arquitetural das cabines | Experimento aprovado em QA; não publicado |
 | 63 | iluminação arquitetural ORBITAL no trilho, estação e carros | Experimento aprovado em QA; não publicado |
 | 64 | rastro champanhe ligado à posição do trem ORBITAL | Experimento aprovado em QA; não publicado |
+| 65 | diretor favorece palco e plateia, limita closes do DJ | QA funcional aprovado; RTX pendente, não publicado |

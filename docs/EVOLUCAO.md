@@ -2548,3 +2548,44 @@ Artefato 17707210117, SHA256
 `37f08d794ce3848e6bbc2d05e6538d3e16853498ad1f4aeb17424e00396d3e89`.
 Evidência: `docs/qa/r64-coaster-chase-evidence.json`.
 Candidata integrada e site publicado permanecem inalterados.
+
+## Rodada 65 — 23/12/2026, 19h45 BRT — o festival volta a ser protagonista
+
+**Status:** correção solicitada por Gabriel, compilada e aprovada
+em QA funcional; falta aceite RTX da nova revisão, sem deploy.
+O diretor anterior podia armar uma tomada da cabine de 16 batidas
+a cada alteração dos metadados do deck; a alternância de faixas
+podia gerar vários closes. A direção agora consome a oportunidade
+de close uma vez, só em trechos adequados, e exige 48 batidas
+desde o último close e ausência do DJ nos três cortes recentes.
+Close automático retorna ao plano aberto em oito batidas,
+ou até dez se a fronteira de compasso não for observada.
+Quando o plano atual é detalhe e o grupo musical permite,
+o próximo favorece a visão geral (plateia, palco, aérea).
+Não modifica enquadramento manual, trajeto FPV, proteção de
+fogos, drones ou impacto confirmado; não altera efeitos, geometria
+ou qualidade gráfica.
+
+CI 51449441419: modelo testou 8.192 escolhas de planos,
+regressões, Chromium SSE e WebGL2/WebGPU. CI 51451174095
+observou tomadas reais nas duas versões, mas ambos os jobs
+atingiram o limite de tempo de software antes de completar a
+duração arbitrária de 180 batidas de fixture. A revisão de QA
+51454637930 concluiu o objetivo funcional: oito cortes reais
+no WASM, 4 planos de visão geral, dois closes completos
+de 8 batidas cada, ambos seguidos imediatamente da seleção de
+visão geral. Separação dos dois closes: 53 batidas do relógio
+de câmera. A abertura de plano selecionada usa interpolação;
+a última captura foi feita ainda durante a transição.
+A versão anterior teve três closes no trecho parcial, sem
+o novo limite; o registro usa batidas da fixture e não permite
+comparação direta em segundos com o novo relógio de câmera.
+QA acelerado em WebGL2 software, 480×270; não é benchmark.
+No PC a revisão foi materializada e verificada (12 arquivos),
+mas a janela ficou oculta durante 49 s; a amostra não mediu FPS.
+
+Revisão: `5a5961fefa5b8d0f34d13d2855ce5a8d0e4abcae`.
+Artefato 17712238363, SHA256
+`ac10de30fc2aff109e64dcd1ad5d16d5c45d5a2d21053720b72c0e1c12e692a1`.
+Evidência: `docs/qa/r65-camera-overview-evidence.json`.
+A PR #35 anterior e o site público permanecem inalterados.
