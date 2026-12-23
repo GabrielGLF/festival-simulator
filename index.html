@@ -438,7 +438,6 @@
       var diagEl = hudNode('diag');
       hudStyle(diagEl, 'display', m.diag_on ? 'block' : 'none');
       window.__festivalLastHud = m;
-      window.__festivalLastHudAt = performance.now();
       if (m.diag_on) {
         const canvas = hudNode('bevy');
         const p = window.__festivalProfile;
@@ -713,7 +712,6 @@
   <p id="tt-count">Ninguém na plateia da live ainda</p>
 </section>
 <script type="module" src="./public/tiktok_live_ui.mjs"></script>
-<script type="module" src="./public/aftermovie_ui.mjs"></script>
 
 <script>
   // Opt-in only. Keep an in-memory ring; no frame-time DOM mutations or network.

@@ -110,11 +110,11 @@ jobs:
           for name in show3d show3d_webgpu; do
             cp "modules/$name.js" "modules/${name}_bg.wasm" "_site/$GITHUB_SHA/"
           done
-          cp public/tiktok_*.mjs public/aftermovie_*.mjs public/aftermovie.css "_site/$GITHUB_SHA/"
+          cp public/tiktok_*.mjs "_site/$GITHUB_SHA/"
           sed -e "s|\\./show3d|./$GITHUB_SHA/show3d|g" \
-              -e "s|\\./public/tiktok_live_ui.mjs|./$GITHUB_SHA/tiktok_live_ui.mjs|g" -e "s|\\./public/aftermovie_ui.mjs|./$GITHUB_SHA/aftermovie_ui.mjs|g" index.html > _site/index.html
+              -e "s|\\./public/tiktok_live_ui.mjs|./$GITHUB_SHA/tiktok_live_ui.mjs|g" index.html > _site/index.html
           grep -q "$GITHUB_SHA/tiktok_live_ui.mjs" _site/index.html
-          grep -q "$GITHUB_SHA/aftermovie_ui.mjs" _site/index.html
+          if grep -qi aftermovie _site/index.html; then echo "Unexpected removed feature"; exit 1; fi
           grep -q "$GITHUB_SHA/show3d_webgpu.js" _site/index.html
           ls -lh "_site/$GITHUB_SHA/"
 

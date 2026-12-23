@@ -19,8 +19,6 @@ REQUIRED = {
     "show3d.js", "show3d_bg.wasm", "show3d_webgpu.js", "show3d_webgpu_bg.wasm",
     "tiktok_live_ui.mjs", "tiktok_crowd_slots.mjs", "tiktok_gift_cues.mjs",
     "tiktok_live_events.mjs", "tiktok_screen_chat.mjs",
-    "aftermovie_ui.mjs", "aftermovie_moments.mjs", "aftermovie_export.mjs",
-    "aftermovie.css",
 }
 MAX_FILE = 64 * 1024 * 1024
 MAX_TOTAL = 160 * 1024 * 1024
@@ -48,7 +46,9 @@ def retain(archive: Path, site: Path, prior: str, current: str) -> int:
             if not name.startswith(prior + "/"):
                 continue
             asset = name[len(prior) + 1:]
-            if not ASSET.fullmatch(asset):
+            # The Aftermovie feature was intentionally removed. Do not
+            # republish its legacy modules from a cached prior revision.
+            if asset.startswith("aftermovie") or not ASSET.fullmatch(asset):
                 continue
             if not member.isfile() or asset in assets or not 0 < member.size <= MAX_FILE:
                 raise ValueError("Invalid prior asset: " + asset)
@@ -60,7 +60,7 @@ def retain(archive: Path, site: Path, prior: str, current: str) -> int:
             raise ValueError("Incomplete previous deployment")
         with tar.extractfile(index) as source:
             html = source.read()
-        for entry in ("show3d.js", "show3d_webgpu.js", "aftermovie_ui.mjs", "tiktok_live_ui.mjs"):
+        for entry in ("show3d.js", "show3d_webgpu.js", "tiktok_live_ui.mjs"):
             if f"./{prior}/{entry}".encode() not in html:
                 raise ValueError("Previous index does not reference exact revision")
         # Staging directory outside the destination prevents a partial prior
