@@ -168,7 +168,9 @@ async function stage(variant,{wide=false,program=null,cam=null,firework=null,age
   if(cam!==null||wide)qa.push("cam="+(cam??5));
   const url=base+"/"+variant+"/?backend="+backend+(production?"":"&qa="+qa.join(","));
   if(production)A(!fixtureState && program===null && cam===null && !wide && !director,"Production workload must not force QA parameters");
+  if(visible)await w.call("Page.bringToFront");
   const nav=await w.call("Page.navigate",{url});A(!nav.errorText,nav.errorText);
+  if(visible)await until(()=>ev(w,"document.visibilityState==='visible' && document.hasFocus()"),35000,"isolated window visible before renderer boot",150);
   await until(()=>ev(w,"window.__festivalLastHud && document.getElementById('loading')===null",false,soft?60000:15000),180000,variant+" first HUD");
   const audit=await ev(w,"(async()=>{const c=document.querySelector('#bevy'),a=window.__festivalBackend==='webgpu'?await navigator.gpu?.requestAdapter({powerPreference:'high-performance'}):null,i=a?.info;return {backend:window.__festivalBackend,vendor:i?.vendor,architecture:i?.architecture,fallback:i?.isFallbackAdapter??a?.isFallbackAdapter,canvas:[c?.width,c?.height],wasm:performance.getEntriesByType('resource').find(x=>x.name.endsWith('_bg.wasm'))?.name,hudAdapter:window.__festivalLastHud?.adapter,actualDevices:window.__festivalQAActualDevices,qa:window.__festivalQa,crowd:window.__festivalCrowdMode,profile:window.__festivalProfile,flags:window.__festivalRenderFlags?.()}})()",true,soft?60000:15000);
   audit.wristbandLogs=wristbandLogs;
@@ -315,7 +317,9 @@ function sampleProduction(duration){
   [.70,"high","HIGH_ENERGY",{...common,energy:86,band:2,gap:47}],
   [.88,"breakdown","BREAKDOWN",{...common,hard:false,energy:28,accents:false,level:.18}]
  ];
- const frames=[],engine=[],phaseFrames={},states=new Set(),cameras=new Set();
+ const frames=[],engine=[],phaseFrames={},states=new Set(),cameras=new Set(),visibility=[];
+ const onVisibility=()=>visibility.push({at:performance.now(),state:document.visibilityState,focus:document.hasFocus()});
+ document.addEventListener("visibilitychange",onVisibility);onVisibility();
  let last,prevHud,index=0,maxDrops=0,t0;
  const initialDrops=window.__festivalLastHud?.drops||0;
  function apply(i){
@@ -337,7 +341,7 @@ function sampleProduction(duration){
     maxDrops=Math.max(maxDrops,h.drops||0);
    }
    if(age<duration)requestAnimationFrame(f);
-   else resolve({frames,engine,phaseFrames,states:[...states],cameras:[...cameras],initialDrops,maxDrops});
+   else {document.removeEventListener("visibilitychange",onVisibility);resolve({frames,engine,phaseFrames,states:[...states],cameras:[...cameras],initialDrops,maxDrops,visibility});}
   }
   requestAnimationFrame(f);
  });
@@ -345,7 +349,8 @@ function sampleProduction(duration){
 async function prodPerf(w,audit,kind,label){
  await ev(w,"("+inject+")()");
  await scene(w,"prod-warmup","GROOVE",{controlMode:true,quality:"vdj+audio",energy:68,hard:true,accents:true});
- await has(w,"window.__festivalLastHud?.state==='GROOVE' && window.__festivalLastHud?.audio_detail_live===true","production synthetic data");
+ try{await until(()=>ev(w,"window.__festivalLastHud?.state==='GROOVE' && window.__festivalLastHud?.audio_detail_live===true"),30000,"production synthetic data",100);}
+ catch(e){const diag=await ev(w,"({state:window.__festivalLastHud?.state,source:window.__festivalLastHud?.source,pcm:window.__festivalLastHud?.audio_detail_live,visibility:document.visibilityState,focus:document.hasFocus(),seq:window.__festivalMusicSeq})").catch(()=>null);FS.writeFileSync(P.join(out,label+"-warmup-diagnostic.json"),JSON.stringify(diag,null,2));throw e;}
  if(kind==="wide")await manualShot(w,"aérea ampla");
  if(kind==="close")await manualShot(w,"close da cabine");
  if(kind==="fpv")await manualShot(w,"voo FPV pela plateia");
@@ -355,7 +360,7 @@ async function prodPerf(w,audit,kind,label){
  const stats={label,kind,audit,raf:frameStats(result.frames),engine:frameStats(result.engine),
    phases:Object.fromEntries(Object.entries(result.phaseFrames).map(([k,v])=>[k,frameStats(v)])),
    cameras:result.cameras,states:result.states,confirmedDrop:result.maxDrops>result.initialDrops};
- stats.gate=prodGate(stats);
+ stats.gate=prodGate(stats);stats.visibility=result.visibility;if(result.visibility?.some(v=>v.state!=='visible'))stats.gate.push('invalid measurement: isolated window hidden');
  FS.writeFileSync(P.join(out,label+".json"),JSON.stringify({stats,result,revisions},null,2));
  console.log(JSON.stringify(stats));
  await snapshot(w,label+"-final");

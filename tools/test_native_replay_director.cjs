@@ -172,7 +172,9 @@ async function stage(variant,{wide=false,program=null,cam=null,firework=null,age
   if(cam!==null||wide)qa.push("cam="+(cam??5));
   const url=base+"/"+variant+"/?backend="+backend+(production?"":"&qa="+qa.join(","));
   if(production)A(!fixtureState && program===null && cam===null && !wide && !director,"Production workload must not force QA parameters");
+  if(visible)await w.call("Page.bringToFront");
   const nav=await w.call("Page.navigate",{url});A(!nav.errorText,nav.errorText);
+  if(visible)await until(()=>ev(w,"document.visibilityState==='visible' && document.hasFocus()"),35000,"isolated window visible before renderer boot",150);
   await until(()=>ev(w,"window.__festivalLastHud && document.getElementById('loading')===null",false,soft?60000:15000),180000,variant+" first HUD");
   const audit=await ev(w,"(async()=>{const c=document.querySelector('#bevy'),a=window.__festivalBackend==='webgpu'?await navigator.gpu?.requestAdapter({powerPreference:'high-performance'}):null,i=a?.info;return {backend:window.__festivalBackend,vendor:i?.vendor,architecture:i?.architecture,fallback:i?.isFallbackAdapter??a?.isFallbackAdapter,canvas:[c?.width,c?.height],wasm:performance.getEntriesByType('resource').find(x=>x.name.endsWith('_bg.wasm'))?.name,hudAdapter:window.__festivalLastHud?.adapter,actualDevices:window.__festivalQAActualDevices,qa:window.__festivalQa,crowd:window.__festivalCrowdMode,profile:window.__festivalProfile,flags:window.__festivalRenderFlags?.()}})()",true,soft?60000:15000);
   audit.wristbandLogs=wristbandLogs;
@@ -388,7 +390,7 @@ async function clean(){
    await stage(variant,{production:true},async(w,audit)=>{
      A(audit.actualDevices?.some(d=>d.resolved && d.vendor==="nvidia" && d.fallback!==true),JSON.stringify(audit));
      // Activate only our newly created isolated tab. Never steal focus again.
-     await w.call("Page.bringToFront");
+     // Already activated our isolated target before navigation.
      await until(()=>ev(w,"document.visibilityState==='visible' && document.hasFocus()"),35000,"test window visible and focused",150);
      const raw=await ev(w,`(async()=>{
        const rows=await (await fetch("/replay-local")).json(); if(rows.length<500)throw Error("Replay too short");
