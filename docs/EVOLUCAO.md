@@ -1539,3 +1539,29 @@ regressão da candidata. Ajustado o teste para 12 HUDs reais
 (aprox. 0,6 s de evolução de pose em software, vs 1,2 s),
 teto de 240 s e registro da contagem atingida. A comparação
 segue aguardando evidência de imagem; sem publicação.
+
+### Resultado visual — 23/12, 00h35 BRT
+
+A primeira matriz de 24 HUDs reais **passou na frontal**
+(51236001230, artefato 17622792041, SHA256
+b19c3f2aec281f4390c7267dd5320e105f2a6041e17ce7a1f830bc93c8f5198f).
+A segunda matriz 51237739165 **2/2 aprovada**, com 12 HUDs
+em cada uma das seis capturas reais WebGL2, 960×540; mesma
+cena, câmera, beat e estado HIGH. Os logs confirmam 371
+pulseiras na plateia reduzida de QA (31/46/64/64/53/62/24/27
+por setor), mesmas contagens antes/depois; zero no controle
+com pulseiras desligadas. Sem Aftermovie; TikTok preservado.
+Inspecionei os PNGs (SHA256 verificados): frontal 17623331883
+(ea1e9d976e341514e6b026aca1bcfe9bf1f4667326d29e5908dc5bd445cca40a),
+lateral 17622378991
+(e1d23c750387c3f9616228e586e7929cda0f7ad9c7e1b372dd179065aab134a3).
+Pontos luminosos mais legíveis nos braços, especialmente no
+lado direito frontal e pista lateral: em regiões fixas da
+plateia (sem corredor/HUD), contagem de pixels RGB máximo
+>=100 mudou 78 → 205 (off 18) na frente e 66 → 226
+(off 36) na lateral; repetição frontal 24 HUDs, 100 → 220
+(off 21). Essa é medida de brilho da região, **não** contagem
+isolada de pulseiras, pois o tempo de render também altera
+outros efeitos. Visual permanece discreto/realista, sem
+pretender prova de coreografia musical ou FPS na RTX. Não
+houve nova publicação; aguardam testes da GPU e VDJ real.
