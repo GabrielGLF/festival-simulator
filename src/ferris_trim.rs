@@ -4,8 +4,8 @@ use std::f32::consts::TAU;
 #[derive(Clone,Copy,Debug,Eq,PartialEq)]
 pub enum Finish{Ice,Field,Accent,Champagne}
 pub const SEGMENTS:usize=6;
-pub const WIDTH:f32=0.28;
-pub const SPOKE_WIDTH:f32=0.20;
+pub const WIDTH:f32=0.44;
+pub const SPOKE_WIDTH:f32=0.28;
 pub fn strip(cabin:usize,index:usize,cabins:usize,radius:f32)->(f32,f32,Finish){
     let n=(cabins.max(1)*SEGMENTS) as f32;
     let step=TAU/n;
