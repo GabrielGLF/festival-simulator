@@ -134,3 +134,4 @@ auditoria ou validação; não acrescenta recurso visual.
 | 53 | pacote de aceite portátil e verificável | QA concluído; sem deploy |
 | 54 | índice de evolução e revisão de publicação | QA concluído; sem deploy |
 | 55 | compatibilidade de áudio 44,1/48/96 kHz, mono/estéreo/8 canais | QA concluído; sem deploy |
+| 56 | 28 testes JS nos dois artefatos exatos; TikTok preservar módulos | QA concluído; sem deploy |
