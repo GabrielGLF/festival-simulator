@@ -20,6 +20,8 @@ p.add_argument("--executable", required=True)
 p.add_argument("--backend", choices=["webgpu","webgl2","auto"], required=True)
 p.add_argument("--out", type=Path, required=True)
 p.add_argument("--programs", default="28,29,30")
+p.add_argument("--screen-crop",action="store_true",help="Save fixed central screen ROI (camera 0 only)")
+p.add_argument("--continue-on-error",action="store_true")
 p.add_argument("--camera",type=int,default=5)
 p.add_argument("--beat",type=float,default=100.15)
 p.add_argument("--mature-updates",type=int,default=0,
@@ -29,6 +31,7 @@ p.add_argument("--state",choices=["drop","high","groove","breakdown"],default="d
 p.add_argument("--character",choices=["psytrance","techno","progressive","bigroom"])
 p.add_argument("--preset",type=int,choices=[0,1,2,3])
 a = p.parse_args()
+assert not a.screen_crop or a.camera==0, "Screen crop coordinates apply only to camera 0"
 assert (a.site/"revision.txt").read_text().strip() == a.revision
 a.out.mkdir(parents=True, exist_ok=True)
 flags = ["--no-sandbox","--disable-dev-shm-usage","--mute-audio",
@@ -104,7 +107,7 @@ with ThreadingHTTPServer(("127.0.0.1",0),partial(Handler,directory=a.site)) as s
                     bright=0; colors=0
                     for attempt in range(3):
                         page.wait_for_timeout(1250)
-                        page.screenshot(path=str(file),timeout=35_000)
+                        page.screenshot(path=str(file),timeout=90_000)
                         im=Image.open(file).convert("RGB")
                         # exclude HUD/controls in top/bottom 12% and borders.
                         area=im.crop((100,65,860,475))
@@ -113,12 +116,23 @@ with ThreadingHTTPServer(("127.0.0.1",0),partial(Handler,directory=a.site)) as s
                         colors=len({tuple(v//16 for v in rgb) for rgb in pixels})
                         if bright>0.012 and colors>12: break
                     assert bright>0.012 and colors>12,(bright,colors)
+                    screen={}
+                    if a.screen_crop:
+                        # Frontal camera 0, fixed viewport. Keep the full
+                        # stage PNG as well; do not judge centering from
+                        # brightness alone (dark motifs have negative space).
+                        roi=im.crop((280,220,680,373))
+                        roi.save(a.out/f"screen-{tag}.png")
+                        samples=list(im.crop((300,235,660,350)).getdata())
+                        screen["interior_bright_fraction"]=sum(max(v)>48 for v in samples)/len(samples)
+                        screen["interior_colors"]=len({tuple(v//16 for v in rgb) for rgb in samples})
+                        assert screen["interior_bright_fraction"]>0.006 and screen["interior_colors"]>3,screen
                     assert not errors,errors
                     assert not any("panicked at" in m.lower() or "uncaught runtimeerror" in m.lower() for m in warnings),warnings[-10:]
                     result={"program":program, "hud":hud,"bright_fraction":bright,"quantized_colors":colors,
                         "status":"rendered","software_only":True,
                         "beat":a.beat,"mature_updates":a.mature_updates,"wristbands":a.wristbands,"preset":a.preset,
-                        "wristband_logs":wrist_logs}
+                        "wristband_logs":wrist_logs,"screen":screen}
                     results.append(result)
                     print(json.dumps(result,ensure_ascii=False),flush=True)
                 except Exception as exc:
@@ -135,10 +149,12 @@ with ThreadingHTTPServer(("127.0.0.1",0),partial(Handler,directory=a.site)) as s
                         diag["capture_error"]=str(capture_error)
                     results.append(diag)
                     print(json.dumps(diag,ensure_ascii=False),flush=True)
-                    raise
+                    if not a.continue_on_error: raise
                 finally:
                     (a.out/"results.json").write_text(json.dumps(results,ensure_ascii=False,indent=2))
                     page.close()
         finally:
             browser.close()
     server.shutdown()
+
+assert all(r.get("status")=="rendered" for r in results), "One or more screen programs failed; inspect results.json"

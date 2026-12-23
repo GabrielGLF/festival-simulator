@@ -1985,3 +1985,22 @@ CI 51256414872 **PASS baseline**, manifesto 10/10 e PNG
 Candidata 12/12 + captura já passou no CI 51255862266.
 Gate e manifesto preparados para executar no PC quando
 Gabriel voltar. Não há medição nova de FPS na RTX.
+
+## Rodada 49 — 23/12/2026, 02h31 BRT — revisar os 31 temas no palco real
+
+**Objetivo:** o painter e os modelos já passaram pelos
+31 programas, mas revisar individualmente todos no palco
+renderizado para o pedido de variedade e centralização.
+QA usa o WASM já compilado c9cc1ea1 (CI51251757617),
+sem alterar código do show. Oito grupos incluem os 31
+IDs uma vez cada. Câmera frontal (0), mesmo beat100.15,
+estado HIGH, viewport 960×540 de software, dois HUDs
+reais distintos antes de capturar. Guarda PNG inteiro
+mais recorte do telão, verifica cenário e área interior
+não vazios, sem Aftermovie, TikTok preservado e sem
+erros do jogo. Programas escuros podem ter espaço negativo,
+então o teste automático de pixels não é prova de boa
+composição: cada recorte será inspecionado visualmente.
+Sem benchmark, Windows/RTX, novo código de produção ou
+publicação. Aguardar a matriz, comparar bordas e
+propor somente correções necessárias.
