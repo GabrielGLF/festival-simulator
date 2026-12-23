@@ -3654,7 +3654,7 @@ fn start_plan(show: &mut LightShow, idx: usize, beat: f32, trans_beats: f32, dur
         show.cam_plan_dur_beats = dur_beats.max(show.cam_plan_dur_beats);
         return;
     }
-    show.cam_history.record(idx);
+    show.cam_history.record_at(idx, beat);
     show.cam_shot = idx;
     show.cam_trans = 0.0;
     show.cam_trans_dur_beats = trans_beats;
@@ -3663,10 +3663,14 @@ fn start_plan(show: &mut LightShow, idx: usize, beat: f32, trans_beats: f32, dur
     show.cam_plan_dur_beats = dur_beats;
     show.cam_fpv_age = 0.0;
     show.cam_frozen_pose = None;
+    if crate::qa_value("camtrace").as_deref() == Some("1") {
+        info!("Camera edit shot={} at={:.3} duration={:.3} overview={} booth={}",
+            idx, beat, dur_beats, camera_editor::is_overview(idx), camera_editor::is_booth(idx));
+    }
 }
 fn pick_plan(show: &mut LightShow, pool: &[usize]) -> usize {
     let random = show.rand();
-    show.cam_history.choose(pool, show.cam_shot, random)
+    show.cam_history.choose_at(pool, show.cam_shot, random, show.cam_clock.now())
 }
 fn plan_pool(st: Show, drones_active: bool) -> &'static [usize] {
     match st {
@@ -3685,7 +3689,7 @@ fn plan_pool(st: Show, drones_active: bool) -> &'static [usize] {
                 &[17, 0, 1, 4, 2, 10, 9, 16, 7]
             }
         }
-        Show::Buildup => &[6, 7, 15, 3, 10],
+        Show::Buildup => &[6, 7, 15, 3, 10, 5, 12],
         Show::Breakdown => {
             if drones_active {
                 &[11, 12, 13, 14, 5]
@@ -3761,7 +3765,7 @@ fn camera_director(
     if !(artist.is_empty() && title.is_empty()) {
         let had = !(show.cam_track_artist.is_empty() && show.cam_track_title.is_empty());
         if had && (artist != show.cam_track_artist || title != show.cam_track_title) {
-            show.cam_track_until_beat = cam_now + 16.0;
+            show.cam_track_until_beat = cam_now + 8.0;
         }
         if artist != show.cam_track_artist {
             show.cam_track_artist = artist.to_string();
@@ -3859,11 +3863,18 @@ fn camera_director(
                        fpv_path::TOTAL_BEATS + fpv_path::REVEAL_HOLD_BEATS);
             show.cam_pending = None;
             show.cam_last_fpv_beat = cam_now;
+        } else if camera_editor::booth_exit_due(show.cam_shot, age, bar_crossed) {
+            // An automatic DJ insert is deliberately short. Give the
+            // audience and complete stage the next shot, not another booth.
+            show.cam_track_until_beat = -1000.0;
+            show.cam_pending = None;
+            let idx = pick_plan(&mut show, &[SHOT_AEREA, SHOT_DRONE_WIDE, SHOT_FRONTAL, 2]);
+            start_plan(&mut show, idx, cam_now, 2.0, 16.0);
         } else if st == Show::Buildup && !anticipating && bar_crossed
             && (direction.phrase_edge || state_changed || age >= 12.0)
             && ![SHOT_PISTA_BAIXA, SHOT_CABINE, SHOT_CABINE_OMBRO].contains(&show.cam_shot)
         {
-            let idx = pick_plan(&mut show, &[SHOT_PISTA_BAIXA, SHOT_CABINE, SHOT_CABINE_OMBRO]);
+            let idx = pick_plan(&mut show, &[SHOT_PISTA_BAIXA, SHOT_CABINE, SHOT_CABINE_OMBRO, SHOT_AEREA, SHOT_DRONE_WIDE]);
             start_plan(&mut show, idx, cam_now, 3.0, 12.0);
         } else if anticipating {
             let rem = remaining_drop.unwrap();
@@ -3911,9 +3922,15 @@ fn camera_director(
                 && ![SHOT_CABINE, SHOT_CABINE_OMBRO].contains(&show.cam_shot)
                 && (bar_crossed || age > show.cam_plan_dur_beats)
             {
-                let idx = pick_plan(&mut show, &[SHOT_CABINE, SHOT_CABINE_OMBRO]);
-                start_plan(&mut show, idx, cam_now, 2.0, 16.0);
-                acted = true;
+                // Consume a deck-change insert once, even when a recently
+                // shown DJ or a big stage moment makes it inappropriate.
+                show.cam_track_until_beat = -1000.0;
+                if matches!(st, Show::Groove | Show::Buildup)
+                    && show.cam_history.booth_allowed(cam_now) {
+                    let idx = pick_plan(&mut show, &[SHOT_CABINE, SHOT_CABINE_OMBRO]);
+                    start_plan(&mut show, idx, cam_now, 1.0, camera_editor::BOOTH_MAX_BEATS);
+                    acted = true;
+                }
             }
             if !acted
                 && music
