@@ -1,6 +1,6 @@
 # Festival Simulator — resumo da evolução e aceite
 
-**Atualizado:** 23/12/2026, 16h45 (Brasília).
+**Atualizado:** 23/12/2026, 19h19 (Brasília).
 
 Este resumo separa o que já está no site do que está preparado para
 ser testado. O [diário técnico](EVOLUCAO.md) contém todas as mudanças,
@@ -74,6 +74,20 @@ do trilho, entrada e carros, mantendo a mecânica e os recursos
 existentes. Cinco pares renderizados por software, incluindo
 o loop; arco e estação mais legíveis. Experimento independente,
 sem aceite RTX ou publicação.
+
+Rodada 64, luz que acompanha o trem: seis setores com rastro
+champanhe, leitura real da posição, preservando a base ciano
+e a mecânica da rodada 63. Cinco pares e 62 amostras de trace
+aprovados em software; experimento não publicado.
+
+**Aceite atual na RTX e VirtualDJ:** [evidência parcial R51](qa/r51-rtx-live-replay-evidence.json).
+Teste controlado: mesmo trecho real normalizado, frontal
+aérea, baseline 60,00 e candidata 59,63 FPS, p95 de 16,8 ms.
+O teste inicial FPV teve uma pausa; o reteste obteve 59,82 FPS.
+O Bridge 0.17.1 registrou 5.295 pacotes PCM válidos, controles
+de filtro, loop e mixagem; FX permaneceu estável. O teste real
+com câmera automática teve variação de FPS, ainda em diagnóstico.
+A correção de câmera solicitada posteriormente está em validação.
 
 ## Aceite objetivo antes da publicação
 
@@ -172,3 +186,4 @@ auditoria ou validação; não acrescenta recurso visual.
 | 61 | diálogo musical entre holofotes, pan suave e drop protegido | Experimento aprovado em QA; não publicado |
 | 62 | roda ORBIT, halo e iluminação arquitetural das cabines | Experimento aprovado em QA; não publicado |
 | 63 | iluminação arquitetural ORBITAL no trilho, estação e carros | Experimento aprovado em QA; não publicado |
+| 64 | rastro champanhe ligado à posição do trem ORBITAL | Experimento aprovado em QA; não publicado |

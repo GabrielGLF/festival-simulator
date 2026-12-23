@@ -1,0 +1,1149 @@
+{
+  "baseline": "24059ad2f17bf4d9c27bf6e4716f66fc7bfae500",
+  "experiment": "974841383aa7ee6d24f3d3509482c31bdb1b3d76",
+  "build_run": 51434009225,
+  "build_artifact": 17707210117,
+  "build_sha256": "37f08d794ce3848e6bbc2d05e6538d3e16853498ad1f4aeb17424e00396d3e89",
+  "visual_run": 51439588343,
+  "visual_artifacts": {
+    "loop": {
+      "id": 17708325617,
+      "sha256": "3f1d279dfa62dc6afacec18ba614414a9244cc5272d37db29d4cddd34f7ff345"
+    },
+    "aerial": {
+      "id": 17707649135,
+      "sha256": "80befd48f614954da727975f9ab647a735e68c27b9cdcb2eb7f37494b1a363c1"
+    },
+    "quiet": {
+      "id": 17708641254,
+      "sha256": "a1867f547fd562103b2731125a1a84dcb477d8d73bd0582fc6b9c98308271862"
+    },
+    "close": {
+      "id": 17706294889,
+      "sha256": "46490830822d154f9636c314ccdce8121171732ee86ec587eb2fb4eee5d34548"
+    },
+    "wide": {
+      "id": 17708675240,
+      "sha256": "6fd8e1447bed43ab5c9e1d7e27c9fabc0eefe01f4165a172b099e9afcef2e39d"
+    }
+  },
+  "cases": {
+    "loop": {
+      "baseline": {
+        "program": 11,
+        "hud": {
+          "backend": "webgl2",
+          "state": "HIGH_ENERGY",
+          "playing": true,
+          "energy": 67,
+          "camera": "Big Room · câmera manual: aérea ampla",
+          "matureHud": 6,
+          "canvas": [
+            960,
+            540
+          ],
+          "qa": "1,state=high,cam=5,beat=100.15,parkview=coaster,park=loop,program=11",
+          "noAftermovie": true,
+          "tiktok": true
+        },
+        "bright_fraction": 0.19677792041078304,
+        "quantized_colors": 858,
+        "status": "rendered",
+        "software_only": true,
+        "beat": 100.15,
+        "mature_updates": 6,
+        "wristbands": "on",
+        "preset": null,
+        "wristband_logs": [
+          "%cINFO%c src/crowd.rs:845%c Audience wristbands by sector: [31, 46, 64, 64, 53, 62, 24, 27] color: whitesmoke; background: #444 color: gray; font-style: italic color: inherit"
+        ]
+      },
+      "candidate": {
+        "program": 11,
+        "hud": {
+          "backend": "webgl2",
+          "state": "HIGH_ENERGY",
+          "playing": true,
+          "energy": 67,
+          "camera": "Big Room · câmera manual: aérea ampla",
+          "matureHud": 6,
+          "canvas": [
+            960,
+            540
+          ],
+          "qa": "1,state=high,cam=5,beat=100.15,parkview=coaster,park=loop,program=11,coastertrace=1",
+          "noAftermovie": true,
+          "tiktok": true
+        },
+        "bright_fraction": 0.19691270860077023,
+        "quantized_colors": 857,
+        "status": "rendered",
+        "software_only": true,
+        "beat": 100.15,
+        "mature_updates": 6,
+        "wristbands": "on",
+        "preset": null,
+        "wristband_logs": [
+          "%cINFO%c src/crowd.rs:845%c Audience wristbands by sector: [31, 46, 64, 64, 53, 62, 24, 27] color: whitesmoke; background: #444 color: gray; font-style: italic color: inherit"
+        ],
+        "chase_trace": [
+          {
+            "pose": 127.966,
+            "length": 246.0885,
+            "phase": 0.5199999187284249,
+            "levels": [
+              0,
+              0,
+              6,
+              6,
+              0,
+              0
+            ]
+          },
+          {
+            "pose": 128.7544,
+            "length": 246.0885,
+            "phase": 0.5232036442174258,
+            "levels": [
+              0,
+              0,
+              8,
+              8,
+              0,
+              0
+            ]
+          },
+          {
+            "pose": 129.5311,
+            "length": 246.0885,
+            "phase": 0.5263598258350146,
+            "levels": [
+              0,
+              0,
+              8,
+              9,
+              0,
+              0
+            ]
+          },
+          {
+            "pose": 130.2961,
+            "length": 246.0885,
+            "phase": 0.5294684635811913,
+            "levels": [
+              0,
+              0,
+              7,
+              9,
+              0,
+              0
+            ]
+          },
+          {
+            "pose": 131.7702,
+            "length": 246.0885,
+            "phase": 0.5354585850212423,
+            "levels": [
+              0,
+              0,
+              7,
+              9,
+              0,
+              0
+            ]
+          },
+          {
+            "pose": 132.502,
+            "length": 246.0885,
+            "phase": 0.5384323119528137,
+            "levels": [
+              0,
+              0,
+              7,
+              9,
+              0,
+              0
+            ]
+          },
+          {
+            "pose": 133.2233,
+            "length": 246.0885,
+            "phase": 0.5413633713074767,
+            "levels": [
+              0,
+              0,
+              7,
+              9,
+              0,
+              0
+            ]
+          },
+          {
+            "pose": 133.9344,
+            "length": 246.0885,
+            "phase": 0.5442529821588575,
+            "levels": [
+              0,
+              0,
+              7,
+              10,
+              0,
+              0
+            ]
+          },
+          {
+            "pose": 134.6358,
+            "length": 246.0885,
+            "phase": 0.5471031762963323,
+            "levels": [
+              0,
+              0,
+              7,
+              10,
+              0,
+              0
+            ]
+          },
+          {
+            "pose": 135.3281,
+            "length": 246.0885,
+            "phase": 0.5499163918671535,
+            "levels": [
+              0,
+              0,
+              6,
+              10,
+              0,
+              0
+            ]
+          },
+          {
+            "pose": 136.0117,
+            "length": 246.0885,
+            "phase": 0.5526942543028219,
+            "levels": [
+              0,
+              0,
+              6,
+              10,
+              0,
+              0
+            ]
+          },
+          {
+            "pose": 136.6871,
+            "length": 246.0885,
+            "phase": 0.5554387953927143,
+            "levels": [
+              0,
+              0,
+              6,
+              10,
+              0,
+              0
+            ]
+          },
+          {
+            "pose": 137.3542,
+            "length": 246.0885,
+            "phase": 0.5581496087789555,
+            "levels": [
+              0,
+              0,
+              6,
+              10,
+              0,
+              0
+            ]
+          }
+        ]
+      }
+    },
+    "aerial": {
+      "baseline": {
+        "program": 11,
+        "hud": {
+          "backend": "webgl2",
+          "state": "HIGH_ENERGY",
+          "playing": true,
+          "energy": 67,
+          "camera": "Big Room · câmera manual: aéreo contemplativo",
+          "matureHud": 6,
+          "canvas": [
+            960,
+            540
+          ],
+          "qa": "1,state=high,cam=11,beat=100.15,program=11",
+          "noAftermovie": true,
+          "tiktok": true
+        },
+        "bright_fraction": 0.25178433889602053,
+        "quantized_colors": 1070,
+        "status": "rendered",
+        "software_only": true,
+        "beat": 100.15,
+        "mature_updates": 6,
+        "wristbands": "on",
+        "preset": null,
+        "wristband_logs": [
+          "%cINFO%c src/crowd.rs:845%c Audience wristbands by sector: [31, 46, 64, 64, 53, 62, 24, 27] color: whitesmoke; background: #444 color: gray; font-style: italic color: inherit"
+        ]
+      },
+      "candidate": {
+        "program": 11,
+        "hud": {
+          "backend": "webgl2",
+          "state": "HIGH_ENERGY",
+          "playing": true,
+          "energy": 67,
+          "camera": "Big Room · câmera manual: aéreo contemplativo",
+          "matureHud": 6,
+          "canvas": [
+            960,
+            540
+          ],
+          "qa": "1,state=high,cam=11,beat=100.15,program=11,coastertrace=1",
+          "noAftermovie": true,
+          "tiktok": true
+        },
+        "bright_fraction": 0.25250962772785623,
+        "quantized_colors": 1070,
+        "status": "rendered",
+        "software_only": true,
+        "beat": 100.15,
+        "mature_updates": 6,
+        "wristbands": "on",
+        "preset": null,
+        "wristband_logs": [
+          "%cINFO%c src/crowd.rs:845%c Audience wristbands by sector: [31, 46, 64, 64, 53, 62, 24, 27] color: whitesmoke; background: #444 color: gray; font-style: italic color: inherit"
+        ],
+        "chase_trace": [
+          {
+            "pose": 0.0,
+            "length": 246.0885,
+            "phase": 0.0,
+            "levels": [
+              5,
+              0,
+              0,
+              0,
+              1,
+              6
+            ]
+          },
+          {
+            "pose": 0.4511,
+            "length": 246.0885,
+            "phase": 0.0018330803755559483,
+            "levels": [
+              7,
+              0,
+              0,
+              0,
+              1,
+              9
+            ]
+          },
+          {
+            "pose": 0.9033,
+            "length": 246.0885,
+            "phase": 0.0036706306877403857,
+            "levels": [
+              7,
+              0,
+              0,
+              0,
+              1,
+              9
+            ]
+          },
+          {
+            "pose": 1.3563,
+            "length": 246.0885,
+            "phase": 0.005511431862927361,
+            "levels": [
+              7,
+              0,
+              0,
+              0,
+              1,
+              9
+            ]
+          },
+          {
+            "pose": 2.1864,
+            "length": 246.0885,
+            "phase": 0.008884608585935547,
+            "levels": [
+              7,
+              0,
+              0,
+              0,
+              1,
+              8
+            ]
+          },
+          {
+            "pose": 2.6413,
+            "length": 246.0885,
+            "phase": 0.01073313056075355,
+            "levels": [
+              7,
+              0,
+              0,
+              0,
+              1,
+              8
+            ]
+          },
+          {
+            "pose": 3.0966,
+            "length": 246.0885,
+            "phase": 0.012583277967072821,
+            "levels": [
+              8,
+              0,
+              0,
+              0,
+              1,
+              8
+            ]
+          },
+          {
+            "pose": 3.5521,
+            "length": 246.0885,
+            "phase": 0.014434238089142726,
+            "levels": [
+              8,
+              0,
+              0,
+              0,
+              1,
+              8
+            ]
+          },
+          {
+            "pose": 4.0076,
+            "length": 246.0885,
+            "phase": 0.01628519821121263,
+            "levels": [
+              8,
+              0,
+              0,
+              0,
+              1,
+              8
+            ]
+          },
+          {
+            "pose": 4.4629,
+            "length": 246.0885,
+            "phase": 0.018135345617531905,
+            "levels": [
+              8,
+              0,
+              0,
+              0,
+              1,
+              8
+            ]
+          },
+          {
+            "pose": 4.9177,
+            "length": 246.0885,
+            "phase": 0.01998346123447459,
+            "levels": [
+              8,
+              0,
+              0,
+              0,
+              0,
+              8
+            ]
+          },
+          {
+            "pose": 5.3718,
+            "length": 246.0885,
+            "phase": 0.021828732346290056,
+            "levels": [
+              8,
+              0,
+              0,
+              0,
+              0,
+              8
+            ]
+          }
+        ]
+      }
+    },
+    "quiet": {
+      "baseline": {
+        "program": 11,
+        "hud": {
+          "backend": "webgl2",
+          "state": "BREAKDOWN",
+          "playing": true,
+          "energy": 23,
+          "camera": "Big Room · câmera manual: aérea ampla",
+          "matureHud": 6,
+          "canvas": [
+            960,
+            540
+          ],
+          "qa": "1,state=breakdown,cam=5,beat=100.15,parkview=coaster,program=11",
+          "noAftermovie": true,
+          "tiktok": true
+        },
+        "bright_fraction": 0.19338896020539154,
+        "quantized_colors": 766,
+        "status": "rendered",
+        "software_only": true,
+        "beat": 100.15,
+        "mature_updates": 6,
+        "wristbands": "on",
+        "preset": null,
+        "wristband_logs": [
+          "%cINFO%c src/crowd.rs:845%c Audience wristbands by sector: [31, 46, 64, 64, 53, 62, 24, 27] color: whitesmoke; background: #444 color: gray; font-style: italic color: inherit"
+        ]
+      },
+      "candidate": {
+        "program": 11,
+        "hud": {
+          "backend": "webgl2",
+          "state": "BREAKDOWN",
+          "playing": true,
+          "energy": 23,
+          "camera": "Big Room · câmera manual: aérea ampla",
+          "matureHud": 6,
+          "canvas": [
+            960,
+            540
+          ],
+          "qa": "1,state=breakdown,cam=5,beat=100.15,parkview=coaster,program=11,coastertrace=1",
+          "noAftermovie": true,
+          "tiktok": true
+        },
+        "bright_fraction": 0.19280166880616176,
+        "quantized_colors": 769,
+        "status": "rendered",
+        "software_only": true,
+        "beat": 100.15,
+        "mature_updates": 6,
+        "wristbands": "on",
+        "preset": null,
+        "wristband_logs": [
+          "%cINFO%c src/crowd.rs:845%c Audience wristbands by sector: [31, 46, 64, 64, 53, 62, 24, 27] color: whitesmoke; background: #444 color: gray; font-style: italic color: inherit"
+        ],
+        "chase_trace": [
+          {
+            "pose": 0.0,
+            "length": 246.0885,
+            "phase": 0.0,
+            "levels": [
+              5,
+              0,
+              0,
+              0,
+              1,
+              6
+            ]
+          },
+          {
+            "pose": 0.4511,
+            "length": 246.0885,
+            "phase": 0.0018330803755559483,
+            "levels": [
+              6,
+              0,
+              0,
+              0,
+              1,
+              7
+            ]
+          },
+          {
+            "pose": 0.9033,
+            "length": 246.0885,
+            "phase": 0.0036706306877403857,
+            "levels": [
+              6,
+              0,
+              0,
+              0,
+              1,
+              7
+            ]
+          },
+          {
+            "pose": 1.3563,
+            "length": 246.0885,
+            "phase": 0.005511431862927361,
+            "levels": [
+              6,
+              0,
+              0,
+              0,
+              1,
+              7
+            ]
+          },
+          {
+            "pose": 2.2638,
+            "length": 246.0885,
+            "phase": 0.009199129581431069,
+            "levels": [
+              6,
+              0,
+              0,
+              0,
+              1,
+              7
+            ]
+          },
+          {
+            "pose": 2.7188,
+            "length": 246.0885,
+            "phase": 0.011048057914124389,
+            "levels": [
+              6,
+              0,
+              0,
+              0,
+              1,
+              7
+            ]
+          },
+          {
+            "pose": 3.1741,
+            "length": 246.0885,
+            "phase": 0.012898205320443662,
+            "levels": [
+              6,
+              0,
+              0,
+              0,
+              1,
+              7
+            ]
+          },
+          {
+            "pose": 3.6297,
+            "length": 246.0885,
+            "phase": 0.014749571800388885,
+            "levels": [
+              6,
+              0,
+              0,
+              0,
+              1,
+              7
+            ]
+          },
+          {
+            "pose": 4.0851,
+            "length": 246.0885,
+            "phase": 0.01660012556458347,
+            "levels": [
+              6,
+              0,
+              0,
+              0,
+              0,
+              7
+            ]
+          },
+          {
+            "pose": 4.5403,
+            "length": 246.0885,
+            "phase": 0.018449866613027426,
+            "levels": [
+              7,
+              0,
+              0,
+              0,
+              0,
+              7
+            ]
+          },
+          {
+            "pose": 4.9951,
+            "length": 246.0885,
+            "phase": 0.02029798222997011,
+            "levels": [
+              7,
+              0,
+              0,
+              0,
+              0,
+              6
+            ]
+          },
+          {
+            "pose": 5.4491,
+            "length": 246.0885,
+            "phase": 0.022142846983910256,
+            "levels": [
+              7,
+              0,
+              0,
+              0,
+              0,
+              6
+            ]
+          }
+        ]
+      }
+    },
+    "close": {
+      "baseline": {
+        "program": 11,
+        "hud": {
+          "backend": "webgl2",
+          "state": "HIGH_ENERGY",
+          "playing": true,
+          "energy": 67,
+          "camera": "Big Room · câmera manual: aérea ampla",
+          "matureHud": 6,
+          "canvas": [
+            960,
+            540
+          ],
+          "qa": "1,state=high,cam=5,beat=100.15,parkview=coaster,program=11",
+          "noAftermovie": true,
+          "tiktok": true
+        },
+        "bright_fraction": 0.197301026957638,
+        "quantized_colors": 855,
+        "status": "rendered",
+        "software_only": true,
+        "beat": 100.15,
+        "mature_updates": 6,
+        "wristbands": "on",
+        "preset": null,
+        "wristband_logs": [
+          "%cINFO%c src/crowd.rs:845%c Audience wristbands by sector: [31, 46, 64, 64, 53, 62, 24, 27] color: whitesmoke; background: #444 color: gray; font-style: italic color: inherit"
+        ]
+      },
+      "candidate": {
+        "program": 11,
+        "hud": {
+          "backend": "webgl2",
+          "state": "HIGH_ENERGY",
+          "playing": true,
+          "energy": 67,
+          "camera": "Big Room · câmera manual: aérea ampla",
+          "matureHud": 6,
+          "canvas": [
+            960,
+            540
+          ],
+          "qa": "1,state=high,cam=5,beat=100.15,parkview=coaster,program=11,coastertrace=1",
+          "noAftermovie": true,
+          "tiktok": true
+        },
+        "bright_fraction": 0.19840500641848524,
+        "quantized_colors": 857,
+        "status": "rendered",
+        "software_only": true,
+        "beat": 100.15,
+        "mature_updates": 6,
+        "wristbands": "on",
+        "preset": null,
+        "wristband_logs": [
+          "%cINFO%c src/crowd.rs:845%c Audience wristbands by sector: [31, 46, 64, 64, 53, 62, 24, 27] color: whitesmoke; background: #444 color: gray; font-style: italic color: inherit"
+        ],
+        "chase_trace": [
+          {
+            "pose": 0.0,
+            "length": 246.0885,
+            "phase": 0.0,
+            "levels": [
+              5,
+              0,
+              0,
+              0,
+              1,
+              6
+            ]
+          },
+          {
+            "pose": 0.4511,
+            "length": 246.0885,
+            "phase": 0.0018330803755559483,
+            "levels": [
+              7,
+              0,
+              0,
+              0,
+              1,
+              9
+            ]
+          },
+          {
+            "pose": 0.9033,
+            "length": 246.0885,
+            "phase": 0.0036706306877403857,
+            "levels": [
+              7,
+              0,
+              0,
+              0,
+              1,
+              9
+            ]
+          },
+          {
+            "pose": 1.3563,
+            "length": 246.0885,
+            "phase": 0.005511431862927361,
+            "levels": [
+              7,
+              0,
+              0,
+              0,
+              1,
+              9
+            ]
+          },
+          {
+            "pose": 2.2365,
+            "length": 246.0885,
+            "phase": 0.00908819388146947,
+            "levels": [
+              7,
+              0,
+              0,
+              0,
+              1,
+              8
+            ]
+          },
+          {
+            "pose": 2.6914,
+            "length": 246.0885,
+            "phase": 0.010936715856287473,
+            "levels": [
+              7,
+              0,
+              0,
+              0,
+              1,
+              8
+            ]
+          },
+          {
+            "pose": 3.1468,
+            "length": 246.0885,
+            "phase": 0.01278726962048206,
+            "levels": [
+              8,
+              0,
+              0,
+              0,
+              1,
+              8
+            ]
+          },
+          {
+            "pose": 3.6023,
+            "length": 246.0885,
+            "phase": 0.014638229742551967,
+            "levels": [
+              8,
+              0,
+              0,
+              0,
+              1,
+              8
+            ]
+          },
+          {
+            "pose": 4.0578,
+            "length": 246.0885,
+            "phase": 0.016489189864621875,
+            "levels": [
+              8,
+              0,
+              0,
+              0,
+              1,
+              8
+            ]
+          },
+          {
+            "pose": 4.513,
+            "length": 246.0885,
+            "phase": 0.018338930913065828,
+            "levels": [
+              8,
+              0,
+              0,
+              0,
+              1,
+              8
+            ]
+          },
+          {
+            "pose": 4.9677,
+            "length": 246.0885,
+            "phase": 0.020186640172133195,
+            "levels": [
+              8,
+              0,
+              0,
+              0,
+              0,
+              8
+            ]
+          },
+          {
+            "pose": 5.4218,
+            "length": 246.0885,
+            "phase": 0.02203191128394866,
+            "levels": [
+              8,
+              0,
+              0,
+              0,
+              0,
+              8
+            ]
+          },
+          {
+            "pose": 5.8749,
+            "length": 246.0885,
+            "phase": 0.023873118817010954,
+            "levels": [
+              8,
+              0,
+              0,
+              0,
+              0,
+              8
+            ]
+          }
+        ]
+      }
+    },
+    "wide": {
+      "baseline": {
+        "program": 11,
+        "hud": {
+          "backend": "webgl2",
+          "state": "HIGH_ENERGY",
+          "playing": true,
+          "energy": 67,
+          "camera": "Big Room · câmera manual: frontal aberto",
+          "matureHud": 6,
+          "canvas": [
+            960,
+            540
+          ],
+          "qa": "1,state=high,cam=12,beat=100.15,program=11",
+          "noAftermovie": true,
+          "tiktok": true
+        },
+        "bright_fraction": 0.23518934531450578,
+        "quantized_colors": 926,
+        "status": "rendered",
+        "software_only": true,
+        "beat": 100.15,
+        "mature_updates": 6,
+        "wristbands": "on",
+        "preset": null,
+        "wristband_logs": [
+          "%cINFO%c src/crowd.rs:845%c Audience wristbands by sector: [31, 46, 64, 64, 53, 62, 24, 27] color: whitesmoke; background: #444 color: gray; font-style: italic color: inherit"
+        ]
+      },
+      "candidate": {
+        "program": 11,
+        "hud": {
+          "backend": "webgl2",
+          "state": "HIGH_ENERGY",
+          "playing": true,
+          "energy": 67,
+          "camera": "Big Room · câmera manual: frontal aberto",
+          "matureHud": 6,
+          "canvas": [
+            960,
+            540
+          ],
+          "qa": "1,state=high,cam=12,beat=100.15,program=11,coastertrace=1",
+          "noAftermovie": true,
+          "tiktok": true
+        },
+        "bright_fraction": 0.23518934531450578,
+        "quantized_colors": 921,
+        "status": "rendered",
+        "software_only": true,
+        "beat": 100.15,
+        "mature_updates": 6,
+        "wristbands": "on",
+        "preset": null,
+        "wristband_logs": [
+          "%cINFO%c src/crowd.rs:845%c Audience wristbands by sector: [31, 46, 64, 64, 53, 62, 24, 27] color: whitesmoke; background: #444 color: gray; font-style: italic color: inherit"
+        ],
+        "chase_trace": [
+          {
+            "pose": 0.0,
+            "length": 246.0885,
+            "phase": 0.0,
+            "levels": [
+              5,
+              0,
+              0,
+              0,
+              1,
+              6
+            ]
+          },
+          {
+            "pose": 0.4511,
+            "length": 246.0885,
+            "phase": 0.0018330803755559483,
+            "levels": [
+              7,
+              0,
+              0,
+              0,
+              1,
+              9
+            ]
+          },
+          {
+            "pose": 0.9033,
+            "length": 246.0885,
+            "phase": 0.0036706306877403857,
+            "levels": [
+              7,
+              0,
+              0,
+              0,
+              1,
+              9
+            ]
+          },
+          {
+            "pose": 1.3563,
+            "length": 246.0885,
+            "phase": 0.005511431862927361,
+            "levels": [
+              7,
+              0,
+              0,
+              0,
+              1,
+              9
+            ]
+          },
+          {
+            "pose": 2.2647,
+            "length": 246.0885,
+            "phase": 0.009202786802308925,
+            "levels": [
+              7,
+              0,
+              0,
+              0,
+              1,
+              8
+            ]
+          },
+          {
+            "pose": 2.7197,
+            "length": 246.0885,
+            "phase": 0.011051715135002244,
+            "levels": [
+              7,
+              0,
+              0,
+              0,
+              1,
+              8
+            ]
+          },
+          {
+            "pose": 3.1751,
+            "length": 246.0885,
+            "phase": 0.012902268899196833,
+            "levels": [
+              8,
+              0,
+              0,
+              0,
+              1,
+              8
+            ]
+          },
+          {
+            "pose": 3.6306,
+            "length": 246.0885,
+            "phase": 0.014753229021266738,
+            "levels": [
+              8,
+              0,
+              0,
+              0,
+              1,
+              8
+            ]
+          },
+          {
+            "pose": 4.086,
+            "length": 246.0885,
+            "phase": 0.01660378278546133,
+            "levels": [
+              8,
+              0,
+              0,
+              0,
+              1,
+              8
+            ]
+          },
+          {
+            "pose": 4.5412,
+            "length": 246.0885,
+            "phase": 0.01845352383390528,
+            "levels": [
+              8,
+              0,
+              0,
+              0,
+              1,
+              8
+            ]
+          },
+          {
+            "pose": 4.996,
+            "length": 246.0885,
+            "phase": 0.02030163945084797,
+            "levels": [
+              8,
+              0,
+              0,
+              0,
+              0,
+              8
+            ]
+          },
+          {
+            "pose": 5.45,
+            "length": 246.0885,
+            "phase": 0.022146504204788114,
+            "levels": [
+              8,
+              0,
+              0,
+              0,
+              0,
+              8
+            ]
+          }
+        ]
+      }
+    }
+  },
+  "limitations": "Software Chromium WebGL2 960x540; fixed synthetic music, actual WASM train pose trace. Six extra static batches, no RTX FPS or real VirtualDJ acceptance. Occluded sections not fully inspected; no deploy."
+}

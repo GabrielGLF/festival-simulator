@@ -2517,3 +2517,34 @@ Artefato 17697036150, SHA256
 `2b4790abdd89b8351df4243466410daead0d7f2f43ab23cd9c35386990935f39`.
 Evidência: `docs/qa/r63-coaster-evidence.json`.
 A candidata integrada e o site publicado permanecem inalterados.
+
+## Rodada 64 — 23/12/2026, 19h19 BRT — rastro de luz do trem ORBITAL
+
+**Status:** experimento separado, baseado na rodada 63, fora da PR #35.
+Referência: [Ride Entertainment / KCL](https://rideentertainment.com/lighting-systems/).
+Seis setores dividem as lâmpadas ciano existentes dos trilhos,
+mantendo as inserções âmbar, carros e estação. Um rastro de
+champanhe segue a posição normalizada real do trem, com cauda
+mais longa que a frente e força modulada pela energia musical.
+Atualização a 10 Hz, 12 níveis, sem escrita de material quando
+o nível permanece igual. Seis grupos estáticos adicionais,
+sem novas peças nem mudanças de mecânica ou drops.
+
+A v1 confirmou a posição, porém escurecia o trilho fora do
+rastro e tinha contraste insuficiente. A v2 mantém o azul-gelo
+da rodada 63 como base e interpola para champanhe. A cena
+aproximada e aérea mostram o movimento cromático, a estação
+e o palco preservados.
+CI 51434009225: quatro testes do modelo e regressões, Chromium
+SSE, builds WebGL2/WebGPU. CI visual 51439588343: 5/5 pares,
+dez renderizações Chromium software 960×540, 62 amostras
+de posição e níveis validadas pelo próprio WASM. Exemplo:
+trem partindo da estação, fase 0,024, níveis [8,0,0,0,0,8];
+no loop, fase 0,558, níveis [0,0,6,10,0,0]. Em breakdown
+a força diminui. Nenhuma medição de FPS RTX nem aceite ao vivo
+deste experimento; necessita validar os seis grupos extras.
+Revisão experimental: `974841383aa7ee6d24f3d3509482c31bdb1b3d76`.
+Artefato 17707210117, SHA256
+`37f08d794ce3848e6bbc2d05e6538d3e16853498ad1f4aeb17424e00396d3e89`.
+Evidência: `docs/qa/r64-coaster-chase-evidence.json`.
+Candidata integrada e site publicado permanecem inalterados.
