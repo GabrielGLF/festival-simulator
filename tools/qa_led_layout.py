@@ -254,6 +254,9 @@ with tempfile.TemporaryDirectory() as d:
         modules += "mod show_character;\n"
     if "led_holographic::" in body:
         modules += "mod led_holographic;\n"
+    if "led_mosaic::" in body:
+        (tmp / "led_mosaic.rs").write_text(contents("src/led_mosaic.rs"))
+        modules += "mod led_mosaic;\n"
     shim = shim.replace('let mut art=Vec::new();','') if not fitted else shim
     main = main.replace('let mut art=Vec::new();', '') if not fitted else main
     (tmp / "screen.rs").write_text(shim + modules + support + body + main.replace("DRAW", drawing).replace("GATE_CHECK",gate_check))
