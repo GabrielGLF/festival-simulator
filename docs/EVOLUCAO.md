@@ -2256,3 +2256,38 @@ pelo festival publicado ou na RTX.
 Reproduzir: `python tests/test_packaged_frontend.py --bundle
 <diretorio-do-pacote-extraido> --out evidence`. Resultado
 `docs/qa/r56-frontend-summary.json`.
+
+## Rodada 57 — 23/12/2026, 06h15 BRT — controles compatíveis com plugin sem consulta agrupada
+
+A documentação oficial do VirtualDJ confirma a leitura
+de posição/ativação do colorFX, loop ativo e tamanho em
+batidas, efeitos ativos do deck e volume efetivo após
+crossfade. Referência:
+https://virtualdj.com/manuals/virtualdj/appendix/vdjscriptverbs.html
+
+O modo agrupado pode não estar disponível em todo plugin.
+Novo teste de QA inicia o Bridge 0.17.1 exato, SHA256
+f3f44305a29a81acbd98d120e9aba200ae25436696e5ff1f479e765f1802a96e,
+com servidor VirtualDJ simulado (somente GET loopback).
+O servidor recusa interpolação mas disponibiliza consultas
+individuais; teste observa o SSE real, não injeta controles
+diretamente na aplicação. Valida quatro fases:
+filtro 82,5%, FX e loop 1/4; leitura inválida omitida e
+loop desligado sem tamanho fictício; retorno ao neutro;
+troca para deck 2, filtro 16%, loop de duas batidas.
+Após três erros, a consulta agrupada deixa de ser enviada;
+as consultas individuais mantêm a sincronização.
+
+**Resultado: três execuções aprovadas**, 92, 93 e 92
+pacotes observados e zero pulsos/eventos de drop indevidos.
+A idade máxima dos campos na última amostra foi 530,4 ms,
+dentro do limite de 1250 ms. Isso é idade do campo mais
+antigo, não latência visual; fallback por consultas
+individuais é mais lento que o agrupado e não comanda
+microbatidas. Nenhum dispositivo real, VirtualDJ físico,
+arquivo de música ou PC do Gabriel usado. Não é prova
+de compatibilidade com todos os plugins reais.
+
+Arquivos: `tests/test_control_legacy_fallback.py`,
+`docs/qa/r57-legacy-control-summary.json`. Candidata e
+publicação intactas; somente branch QA.
