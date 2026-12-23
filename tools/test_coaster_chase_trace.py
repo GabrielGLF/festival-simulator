@@ -131,7 +131,7 @@ with ThreadingHTTPServer(("127.0.0.1",0),partial(Handler,directory=a.site)) as s
                     if a.chase_trace:
                         trace=[]
                         for line in chase_logs:
-                            m=re.search(r"Coaster chase pose=([-\\d.]+) length=([-\\d.]+) levels=\\[([^\\]]+)\\]",line)
+                            m=re.search(r"Coaster chase pose=([-\d.]+) length=([-\d.]+) levels=\[([^\]]+)\]",line)
                             if not m: continue
                             pose,length=float(m[1]),float(m[2])
                             levels=[int(v.strip()) for v in m[3].split(",")]
