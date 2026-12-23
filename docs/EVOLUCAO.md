@@ -2152,3 +2152,30 @@ no lateral: palco original, LED legível e lasers
 preservados. Nenhum Aftermovie e TikTok presente.
 Sem alegação de FPS por software; a candidata está
 pronta para gate RTX/VirtualDJ real, não publicada.
+
+## Rodada 53 — 23/12/2026, 04h15 BRT — pacote de aceite portátil e verificável
+
+Preparado pacote de aceitação separado do jogo publicado,
+`Festival-Aceite-R51.zip`, para reduzir o tempo no PC.
+Inclui os 12 arquivos exatos do candidato 420be1b4,
+10 arquivos do baseline 8ca2f7bc, manifesto e script
+do benchmark já validados, observador do Bridge,
+fonte candidata do Bridge 0.17.1 e instruções/3 comandos
+locais Windows. Não instala dependências, não abre
+o Bridge automaticamente e não efetua deploy. Contém
+32 entradas, 37.561.973 bytes, SHA256
+b886e76dd1c83bbbafc2425a3914add5cc8d87166ae8d729a04e5fb001c6a2b9.
+
+Ferramenta reproduzível `tools/build_acceptance_bundle.py`.
+Verifica conteúdo de cada arquivo de ambos os artefatos
+antes de empacotar, ZIP CRC e SHA256 de todas as 31
+entradas de transporte, caminhos seguros, timestamps
+fixos. Após extração em pasta com espaço/acento:
+manifesto 12/12 + 10/10, 6 testes do gate RTX e
+autoteste do observador PASS; arquivo adulterado
+detectado e rejeitado. Preservada a versão original
+do arquivo. O ZIP foi validado e salvo como checkpoint
+privado do usuário. Nenhuma instalação no Windows,
+nenhum teste real de RTX/VirtualDJ, nenhum deploy.
+Os seis blocos do benchmark usam até 30 s cada
+(FPV limitado a 22 s), além da inicialização.
