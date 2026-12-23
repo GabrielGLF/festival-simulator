@@ -1,6 +1,6 @@
 # Festival Simulator — resumo da evolução e aceite
 
-**Atualizado:** 23/12/2026, 19h45 (Brasília).
+**Atualizado:** 23/12/2026, 20h45 (Brasília).
 
 Este resumo separa o que já está no site do que está preparado para
 ser testado. O [diário técnico](EVOLUCAO.md) contém todas as mudanças,
@@ -31,7 +31,7 @@ referências, resultados e limitações por rodada.
 | 3 — Projeção mapeada | As quatro asas do palco refletem recortes da arte principal; textos e presentes ficam no telão. | Atlas 128×80, sem novas geometrias; recortes e tipografia testados. |
 | 4 — Ilusão 3D | Holocristal, Saturno 3D, Nó Quântico, com perspectiva, sombras e oclusão. | 31 programas renderizados no palco, três novos e 28 originais preservados. |
 | 5 — Identidade musical | Paletas e famílias de visuais hipnóticas, industriais, melódicas e monumentais. | Quatro identidades revistas; fallback neutro, sem suposição de gênero por BPM. |
-| 6 — Reação ao VirtualDJ | Filtro, loop, FX e transições de dois decks podem influenciar feixes e acentos se o Bridge de fato receber esses dados. | Bridge candidato 0.17.1, protocolo 3; PCM sintético, SSE e WASM testados. VirtualDJ real pendente. |
+| 6 — Reação ao VirtualDJ | Filtro, loop, FX e transições de dois decks podem influenciar feixes e acentos se o Bridge de fato receber esses dados. | Bridge candidato 0.17.1, protocolo 3; PCM sintético, SSE e WASM testados. VirtualDJ real confirmou filtro, loop e mixagem; FX ainda não observado. |
 
 Referências de direção e efeitos: [PixMob/AMF](https://www.pixmob.com/projects/amsterdam-music-festival),
 [Coachella/Disguise](https://www.disguise.one/en/insights/case-study/disguise-helps-put-junior-h-centre-stage-coachella),
@@ -79,6 +79,11 @@ Rodada 64, luz que acompanha o trem: seis setores com rastro
 champanhe, leitura real da posição, preservando a base ciano
 e a mecânica da rodada 63. Cinco pares e 62 amostras de trace
 aprovados em software; experimento não publicado.
+
+Rodada 66, aviso WebGPU recuperável: o aviso deixa de permanecer na tela
+após o retorno do HUD, e o detector volta a vigiar. Chromium com heartbeat
+simulado passou dois ciclos e pausa de aba oculta. Experimento separado,
+sem teste de GPU real ou publicação.
 
 **Aceite atual na RTX e VirtualDJ:** [evidência parcial R51](qa/r51-rtx-live-replay-evidence.json).
 Teste controlado: mesmo trecho real normalizado, frontal
@@ -192,3 +197,4 @@ auditoria ou validação; não acrescenta recurso visual.
 | 63 | iluminação arquitetural ORBITAL no trilho, estação e carros | Experimento aprovado em QA; não publicado |
 | 64 | rastro champanhe ligado à posição do trem ORBITAL | Experimento aprovado em QA; não publicado |
 | 65 | diretor favorece palco e plateia, limita closes do DJ | QA funcional aprovado; RTX pendente, não publicado |
+| 66 | aviso WebGPU desaparece após recuperação e volta a vigiar | Experimento QA de navegador aprovado; não publicado |

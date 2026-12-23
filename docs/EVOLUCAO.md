@@ -2589,3 +2589,23 @@ Artefato 17712238363, SHA256
 `ac10de30fc2aff109e64dcd1ad5d16d5c45d5a2d21053720b72c0e1c12e692a1`.
 Evidência: `docs/qa/r65-camera-overview-evidence.json`.
 A PR #35 anterior e o site público permanecem inalterados.
+
+## Rodada 66 — 23/12/2026, 20h45 BRT — aviso WebGPU recuperável
+
+**Status:** experimento separado da candidata R65; QA de navegador aprovado, sem deploy.
+No modo WebGPU explícito, uma parada temporária podia deixar o aviso de
+travamento permanentemente visível mesmo após o retorno dos quadros.
+O aviso mantém ID único; um heartbeat real do HUD o remove e rearma
+a detecção. A recuperação automática em modo não forçado conserva a
+regra anterior de fallback único. Pausas de aba oculta continuam excluídas.
+Não é uma otimização de FPS nem correção do driver; é uma correção da
+interface e do ciclo de vigilância. Nenhum renderer ou efeito alterado.
+
+CI [51461451065](https://github.com/GabrielGLF/festival-simulator/actions/runs/51461451065),
+job 159027567394: Chromium real com heartbeat e relógio simulados confirmou
+aviso durante parada, remoção após retomada, segundo ciclo sem duplicação,
+aba oculta e retomada. Passaram também recuperação SSE/HTTP, ausência de
+Aftermovie, quatro testes de retenção de revisão, epoch de visibilidade e
+28 testes JavaScript. Revisão `9c15df7962024c4f0ab549265ed40f7f2a4ba7e5`.
+Não mediu a RTX nem uma falha real de GPU. O site e a candidata R65
+permanecem congelados até o aceite nativo.
