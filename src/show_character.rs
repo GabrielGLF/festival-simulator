@@ -179,25 +179,60 @@ impl Editor {
         // Two phrase votes make both entry and exit resistant to noisy audio.
         if self.pending_phrases>=2{self.style=style;self.pending=None;self.pending_phrases=0;}
     }
-    /// Color identity is a bounded tint over the authored 8-color rotation,
-    /// not a hard replacement of the selected manual preset.
+    /// Every style has a recognisable two-colour lighting identity, with
+    /// four authored chapters. Keep some of the automatic base rotation
+    /// and the exact peak of each incoming colour: style is not intensity.
+    /// The caller still bypasses this entirely for manual preset choices.
     pub(crate) fn palette(&self,pair:([f32;3],[f32;3]),chapter:i64)->([f32;3],[f32;3]){
-        const COLORS:[[[f32;3];4];4]=[
-            [[0.31,0.9,0.12],[0.58,0.05,0.98],[0.03,0.87,0.95],[0.95,0.17,0.64]],
-            [[0.85,0.93,1.0],[0.18,0.38,0.86],[0.76,0.14,0.09],[0.7,0.76,0.85]],
-            [[0.11,0.36,0.99],[0.96,0.58,0.22],[0.35,0.08,0.83],[0.06,0.72,0.81]],
-            [[0.97,0.21,0.04],[1.0,0.75,0.18],[0.28,0.32,0.96],[0.95,0.98,1.0]],
+        // Order: hypnotic acid/UV; industrial steel/red; melodic twilight/
+        // peach; monumental ember/gold. Avoid the same greens across
+        // non-hypnotic styles, but vary each pair across four phrases.
+        const COLORS:[[[[f32;3];2];4];4]=[
+            [
+                [[0.06,0.93,0.22],[0.65,0.04,1.0]],
+                [[0.00,0.78,1.00],[0.82,0.10,0.95]],
+                [[0.13,0.96,0.18],[0.68,0.06,1.00]],
+                [[0.02,0.82,0.64],[0.92,0.08,0.55]],
+            ],
+            [
+                [[0.07,0.28,0.90],[0.94,0.06,0.09]],
+                [[0.12,0.45,0.94],[0.81,0.14,0.08]],
+                [[0.08,0.27,0.95],[0.96,0.10,0.08]],
+                [[0.20,0.50,0.98],[0.75,0.28,0.14]],
+            ],
+            [
+                [[0.55,0.12,0.96],[0.98,0.55,0.35]],
+                [[0.45,0.23,0.98],[0.98,0.40,0.58]],
+                [[0.55,0.10,0.92],[0.98,0.53,0.25]],
+                [[0.65,0.24,0.94],[0.95,0.42,0.69]],
+            ],
+            [
+                [[0.99,0.27,0.04],[0.99,0.79,0.29]],
+                [[0.94,0.48,0.08],[0.97,0.86,0.60]],
+                [[0.99,0.31,0.05],[0.99,0.78,0.30]],
+                [[0.93,0.62,0.08],[0.98,0.80,0.50]],
+            ],
         ];
+        if self.weights.iter().sum::<f32>() <= 1e-6 {return pair;}
         let at=chapter.rem_euclid(4)as usize;
-        let mut out=[pair.0,pair.1];
-        for (j,w) in self.weights.iter().enumerate(){
-            for side in 0..2{
-                let target=COLORS[j][(at+side*2+1)%4];
-                for (i,v) in out[side].iter_mut().enumerate(){
-                    let base=if side==0{pair.0[i]}else{pair.1[i]};
-                    *v+=(target[i]-base)*w*0.42;
+        let peak=|c:[f32;3]|c[0].max(c[1]).max(c[2]);
+        let base=[pair.0,pair.1];
+        let mut out=base;
+        for side in 0..2 {
+            let p=peak(base[side]);
+            if p <= 0.0001 {continue;}
+            // Authoring weight leaves 22–28% of the automatic preset at
+            // a settled style; weights remain convex through transitions.
+            let bias=if side==0{0.78}else{0.72};
+            for (j,w) in self.weights.iter().enumerate() {
+                let authored=COLORS[j][at][side];
+                let scale=p/peak(authored).max(0.001);
+                for i in 0..3 {
+                    out[side][i]+=(authored[i]*scale-base[side][i])*w*bias;
                 }
             }
+            let k=p/peak(out[side]).max(0.0001);
+            out[side]=out[side].map(|v|(v*k).clamp(0.0,p));
         }
         (out[0],out[1])
     }
@@ -312,6 +347,52 @@ mod tests {
         assert_eq!(Style::parse_qa("psytrance"),Some(Style::Hypnotic));
         assert_eq!(Style::parse_qa("surprise"),None);
         assert_eq!(Style::Melodic.hud_suffix()," · estética melódica");
+    }
+    #[test] fn authored_styles_are_distinct_even_in_the_same_green_chapter(){
+        let base=([0.0,1.0,0.08],[1.0,0.08,0.0]);
+        let distance=|a:([f32;3],[f32;3]),b:([f32;3],[f32;3])|
+            a.0.into_iter().zip(b.0).chain(a.1.into_iter().zip(b.1))
+                .map(|(x,y)|(x-y).abs()).sum::<f32>();
+        for chapter in -4..8 {
+            let looks=STYLES.map(|style|{
+                let mut ed=Editor::default();ed.force(style);ed.palette(base,chapter)
+            });
+            for a in 0..4 {for b in a+1..4{
+                assert!(distance(looks[a],looks[b])>0.78,"chapter {chapter}, styles {a}/{b}");
+            }}
+        }
+        let mut ed=Editor::default();ed.force(Style::Industrial);
+        let (f,a)=ed.palette(base,6);
+        assert!(f[2]>f[1] && f[2]>f[0] && a[0]>a[1]);
+        ed.force(Style::Melodic);
+        let (f,_)=ed.palette(base,6);
+        assert!(f[2]>f[1] && f[0]>f[1]);
+        ed.force(Style::Monumental);
+        let (f,_)=ed.palette(base,6);
+        assert!(f[0]>f[1] && f[1]>f[2]);
+    }
+    #[test] fn identity_never_changes_colour_peak_or_neutral_pair(){
+        let base=([0.17,0.62,0.3],[0.42,0.08,0.11]);
+        let peak=|p:[f32;3]|p[0].max(p[1]).max(p[2]);
+        let mut ed=Editor::default();
+        assert_eq!(ed.palette(base,6),base);
+        for q in STYLES{
+            ed.force(q);
+            for chapter in 0..8{
+                let (a,b)=ed.palette(base,chapter);
+                assert!((peak(a)-peak(base.0)).abs()<1e-5);
+                assert!((peak(b)-peak(base.1)).abs()<1e-5);
+                assert_eq!(ed.palette(([0.0;3],[0.0;3]),chapter),([0.0;3],[0.0;3]));
+            }
+        }
+    }
+    #[test] fn held_cue_does_not_move_style_weights_or_palette(){
+        let mut ed=Editor::default();ed.force(Style::Industrial);
+        let base=([0.0,1.0,0.0],[1.0,0.0,0.0]);
+        let previous=ed.palette(base,6);
+        for i in 0..160{ed.update(Input{protect:true,..sample(ep(2),i as f32*0.25)});}
+        assert_eq!(ed.style(),Style::Industrial);
+        assert_eq!(ed.palette(base,6),previous);
     }
     #[test] fn genre_bias_is_bounded_keeps_pool_and_base_rotation(){
         let p=[0,1,3,13,28,29,30];
