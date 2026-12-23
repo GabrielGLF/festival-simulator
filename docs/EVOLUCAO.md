@@ -1525,3 +1525,17 @@ teste, não opção do festival). O script de Chromium espera por
 HUDs reais distintos para maturar a animação mesmo em software,
 em vez de depender só de um segundo de relógio. CI e comparação
 visual em andamento; publicação depende de teste na RTX e VDJ.
+
+### Validação inicial — 23/12, 00h26 BRT
+
+CI 51235864112 aprovado: dez testes de pulseiras (incluindo
+os dois novos), modelos de todo o show, Chromium real para
+transporte/reconexão e remoção, builds WebGL2/WebGPU. Artefato
+17623215409, SHA256 43370dc36e9f2e6d4abe7c8af80ef2dc2fb87c7e19adf028ee2842781a180f80.
+O primeiro comparativo maduro em software (51236001230)
+excedeu 120 s **no controle anterior**: cada frame levou
+aproximadamente 7,9 s na câmera lateral. Isso não indica
+regressão da candidata. Ajustado o teste para 12 HUDs reais
+(aprox. 0,6 s de evolução de pose em software, vs 1,2 s),
+teto de 240 s e registro da contagem atingida. A comparação
+segue aguardando evidência de imagem; sem publicação.

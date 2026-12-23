@@ -8,7 +8,7 @@ permissions:
 jobs:
   wristband-comparison:
     runs-on: ubuntu-latest
-    timeout-minutes: 22
+    timeout-minutes: 25
     strategy:
       fail-fast: false
       matrix:
@@ -19,11 +19,6 @@ jobs:
         env:
           GH_TOKEN: ${{ github.token }}
         run: |
-          for n in $(seq 1 40); do
-            status="$(gh run view 51235864112 --json status --jq .status)"
-            if [ "$status" = completed ]; then break; fi
-            sleep 15
-          done
           test "$(gh run view 51235864112 --json conclusion --jq .conclusion)" = success
           gh run download 51235864112 --name festival-camera-editor-candidate --dir candidate
           test "$(cat candidate/revision.txt)" = 35608a36c81444db354ffbbd0fc1defdf5cfddac
@@ -35,14 +30,14 @@ jobs:
           source "$RUNNER_TEMP/smoke-env/bin/activate"
           python3 -m pip install --only-binary=:all: playwright==1.66.1 pillow
       - name: Compare actual mature wristband frames
-        timeout-minutes: 13
+        timeout-minutes: 17
         run: |
           source "$RUNNER_TEMP/smoke-env/bin/activate"
           browser="$(command -v google-chrome || command -v chromium)"
           test -n "$browser"
           cam="${{ matrix.camera }}"
           mkdir -p evidence
-          qa() { python3 tools/test_software_scene_smoke.py --executable "$browser" --backend webgl2 --state high --programs 3 --camera "$cam" --beat 100.15 --mature-updates 24 "$@"; }
+          qa() { python3 tools/test_software_scene_smoke.py --executable "$browser" --backend webgl2 --state high --programs 3 --camera "$cam" --beat 100.15 --mature-updates 12 "$@"; }
           qa --site baseline --revision 40f6a382806f303b34071a34b5036a116fe6f0dd --out evidence/before
           qa --site candidate --revision 35608a36c81444db354ffbbd0fc1defdf5cfddac --out evidence/after
           qa --site candidate --revision 35608a36c81444db354ffbbd0fc1defdf5cfddac --wristbands off --out evidence/off

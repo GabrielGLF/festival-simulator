@@ -79,12 +79,13 @@ with ThreadingHTTPServer(("127.0.0.1",0),partial(Handler,directory=a.site)) as s
                                 window.__smokeHUDPrev=cur;window.__smokeHUDCount++;
                             }
                             return window.__smokeHUDCount>=n;
-                        }""",arg=a.mature_updates,polling=100,timeout=120_000)
+                        }""",arg=a.mature_updates,polling=100,timeout=240_000)
                     hud=page.evaluate("""() => ({backend:window.__festivalBackend,
                         state:window.__festivalLastHud?.state,
                         playing:window.__festivalLastHud?.playing,
                         energy:window.__festivalLastHud?.energy,
                         camera:window.__festivalLastHud?.extra,
+                        matureHud:window.__smokeHUDCount??0,
                         canvas:[document.querySelector('#bevy')?.width,document.querySelector('#bevy')?.height],
                         qa:window.__festivalQa,
                         noAftermovie:!document.querySelector('#aftermovie,#am-toggle,#am-panel'),
@@ -122,10 +123,11 @@ with ThreadingHTTPServer(("127.0.0.1",0),partial(Handler,directory=a.site)) as s
                           "page_errors":errors[-10:],"console":warnings[-15:]}
                     try:
                         diag["state"] = page.evaluate("""() => ({
+                            matureHud:window.__smokeHUDCount??0,
                             loading:document.querySelector('#loading')?.innerText,
                             backend:window.__festivalBackend,lastHUD:window.__festivalLastHud,
                             wasm:performance.getEntriesByType('resource').map(r=>r.name).filter(x=>x.includes('wasm'))})""")
-                        page.screenshot(path=str(a.out/f"{a.backend}-failure-{program}.png"),timeout=8000)
+                        page.screenshot(path=str(a.out/f"{a.backend}-failure-{program}.png"),timeout=35_000)
                     except Exception as capture_error:
                         diag["capture_error"]=str(capture_error)
                     results.append(diag)
