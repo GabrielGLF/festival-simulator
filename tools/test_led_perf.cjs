@@ -403,8 +403,15 @@ async function clean(){
     };
     const setPhase=async(label,state,ex,dropExpected)=>{
      await ev(w,"setTestScene("+JSON.stringify({label,state,...baseSignal,...ex})+")",false,60000);
-     const h=await waitState(state,dropExpected,label);
-     states.push({label,state:h.state,drops:h.drops,camera:h.extra,
+     let h;
+     try{h=await waitState(state,dropExpected,label);}
+     catch(e){
+      const last=await hudState().catch(()=>null);
+      const input=await ev(w,"({beat:window.__signalBeat,input:window.__signalInput})",false,60000).catch(()=>null);
+      FS.writeFileSync(P.join(out,"soak-failure.json"),JSON.stringify({label,state,dropExpected,last,input,states,memory},null,2));
+      throw e;
+     }
+     states.push({label,state:h.state,drops:h.drops,dropBeat:h.drop_beat,fixtureBeat:await ev(w,"window.__signalBeat",false,60000),camera:h.extra,
        audio:h.audio_detail_live,control:h.control_detail_live});
      // Unique HUD heartbeat after transition: not just a cached sample.
      await ev(w,"window.__soakPrevHud=window.__festivalLastHud",false,60000);
@@ -428,6 +435,13 @@ async function clean(){
      await setPhase(i+"-high","HIGH_ENERGY",{energy:85,band:2,gap:47},drops);
      await setPhase(i+"-breakdown","BREAKDOWN",{energy:28,hard:false,accents:false,level:.18,control:null},drops);
      await inspect("cycle-"+i);
+     // Both the music edge and director intentionally debounce for four
+     // musical beats. The accelerated CPU fixture can finish five phases
+     // before that window expires. Give each new impact a separate phrase.
+     const beat=await ev(w,"window.__signalBeat",false,60000);
+     await until(()=>ev(w,"window.__signalBeat >= "+(beat+16),false,60000),
+       90000,"separate 16-beat phrase "+i,200);
+     const after=await hudState();A.equal(after.drops,drops,"breakdown dwell invented a drop");
     }
     const result={audit,cycles,states,memory,revisions,manifestChecked,
         pass:"production-soak",notes:"Software WebGL2 scene integrity and diagnostic heap/DOM snapshots, not FPS or a GPU-memory leak guarantee."};
