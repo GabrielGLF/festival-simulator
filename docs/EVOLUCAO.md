@@ -1845,3 +1845,198 @@ drop_impact, incluindo 3 s de observação após retorno;
 780 consultas somente leitura. Novo CI exato e QA
 Chromium farão a mesma verificação. Não publicado;
 Windows, RTX e VirtualDJ reais ainda pendentes.
+
+### Resultado — 23/12, 02h07 BRT
+
+CI 51251757617 aprovado (seis regressões de handoff e
+controles, modelos Rust, testes reais Chromium de
+transporte/removal e builds WebGL2/WebGPU). Artefato
+17629710335 SHA256
+10eb7e5bd982426f0e5e59f4021dd068efdddd1be28b0f2b293d657798ed3f30.
+Comparado byte a byte com o site b0454f3 anterior: 12/12
+arquivos presentes, 11/11 idênticos inclusive ambos WASM,
+JS e assets; apenas revision.txt mudou. Nenhuma regressão
+gráfica devida a esta correção de Python.
+QA real 51251817234 **4/4 PASS**. Bridge 0.17.1 com
+mesma PCM e VDJ fake: transporte novamente 13/13 notas
+médias + 13/13 agudas, mínimo 47 ms, zero drops durante
+os trechos. Domínio PCM → espectro (PCM zero conflitante
+com VDJ alto e captura parada) → PCM: drop=false e lista
+de drop_impact vazia em cada fase, inclusive após 3 s de
+espera extra. WASM real recebeu cada fase; micro-laser=1
+nos médios e agudos, micro=0 em silêncio/sem captura,
+áudio live false ao expirar e true no retorno, contador
+de drops=0 em sete observações. Controles de deck e
+reconexão também passaram. ZIPs conferidos:
+- áudio-transporte 17628759399, 459cdc7d5acca63868051ecd378050f971cd34fd126c3f165f73219e4bcd4690
+- áudio-WASM 17629840131, f23373b7f3b01af09af0f0db94dec27ffbfeb1d8644e0b46e20156671dc420be
+- controle-transporte 17629186698, 907ee136f32309b5c4e866bcc66d73abedf5b1cee91ac8220ed2b5c2313e6e6c
+- controle-WASM 17629570479, 86c99531e2cd101e31965ae5db4e8673325039416f895827897cde2b8acd8406
+O PNG recuperado mostra palco e wave no telão em QA
+WebGL2 640×360 sem crowd. Correção comprovada no cenário
+que revelou o falso drop, sem suprimir os microataques
+ou o drop legítimo de mesma fonte nos testes. Não é uma
+promessa universal de zero falsos positivos nem medição
+no Windows/RTX ou VirtualDJ real. Candidata isolada.
+
+## Rodada 48 — 23/12, 02h15 BRT — gate real de performance
+
+**Achado:** `qa=1` nas rotinas de captura facilita testes
+em software, mas muda o render: 3500 dos 5000 NPCs,
+MSAA desligado e mip de bloom 256 em vez de 384. Logo,
+não se deve usar o antigo `--mode=perf --strict` como
+prova de 60 FPS na qualidade normal. As capturas e
+testes em QA anteriores continuam válidos no escopo
+de correção visual, não são este benchmark de produção.
+
+**QA somente:** novo modo `prod-perf` navega no site
+com tamanho nativo 1920×1080 e SEM parâmetro qa,
+isolamento gráfico, redução de crowd ou desligar
+antialiasing. Verifica o adapter real do Bevy (RTX
+5060), além da sonda WebGPU, canvas e perfil. Testa
+wide e FPV em baseline **e** candidata, close e diretor
+na candidata, por entradas V/C/F normais e sequência de
+cinco estados (groove, build com micro-ataques, drop
+confirmado, high, breakdown), com telemetria sintética
+não invasiva e controles opcionais. Mede rAF e amostras
+distintas de frame_ms do motor, estatística geral e por
+fase, não só um pico médio. Aceite: >=58 FPS, p95 <=20 ms,
+limite de travadas >50 ms, cobertura do motor e dos cinco
+estados, nenhum decréscimo >3% no mesmo plano vs baseline.
+Candidato e baseline precisam SHA completo (revision.txt
+ou arquivo de Pages versionado). Perfil de Chrome isolado
+com áudio desligado, sem acesso ao Bridge/VDJ real e sem
+interferir no Chrome do Gabriel. `--visible` para teste de
+janela real; `--strict` agora rejeita modos QA leves.
+`fit-all` captura os 31 temas em teste de enquadramento.
+
+**Artefato baseline:** deploy exato 8ca2f7bc, ZIP 17618495514
+SHA256 1eccc7ebe748e4275ba6f37301c5163cd3e1163de5c58759935d2e53b90489f4.
+Root HTML baixado e comparado ao site no ar, mesmo
+SHA256 409c6e42b3d963cf55f6bac6b2a647293ef751d0b09ad113f671ef9ed04816a3.
+Candidata c9cc1ea1, ZIP 17629710335 (digest registrado
+na rodada 47). Autoteste de seis casos do gate aprovados
+localmente, sintaxe Node e rejeição de strict leve também.
+CI de software irá comprovar a rota normal em candidato
+e Pages baseline, 640×360 **só para fumaça de correção**, sem
+medir performance. Sem nova alteração de produção ou
+publicação. Gate RTX real permanece pendente.
+
+Comando (no PC com RTX, após obter pastas de artefatos
+exatos e script QA):
+```
+node test_led_perf.cjs CANDIDATE LIVE --mode=prod-perf --strict --visible --seconds=30 --expected-new=c9cc1ea1a11bb4a72a36a88438f289a7f0afcdac --expected-stock=8ca2f7bc4e7ebfd33cb1404cb171a0ca4b82796e --manifest=qa_release_manifest.json --out=aceite-rtx
+```
+
+
+### Resultado — 23/12, 02h21 BRT
+
+CI 51254856539 **2/2 PASS**. Chromium WebGL2 software
+executou as duas revisões no URL normal sem QA (qa="",
+crowd="", flags="", scale=1, aa=msaa, isolate=[]). O
+HUD recebeu GROOVE/128 BPM e espectro sintético; capturas
+reais de ambos os sites a 640×360, inspecionadas. Candidata
+reportou 439 pulseiras no público normal (51,63,64,64,64,
+64,33,36 por setor) vs 371 no público reduzido de QA,
+confirmando a densidade normal; artefatos candidatos
+17630671300 SHA256 b159082bc46844f9855f8a4b9fdef3c1b04ea12d568951671f01ef2141b6d233
+e baseline 17630007056 SHA256
+6ed6f6ae1f964574ee8e7472f1e3fd5f90ea0fd81058fa4ab0da6f88a3a5458e.
+Nenhum FPS de GPU inferido a partir do software.
+WebGPU do site no ar também comparado byte a byte com
+o pacote Pages (SHA256 160f07e816cee28ea6e646bcf283332bdc5b70e3356df4c01d43ad4dc78b1188).
+
+Acrescentei manifesto Exato `tools/qa_release_manifest.json`
+com SHA256 e tamanho de cada um dos 12 arquivos da
+candidata e 10 do baseline (incluindo caminho de cada
+asset). `--strict` exige o manifesto; `--verify-only`
+confere todo o pacote sem abrir navegador, e rejeita
+qualquer byte divergente. Teste local 12/10 arquivos
+aprovados e rejeição proposital de SHA incorreto. Se o
+ZIP curto do baseline expirar, as URLs públicas e seus
+SHA256 no manifesto permitem reconstruir as mesmas
+entradas enquanto a revisão continuar no Pages.
+Reteste de fumaça compartilha o manifesto para comprovar
+os hashes antes de abrir Chromium. Gate RTX ainda pendente.
+
+
+### Verificação do manifesto — 23/12, 02h26 BRT
+
+CI 51255862266: candidata com manifesto validou todos os
+12 arquivos e renderizou a rota normal (artefato 17630297308,
+SHA256 da9cc239ecf6811054cbee7004660152eac3ac2f9e5e133c467695a6c1c7fa08).
+O baseline passou os 10 hashes e iniciou o navegador,
+mas excedeu 60 s na captura de screenshot em software;
+a mesma revisão já renderizou e foi inspecionada no
+teste anterior 51254856539. Não se trata de falha do
+manifesto nem evidência de regressão da candidata.
+Aumentado apenas o timeout de screenshot software e
+gravada auditoria/HUD antes da foto; novo retry isolado
+do baseline. Os limites strict de GPU permanecem intactos,
+com os arquivos verificados contra caminhos reais.
+
+### Reteste — 23/12, 02h29 BRT
+
+CI 51256414872 **PASS baseline**, manifesto 10/10 e PNG
+(JPEG do CDP) da rota normal, qa/crowd/flags vazios,
+640×360 CPU software, perfil scale1 e MSAA. Artefato
+17630292422 SHA256
+74d6658bf2e891c0bf6736a36ff021ca6350821e0d77b41ba198bc0fbeab98cb.
+Candidata 12/12 + captura já passou no CI 51255862266.
+Gate e manifesto preparados para executar no PC quando
+Gabriel voltar. Não há medição nova de FPS na RTX.
+
+## Rodada 49 — 23/12/2026, 02h31 BRT — revisar os 31 temas no palco real
+
+**Objetivo:** o painter e os modelos já passaram pelos
+31 programas, mas revisar individualmente todos no palco
+renderizado para o pedido de variedade e centralização.
+QA usa o WASM já compilado c9cc1ea1 (CI51251757617),
+sem alterar código do show. Oito grupos incluem os 31
+IDs uma vez cada. Câmera frontal (0), mesmo beat100.15,
+estado HIGH, viewport 960×540 de software, dois HUDs
+reais distintos antes de capturar. Guarda PNG inteiro
+mais recorte do telão, verifica cenário e área interior
+não vazios, sem Aftermovie, TikTok preservado e sem
+erros do jogo. Programas escuros podem ter espaço negativo,
+então o teste automático de pixels não é prova de boa
+composição: cada recorte será inspecionado visualmente.
+Sem benchmark, Windows/RTX, novo código de produção ou
+publicação. Aguardar a matriz, comparar bordas e
+propor somente correções necessárias.
+
+### Resultado — 23/12, 02h40 BRT
+
+CI 51257149818: **8/8 jobs; 31/31 programas** efetivamente
+renderizados. Oito grupos de evidência PNG, todos verificados:
+17630863934, 17630508045, 17629739944, 17629584772,
+17631745744, 17631710430, 17629869465 e 17631755548.
+Área interna iluminada 18,6–78,2%; 262–607 cores
+quantizadas. Contatos visuais mostram os símbolos
+centrados, diferenças de estilo e 28–30 com folga.
+Padrões contínuos (grades, faixas, espirais) ocupam
+intencionalmente a área. Um problema físico persistente
+foi localizado: as duas colunas ornamentais em
+`mainstage.rs::sculpture_detail`, x=±22,6, z=stage_z−0,6,
+atravessam a imagem por cima da face do LED z≈stage_z−1,6.
+Três anéis horizontais de latão visíveis e cordões
+verticais confundem-se com o conteúdo. Não é problema
+do painter: a posição é idêntica entre os 31 PNGs.
+Próxima rodada: recuar somente esse par de suportes,
+preservar geometria, proporção, materiais e restante do
+palco original; recapturar para comprovar. Não publicado.
+
+## Rodada 50 — 23/12/2026, 02h41 BRT — retirar a obstrução do LED
+
+Alterado somente o plano Z dos dois suportes de
+`sculpture_detail` (x=±22,6), de stage_z−0,6 para
+stage_z−5,6. A face do painel está em stage_z−1,63;
+o suporte mais largo tem profundidade 3,95 m, portanto
+a frente dele agora está no máximo em stage_z−3,625
+(atrás do próprio painel e da sua estrutura imediata).
+Todos os vértices, alturas, materiais, malhas e objetos
+continuam iguais; não se altera nenhuma luz, programa
+LED, posição da câmera ou coreografia. Recuo físico,
+não furo, máscara, nem redução gráfica. Compilação
+WebGL2/WebGPU e comparação antes/depois pendentes.
+O PR continua rascunho e não será publicado antes da RTX.
