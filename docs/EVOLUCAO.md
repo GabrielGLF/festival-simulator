@@ -1433,3 +1433,25 @@ Controle de referência integrado: 28/28 PPM dos programas originais
 forçados, byte-idênticos à candidata anterior. Mesma carga CPU
 0,240 ms/quadro baseline contra 0,255 ms/quadro integrado
 (painter + expansão somente; variação de host, não FPS).
+
+## Rodada 41 — 22/12/2026, 23h45 BRT — smoke visual do artefato real
+
+**Motivação:** os cinco diferenciais e as 31 artes passaram nos
+modelos, painter CPU e compilação, mas a RTX está desligada.
+Antes de publicar, buscar evidência adicional executando o
+WASM real em Chromium com renderização por software numa
+validação GitHub isolada, sem usar o PC/Bridge de Gabriel.
+**Mudanças:** teste com duas matrizes de backend, WebGPU e
+WebGL2, baixando o artefato exato do CI 51227426954
+(revisão 40f6a382…) sem recompilar. Três temas 3D forçados,
+HUD DROP, canvas 960×540 exclusivo para QA software,
+imagem não vazia, cores variadas, TikTok presente e
+Aftermovie ausente. Evidência PNG, JSON e erros guardados.
+Se candidato falhar, tenta controle anterior (revisão
+2303c2dc…, CI 51224223152) no mesmo backend. Não confunde
+falha do ambiente software com regressão automaticamente.
+Nenhum arquivo de produção alterado nem perfil gráfico do
+usuário reduzido. Artefato ainda candidato e sem medição RTX.
+**Arquivos:** tools/test_software_scene_smoke.py e
+.github/workflows/qa-five-software.yml; QA independente
+na branch qa/five-features-software.
