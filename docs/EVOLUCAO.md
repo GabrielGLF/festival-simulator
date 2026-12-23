@@ -1925,5 +1925,36 @@ publicação. Gate RTX real permanece pendente.
 Comando (no PC com RTX, após obter pastas de artefatos
 exatos e script QA):
 ```
-node test_led_perf.cjs CANDIDATE LIVE --mode=prod-perf --strict --visible --seconds=30 --expected-new=c9cc1ea1a11bb4a72a36a88438f289a7f0afcdac --expected-stock=8ca2f7bc4e7ebfd33cb1404cb171a0ca4b82796e --out=aceite-rtx
+node test_led_perf.cjs CANDIDATE LIVE --mode=prod-perf --strict --visible --seconds=30 --expected-new=c9cc1ea1a11bb4a72a36a88438f289a7f0afcdac --expected-stock=8ca2f7bc4e7ebfd33cb1404cb171a0ca4b82796e --manifest=qa_release_manifest.json --out=aceite-rtx
 ```
+
+
+### Resultado — 23/12, 02h21 BRT
+
+CI 51254856539 **2/2 PASS**. Chromium WebGL2 software
+executou as duas revisões no URL normal sem QA (qa="",
+crowd="", flags="", scale=1, aa=msaa, isolate=[]). O
+HUD recebeu GROOVE/128 BPM e espectro sintético; capturas
+reais de ambos os sites a 640×360, inspecionadas. Candidata
+reportou 439 pulseiras no público normal (51,63,64,64,64,
+64,33,36 por setor) vs 371 no público reduzido de QA,
+confirmando a densidade normal; artefatos candidatos
+17630671300 SHA256 b159082bc46844f9855f8a4b9fdef3c1b04ea12d568951671f01ef2141b6d233
+e baseline 17630007056 SHA256
+6ed6f6ae1f964574ee8e7472f1e3fd5f90ea0fd81058fa4ab0da6f88a3a5458e.
+Nenhum FPS de GPU inferido a partir do software.
+WebGPU do site no ar também comparado byte a byte com
+o pacote Pages (SHA256 160f07e816cee28ea6e646bcf283332bdc5b70e3356df4c01d43ad4dc78b1188).
+
+Acrescentei manifesto Exato `tools/qa_release_manifest.json`
+com SHA256 e tamanho de cada um dos 12 arquivos da
+candidata e 10 do baseline (incluindo caminho de cada
+asset). `--strict` exige o manifesto; `--verify-only`
+confere todo o pacote sem abrir navegador, e rejeita
+qualquer byte divergente. Teste local 12/10 arquivos
+aprovados e rejeição proposital de SHA incorreto. Se o
+ZIP curto do baseline expirar, as URLs públicas e seus
+SHA256 no manifesto permitem reconstruir as mesmas
+entradas enquanto a revisão continuar no Pages.
+Reteste de fumaça compartilha o manifesto para comprovar
+os hashes antes de abrir Chromium. Gate RTX ainda pendente.

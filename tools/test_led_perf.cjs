@@ -1,4 +1,4 @@
-// LED framing acceptance in isolated Chromium, Node 22+. Usage: node this.cjs NEW [STOCK] [--mode=all|fit|fit-all|sky|crowd|crowd-contrast|wristbands|dj|dj-control|beam|director|seek-camera|perf|prod-perf|prod-smoke] [--strict] [--visible] [--expected-new=SHA --expected-stock=SHA] [--seconds=20] [--out=DIR]
+// LED framing acceptance in isolated Chromium, Node 22+. Usage: node this.cjs NEW [STOCK] [--mode=all|fit|fit-all|sky|crowd|crowd-contrast|wristbands|dj|dj-control|beam|director|seek-camera|perf|prod-perf|prod-smoke] [--strict] [--visible] [--expected-new=SHA --expected-stock=SHA --manifest=FILE] [--seconds=20] [--out=DIR]
 "use strict";
 const A=require("node:assert/strict"),C=require("node:crypto"),FS=require("node:fs"),P=require("node:path"),OS=require("node:os");
 const {spawn}=require("node:child_process"),H=require("node:http"),{setTimeout:wait}=require("node:timers/promises");
@@ -63,6 +63,30 @@ function verifyRevision(root,expected,label) {
 }
 if(strict)A(expectedNew&&expectedStock,"Strict gate requires --expected-new and --expected-stock.");
 const revisions={new:verifyRevision(roots[0],expectedNew,"candidate"),stock:roots[1]?verifyRevision(roots[1],expectedStock,"baseline"):null};
+const manifestPath=opt("manifest","");
+const manifestChecked={};
+if(strict||argv.includes("--verify-only"))A(manifestPath,"Provide --manifest=qa_release_manifest.json for exact asset validation");
+if(manifestPath){
+ const manifest=JSON.parse(FS.readFileSync(manifestPath,"utf8"));
+ A.equal(manifest.schema,1,"Unsupported QA asset manifest");
+ for(const [label,root,expected] of [["candidate",roots[0],revisions.new],["baseline",roots[1],revisions.stock]]){
+  if(!root)continue;
+  A(expected,label+" requires an expected revision with manifest");
+  const entry=manifest.builds?.[expected];
+  A(entry&&Object.keys(entry.files||{}).length>=8,label+" manifest missing for exact revision");
+  for(const [rel,meta] of Object.entries(entry.files)){
+   const f=P.resolve(root,rel),r=P.relative(root,f);
+   A(r!==".."&&!r.startsWith(".."+P.sep)&&!P.isAbsolute(r),"Unsafe manifest path "+rel);
+   A(FS.statSync(f).size===meta.bytes,label+" size mismatch: "+rel);
+   A.equal(C.createHash("sha256").update(FS.readFileSync(f)).digest("hex"),meta.sha256,label+" SHA256 mismatch: "+rel);
+  }
+  manifestChecked[label]=Object.keys(entry.files).length;
+ }
+}
+if(argv.includes("--verify-only")){
+ console.log(JSON.stringify({pass:"exact-asset-manifest",revisions,manifestChecked}));
+ process.exit(0);
+}
 const chrome=opt("chrome",process.env.FESTIVAL_CHROME||["C:\\Program Files\\Google\\Chrome\\Application\\chrome.exe","C:\\Program Files (x86)\\Google\\Chrome\\Application\\chrome.exe","/usr/bin/chromium","/usr/bin/google-chrome"].find(FS.existsSync));
 A(chrome,"Use --chrome=PATH"); roots.forEach(p=>A(FS.existsSync(P.join(p,"index.html")))); FS.mkdirSync(out,{recursive:true});
 const tmp=FS.realpathSync(OS.tmpdir()),prefix="festival-signal-qa-",profile=FS.mkdtempSync(P.join(tmp,prefix));
@@ -119,7 +143,7 @@ async function begin(){
  },20000,"private Chromium debugger");
  const info=await(await fetch(debug+"/json/version")).json();browser=await cdp(info.webSocketDebuggerUrl);
  const system=await browser.call("SystemInfo.getInfo");
- console.log(JSON.stringify({chrome:info.Browser,gpu:system.gpu.devices[0],server:base,revisions,visible,backend}));
+ console.log(JSON.stringify({chrome:info.Browser,gpu:system.gpu.devices[0],server:base,revisions,manifestChecked,visible,backend}));
 }
 async function stage(variant,{wide=false,program=null,cam=null,firework=null,age=2.2,state=null,beat=4.35,vocal=null,director=false,production=false}={},run){
  const {targetId}=await browser.call("Target.createTarget",{url:"about:blank"});
@@ -349,7 +373,7 @@ async function clean(){
     await scene(w,"prod-smoke","GROOVE",{controlMode:true,quality:"vdj+audio",hard:true,energy:68,accents:true});
     await until(()=>ev(w,"window.__festivalLastHud?.source==='virtualdj' && window.__festivalLastHud?.state==='GROOVE'",false,60000),120000,"production smoke synthetic telemetry",200);
     const hash=await snapshot(w,"production-smoke");
-    FS.writeFileSync(P.join(out,"production-smoke.json"),JSON.stringify({audit,hash,hud:await ev(w,"window.__festivalLastHud",false,60000),revisions},null,2));
+    FS.writeFileSync(P.join(out,"production-smoke.json"),JSON.stringify({audit,hash,hud:await ev(w,"window.__festivalLastHud",false,60000),revisions,manifestChecked},null,2));
     console.log(JSON.stringify({pass:"production-smoke",audit,hash,revisions}));
    });
   }
@@ -368,7 +392,7 @@ async function clean(){
      if(strict&&ratio<.97)failures.push({kind,comparison});
     }
    }
-   FS.writeFileSync(P.join(out,"production-acceptance.json"),JSON.stringify({revisions,visible,strict,all,failures},null,2));
+   FS.writeFileSync(P.join(out,"production-acceptance.json"),JSON.stringify({revisions,manifestChecked,visible,strict,all,failures},null,2));
    if(strict)A.deepEqual(failures,[],"Production performance and comparative gate failed");
   }
   if(mode==="all"||mode==="fit"||mode==="fit-all") {

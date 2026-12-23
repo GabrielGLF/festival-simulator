@@ -42,7 +42,7 @@ jobs:
           test -n "$browser"
           expected=c9cc1ea1a11bb4a72a36a88438f289a7f0afcdac
           if [ "${{ matrix.build }}" = live ]; then expected=8ca2f7bc4e7ebfd33cb1404cb171a0ca4b82796e; fi
-          node tools/test_led_perf.cjs site --mode=prod-smoke --software --backend=webgl2 --width=640 --seconds=10 --chrome="$browser" --expected-new="$expected" --out=evidence
+          node tools/test_led_perf.cjs site --mode=prod-smoke --software --backend=webgl2 --width=640 --seconds=10 --chrome="$browser" --expected-new="$expected" --manifest=tools/qa_release_manifest.json --out=evidence
       - uses: actions/upload-artifact@v4
         if: always()
         with:
