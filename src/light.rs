@@ -2763,12 +2763,8 @@ fn led_chase_and_blinders(
                 // The actual screen art carries the palette. Neutral gain
                 // follows the same musical envelope without recoloring it.
                 // Keep UVs fixed to the physical wing's atlas crop.
-                let c = [1.0, 1.0, 1.0];
-                let k = (0.50 + 0.55 * wave)
-                    * chase_k
-                    * (0.65 + 0.75 * bass_i)
-                    * eq_low_k.clamp(0.15, 1.20);
-                emissive(c, 0.28 * k)
+                let k = crate::stage_projection::wing_gain(wave, chase_k, bass_i, eq_low_k);
+                emissive([1.0;3], k)
             }
             _ => {
                 let c = if music.beat_in_bar() == 3 {
@@ -2785,6 +2781,7 @@ fn led_chase_and_blinders(
         // untouched, and preserve the existing emissive guard.
         let target=if micro_active {
             let c=micro_banks.apply(led.kind,led.order,[target.red,target.green,target.blue]);
+            let c=if led.kind==1{crate::stage_projection::wing_micro(c)}else{c};
             LinearRgba::new(c[0],c[1],c[2],target.alpha)
         }else{target};
         if let Some(m) = materials.get(&led.mat) {

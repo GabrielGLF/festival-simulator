@@ -98,6 +98,35 @@ fn source_y(tile: usize, v: f32) -> (f32, f32) {
     (y.clamp(0.0, (ROWS - 1) as f32), 0.20 + 0.80 * extent)
 }
 
+/// The texture is the projected image. A bounded, hue-preserving
+/// midtone lift replaces the former blanket darkening; true black stays
+/// black and source highlights cannot saturate into a white wall.
+#[inline]
+fn grade(rgb: [f32; 3], edge: f32) -> [f32; 3] {
+    let p = peak(rgb);
+    let k = 0.95 * (1.0 + 0.55 * (1.0 - p)) * edge;
+    rgb.map(|v| (v * k).clamp(0.0, 0.95))
+}
+
+/// Unlit wing materials use a neutral linear multiplier, not a second
+/// colour wash. Use the existing master/chase (including silence, deck,
+/// filter and blackout), so more readable art never invents a drop.
+#[inline]
+pub(crate) fn wing_gain(wave: f32, chase: f32, bass: f32, eq: f32) -> f32 {
+    let chase = if chase.is_finite() { chase.clamp(0.0, 2.0) } else { 0.0 };
+    let eq = if eq.is_finite() { eq.clamp(0.15, 1.20) } else { 0.15 };
+    ((0.64 + 0.36 * clamp01(wave)) * chase
+        * (0.74 + 0.42 * clamp01(bass)) * eq).clamp(0.0, 1.12)
+}
+
+/// Keep the instant micro accents, but the screen artwork owns its hue:
+/// reduce the coloured gain to a small bias around the hit's peak.
+#[inline]
+pub(crate) fn wing_micro(rgb: [f32; 3]) -> [f32; 3] {
+    let p = peak(rgb);
+    rgb.map(|v| (p + 0.18 * (v - p)).clamp(0.0, 1.25))
+}
+
 #[inline]
 fn sample(grid: &[[f32;3]], x: f32, y: f32) -> [f32; 3] {
     let x0 = (x.floor() as usize).min(COLS - 1);
@@ -149,10 +178,10 @@ impl Frame {
                 for cell in 0..TILE_COLS {
                     let x = source_x(tile, (cell as f32 + 0.5) / TILE_COLS as f32);
                     let rgb = if valid {
-                        // Direct colour with lower brightness than the hero
-                        // screen. Keep true black black; frame/symbol/cues
-                        // remain the painter's, including dissolves and hits.
-                        sample(grid, x, y).map(|v| v * edge * 0.88)
+                        // The art, frame and cue stay exactly sourced
+                        // from the main painter. Grade the local display
+                        // response instead of tinting the entire panel.
+                        grade(sample(grid, x, y), edge)
                     } else if gift {
                         // Neutral dim checker of the actual panels, no words
                         // or recognisable content carried off the main screen.
@@ -209,6 +238,28 @@ mod tests {
     fn pixel(frame: &Frame,tile:usize,row:usize,col:usize)->[u8;3]{
         let i=(row*PX*WIDTH+(tile*TILE_WIDTH+col*PX))*4;
         frame.pixels()[i..i+3].try_into().unwrap()
+    }
+    #[test] fn wing_grade_lifts_midtones_but_retains_black_hue_and_headroom() {
+        let src = [0.30, 0.12, 0.06];
+        let out = grade(src, 1.0);
+        assert!(out[0] > 0.38 && out[0] < 0.45);
+        assert!((out[1]/out[0] - 0.4).abs() < 1e-5);
+        assert_eq!(grade([0.0;3], 1.0), [0.0;3]);
+        assert!(grade([1.0;3], 1.0).iter().all(|v| *v <= 0.95));
+        assert!(grade(src, 0.2)[0] < out[0] * 0.21);
+    }
+    #[test] fn wing_gain_retains_blackout_and_eq_and_caps_confirmed_peak() {
+        let high = wing_gain(0.6, 1.0, 0.8, 1.0);
+        assert!(high > 0.80 && high < 1.0);
+        assert_eq!(wing_gain(1.0, 0.0, 1.0, 1.2), 0.0);
+        assert!(wing_gain(0.6, 0.03, 0.8, 1.0) < 0.04);
+        assert!(wing_gain(0.6, 1.0, 0.8, 0.15) < high * 0.16);
+        assert!(wing_gain(1.0, 2.0, 1.0, 1.2) <= 1.12);
+        assert!(wing_gain(f32::NAN, f32::NAN, f32::NAN, f32::NAN).is_finite());
+        let micro = wing_micro([0.70, 1.0, 0.82]);
+        assert!((micro[1] - 1.0).abs() < 1e-6 && micro[0] > 0.94);
+        assert_eq!(wing_micro([0.;3]), [0.;3]);
+        assert!(wing_micro([1.5;3]).iter().all(|v| *v <= 1.25));
     }
     #[test] fn fixed_uvs_never_cross_atlas_tiles() {
         for (tile, order) in [0.25,0.5,3.5,3.75].into_iter().enumerate() {

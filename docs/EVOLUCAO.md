@@ -1525,3 +1525,72 @@ teste, não opção do festival). O script de Chromium espera por
 HUDs reais distintos para maturar a animação mesmo em software,
 em vez de depender só de um segundo de relógio. CI e comparação
 visual em andamento; publicação depende de teste na RTX e VDJ.
+
+### Validação inicial — 23/12, 00h26 BRT
+
+CI 51235864112 aprovado: dez testes de pulseiras (incluindo
+os dois novos), modelos de todo o show, Chromium real para
+transporte/reconexão e remoção, builds WebGL2/WebGPU. Artefato
+17623215409, SHA256 43370dc36e9f2e6d4abe7c8af80ef2dc2fb87c7e19adf028ee2842781a180f80.
+O primeiro comparativo maduro em software (51236001230)
+excedeu 120 s **no controle anterior**: cada frame levou
+aproximadamente 7,9 s na câmera lateral. Isso não indica
+regressão da candidata. Ajustado o teste para 12 HUDs reais
+(aprox. 0,6 s de evolução de pose em software, vs 1,2 s),
+teto de 240 s e registro da contagem atingida. A comparação
+segue aguardando evidência de imagem; sem publicação.
+
+### Resultado visual — 23/12, 00h35 BRT
+
+A primeira matriz de 24 HUDs reais **passou na frontal**
+(51236001230, artefato 17622792041, SHA256
+b19c3f2aec281f4390c7267dd5320e105f2a6041e17ce7a1f830bc93c8f5198f).
+A segunda matriz 51237739165 **2/2 aprovada**, com 12 HUDs
+em cada uma das seis capturas reais WebGL2, 960×540; mesma
+cena, câmera, beat e estado HIGH. Os logs confirmam 371
+pulseiras na plateia reduzida de QA (31/46/64/64/53/62/24/27
+por setor), mesmas contagens antes/depois; zero no controle
+com pulseiras desligadas. Sem Aftermovie; TikTok preservado.
+Inspecionei os PNGs (SHA256 verificados): frontal 17623331883
+(ea1e9d976e341514e6b026aca1bcfe9bf1f4667326d29e5908dc5bd445cca40a),
+lateral 17622378991
+(e1d23c750387c3f9616228e586e7929cda0f7ad9c7e1b372dd179065aab134a3).
+Pontos luminosos mais legíveis nos braços, especialmente no
+lado direito frontal e pista lateral: em regiões fixas da
+plateia (sem corredor/HUD), contagem de pixels RGB máximo
+>=100 mudou 78 → 205 (off 18) na frente e 66 → 226
+(off 36) na lateral; repetição frontal 24 HUDs, 100 → 220
+(off 21). Essa é medida de brilho da região, **não** contagem
+isolada de pulseiras, pois o tempo de render também altera
+outros efeitos. Visual permanece discreto/realista, sem
+pretender prova de coreografia musical ou FPS na RTX. Não
+houve nova publicação; aguardam testes da GPU e VDJ real.
+
+## Rodada 43 — 23/12/2026, 00h45 BRT — imagem nas quatro alas
+
+**Motivação:** nas capturas da rodada 41, as alas pareciam
+faixas opacas, e as artes do telão não se destacavam nelas.
+No código, o material multiplicava a textura por um ganho
+de apenas 0,28 vezes o envelope musical; além disso, as
+microbatidas aplicavam tintura forte sobre os pixels já
+coloridos da arte. A textura em si escurecia todo o recorte.
+
+**Mudança:** a resposta de display das alas agora levanta
+meios-tons conservando matiz, preto exato e teto 0,95 no
+atlas; o ganho linear é neutro, limitado a 1,12, com o
+mesmo envelope de master, chase, filtro, EQ e apagamento.
+Microataques ainda ecoam na ala correspondente, mas só
+com leve viés de cor e teto 1,25. Material unlit começa no
+preto e não recebe atualização separada de emissive plano;
+os frisos mantêm sua rotina original e limite de brilho.
+
+**Invariantes:** mesmas quatro alas, mesma geometria,
+materiais, textura 128×80 (40.960 bytes), atualização
+apenas quando o atlas muda, sem luzes/draws/passes novos.
+O recorte vertical continua ajustado à altura física e as
+palavras, comentários e presentes ficam na tela principal.
+As 31 artes, câmeras e elementos do palco não são alterados.
+Nove testes de modelo, incluindo dois novos para ganho,
+matiz, silêncio, EQ, microataques e teto de brilho; teste
+de render comparativo em Chromium será feito no candidato
+antes de validar na RTX. Não publicado.
