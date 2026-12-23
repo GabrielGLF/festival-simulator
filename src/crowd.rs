@@ -208,7 +208,7 @@ fn ellipse(p: Vec2, c: Vec2, r: Vec2) -> f32 {
 }
 fn body_sdf(p: Vec2, variant: usize) -> f32 {
     let wide = [0.185, 0.165, 0.20, 0.175, 0.19, 0.16, 0.205, 0.18][variant];
-    let head_r = [0.105, 0.095, 0.11, 0.10, 0.115, 0.092, 0.108, 0.098][variant];
+    let head_r = crowd_lighting::head_radius(variant);
     let mut d = ellipse(p, Vec2::new(0.5, 0.60), Vec2::new(wide, 0.27));
     d = d.min(ellipse(
         p,
@@ -459,9 +459,10 @@ impl Builder {
             [0.165, 0.0, 0.835, 1.0],
         );
         if cap {
-            let y = h * 0.86;
-            let (cx0, cx1) = (-hw + 0.04 * w, -hw + 0.96 * w);
-            let (cz0, cz1) = (hd - 0.16 * 2.0 * hd, hd - 0.84 * 2.0 * hd);
+            let (cap_y, cap_half_x, cap_half_z) = crowd_lighting::head_cap(variant);
+            let y = h * cap_y;
+            let (cx0, cx1) = (-w * cap_half_x, w * cap_half_x);
+            let (cz0, cz1) = (w * cap_half_z, -w * cap_half_z);
             self.quad_sub(
                 [
                     c + Vec3::new(cx0, y, cz0),

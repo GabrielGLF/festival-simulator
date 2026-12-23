@@ -1109,3 +1109,43 @@ drawcalls, AA, resolução ou custo por frame. Não testado com falha
 real de GPU/VirtualDJ. Candidata isolada aguardando CI.
 
 **CI:** 51201104781 aprovado, incluindo Chromium real de navegação com módulos sintéticos e ambos builds. PR #34 incorporada à main (4be35871), publicação em andamento.
+
+## Rodada 31 — 22/12/2026, 21h16 BRT — ajuste fino de exposição e silhuetas da plateia
+
+**Motivação:** teste A/B da rodada 28 na RTX 5060 real mostrou
+melhora grande de leitura, mas o drop ficou uniforme demais e
+expôs faixas pretas horizontais nos cartões de público. Na câmera
+lateral a placa horizontal de preenchimento tinha 92% da largura
+nominal do personagem, embora o raio da cabeça fosse ~10%.
+Referência de luz para enquadramento da multidão:
+[Goldrush (CHAUVET)](https://chauvetprofessional.com/news/luis-torres-reflects-wide-range-of-artists-at-goldrush-with-chauvet-professional/)
+e [Rocking The Daisies (Robe)](https://www.robe.cz/news/robe-rocks-the-daisies-in-sa).
+
+**Evidência A/B da rodada 28, não publicada:** candidata exata
+fd4787cd, RTX 5060 Blackwell nativa 1920x1080, Chrome isolado,
+WebGPU não fallback. Oito imagens comparáveis em cenas sintéticas
+fixas. Recortes de público (luma JPEG 0.299R+0.587G+0.114B, escala
+0–255, não luminância física): cam5 breakdown média 0,59→1,49,
+drop 3,68→17,23; cam7 breakdown 0,38→3,88, drop 11,71→36,45.
+O excesso no drop foi visível nas imagens: cartões artificiais
+claros e faixas horizontais. A candidata não foi publicada.
+
+**Mudanças:** mantém o ganho de vértices de breakdown e a proteção
+do silêncio da rodada 28, mas suaviza a luz de High/Drop, reduzindo
+saturação e pico do tint e mantendo o primeiro plano mais escuro.
+Encurta a terceira placa horizontal existente para caber dentro da
+cabeça e eleva de 0,86 a 0,915 da altura; largura e profundidade
+derivam do raio exato de cada uma das oito silhuetas e da relação
+0,60 entre os dois cartões verticais. A hipótese é eliminar faixas
+que extrapolam a cabeça sem perder a cobertura no ângulo aéreo;
+confirmar visualmente. Zero novas entidades, materiais, vértices,
+triângulos, drawcalls, shaders, texturas ou atualizações por frame.
+Menor área da placa horizontal potencialmente reduz overdraw,
+mas não atribuir FPS antes de medir.
+
+**Arquivos:** `src/crowd.rs`, `src/crowd_lighting.rs`.
+**Testes locais:** 108 modelos Rust (dois novos: placa cabe dentro
+da cabeça, contraste e limite de exposição do drop), 35 Node,
+visibilidade, retenção Python e sintaxe QA aprovados.
+Candidata atualizada em PR #32; repetir as oito capturas e benchmark
+na RTX antes de publicar as rodadas 28 e 31 juntas.
