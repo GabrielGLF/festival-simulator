@@ -1777,3 +1777,32 @@ expirou o campo mantendo o relógio VDJ; retorno recuperou
 os canais. 579 requisições à fonte simulada. Navegador
 e WASM ainda serão validados no CI isolado. Sem alegar
 captura WASAPI Windows ou FPS do Gabriel.
+
+### Resultado — 23/12, 01h54 BRT
+
+CI 51250850567 **4/4 aprovado** (dois testes de controle
+anteriores e dois de áudio). No navegador real por SSE,
+**13/13 notas médias e 13/13 agudas** únicas, intervalo
+mínimo estimado 47 ms, nenhuma detecção de drop durante
+as rajadas. Idade do onset + amostra no pacote recebido
+entre 9,2–43,5 ms nos médios e 4,0–45,6 ms nos agudos;
+não é medição de atraso até o pixel na RTX. WASM real
+confirmou áudio ativo, micro-laser 1 em ambos os grupos,
+zero micro-lasers em PCM zero e amostra expirada, batida
+VDJ permaneceu viva, retomada de áudio aceita; drops do
+HUD = 0 em seis fases. Captura real do jogo inspeccionada
+na configuração de QA CPU 640×360 sem crowd. ZIPs com
+SHA256 verificados: áudio-transporte 17628935545
+(14e2296dda34068bcc2446e0890768ebdec7be5e8e6d245c8c13f344326c1f95),
+áudio-WASM 17628109571
+(bd82d90dc6c5834b6296c2a5cb6c7f3ab9e80dcd66eb390994cb1b2d02bfe0d4).
+**Achado adicional:** o transporte rápido captou um evento
+`drop_impact` no beat 46 durante a expiração/alternância
+PCM → espectro VDJ constante (sem drop na faixa fixture),
+razão salto de grave 0,13→1,00, energia +27. Contador WASM
+mais lento não viu o mesmo evento naquela execução. Isso
+é uma falha genuína de comparação entre escalas de duas
+fontes, não uma das 26 notas rápidas. Próxima rodada:
+recalibrar histórico de impacto no handoff sem perder
+relógio, cues nomeados ou retorno de silêncio genuíno.
+Não publicar antes dessa correção e validação na RTX.
