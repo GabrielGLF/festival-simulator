@@ -1149,3 +1149,19 @@ da cabeça, contraste e limite de exposição do drop), 35 Node,
 visibilidade, retenção Python e sintaxe QA aprovados.
 Candidata atualizada em PR #32; repetir as oito capturas e benchmark
 na RTX antes de publicar as rodadas 28 e 31 juntas.
+
+## Rodada 35 — 22/12/2026, 23h00 BRT — remoção do Aftermovie
+
+**Decisão do Gabriel:** "Tira esse aftermovie do festival, n curti".
+Remoção completa da interface do canto, do atalho Alt+Shift+M,
+da captura de tela/áudio, exportação e respectivos módulos e CSS.
+A proposta editorial da rodada 34 não será publicada. Os arquivos
+antigos também deixam de ser empacotados ou preservados nas revisões
+anteriores do Pages; a retenção dos nove módulos de render/TikTok
+continua. Código Rust, efeitos visuais, Bridge, palco, câmera e
+TikTok intactos. Não reintroduzir o recurso sem pedido explícito.
+**Validação:** teste estático de entrada e arquivos, regressão de
+retenção das revisões com/sem a função antiga, demais testes Node e
+visibilidade. CI com Chromium real e renderer simulado verifica
+ausência de requisições, UI, captura e atalho, preservando HUD e
+TikTok demo. Sem alteração no código GPU; não é nova medição RTX.

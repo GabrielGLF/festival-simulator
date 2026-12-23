@@ -1,0 +1,24 @@
+name: Festival removal validation
+on:
+  push:
+    branches: [fix/remove-aftermovie]
+permissions:
+  contents: read
+jobs:
+  candidate:
+    runs-on: ubuntu-latest
+    timeout-minutes: 12
+    steps:
+      - uses: actions/checkout@v4
+      - name: Tests
+        run: |
+          node --test tests/*.test.mjs
+          node tools/test_visibility_bootstrap.mjs
+          python3 tests/test_retain_pages_revision.py
+      - name: Real Chromium without capture feature
+        run: |
+          python3 -m venv "$RUNNER_TEMP/browser-env"
+          source "$RUNNER_TEMP/browser-env/bin/activate"
+          python3 -m pip install --only-binary=:all: playwright==1.66.1
+          browser="$(command -v google-chrome || command -v chromium)"
+          python3 tests/test_no_aftermovie_browser.py --executable "$browser"

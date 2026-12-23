@@ -13,17 +13,22 @@ NEW = "b" * 40
 OLDER = "c" * 40
 
 
-def write_archive(path, omit=None, bad_wasm=False, duplicate=False, wrong_index=False, symlink=False):
+def write_archive(path, omit=None, bad_wasm=False, duplicate=False, wrong_index=False, symlink=False, legacy_aftermovie=False):
     def add(tar, name, data):
         info = tarfile.TarInfo(name); info.size = len(data)
         tar.addfile(info, io.BytesIO(data))
     with tarfile.open(path, "w") as tar:
         revision = OLDER if wrong_index else OLD
         html = " ".join(f"./{revision}/{name}" for name in REQUIRED)
+        if legacy_aftermovie:
+            html += f' <script type="module" src="./{revision}/aftermovie_ui.mjs"></script>'
         add(tar, "./index.html", html.encode())
         for name in REQUIRED - {omit}:
             data = b"\x00asm\x01\x00\x00\x00" if name.endswith(".wasm") and not bad_wasm else b"fixture"
             add(tar, f"./{OLD}/{name}", data)
+        if legacy_aftermovie:
+            for name in ("aftermovie_ui.mjs","aftermovie_moments.mjs","aftermovie_export.mjs","aftermovie.css"):
+                add(tar, f"./{OLD}/{name}", b"old feature")
         add(tar, f"./{OLDER}/show3d.js", b"ancient")
         add(tar, f"./{OLD}/../../outside.js", b"must not extract")
         if duplicate:
@@ -55,6 +60,11 @@ class RetentionTests(unittest.TestCase):
         self.assertTrue((site / NEW).is_dir())
         self.assertFalse((site / OLDER).exists())
         self.assertFalse((root / "outside.js").exists())
+
+    def test_prior_assets_preserved_without_removed_aftermovie(self):
+        _, site, archive = self.fixture(legacy_aftermovie=True)
+        self.assertGreater(retain(archive, site, OLD, NEW), 0)
+        self.assertEqual({p.name for p in (site / OLD).iterdir()}, REQUIRED)
 
     def test_incomplete_invalid_or_partial_never_retained(self):
         for kwargs in [dict(omit="show3d.js"), dict(bad_wasm=True),
