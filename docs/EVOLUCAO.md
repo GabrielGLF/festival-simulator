@@ -2451,3 +2451,38 @@ Artefato 17679353210, SHA256
 `e3a8839ad592a013ecbd81ffa10590a0035649a8a205aaefc6cd0ff83331dc95`.
 Evidência: `docs/qa/r61-beam-dialogue-evidence.json`.
 A candidata integrada e o site publicado permanecem inalterados.
+
+## Rodada 62 — 23/12/2026, 15h45 BRT — roda de observação ORBIT
+
+**Status:** experimento separado, não publicado, fora da PR #35.
+Referências: [EDC Las Vegas / Insomniac](https://www.insomniac.com/magazine/magic-moments-of-edc-las-vegas/),
+[Dutch Wheels](https://www.dutchwheels.com/en/ferris-wheels/options),
+[High Roller / NYX](https://www.nyxdesign.com/news/nafd4mt02101prph3p11nxmtq3z7vq)
+e [High Roller / 4Wall](https://www.4wall.com/portfolio/entry/linq-high-roller-observation-wheel).
+A roda existente ganhou um contorno contínuo champanhe, segmentos
+externos azul-gelo e acentos que acompanham as cores do show.
+Os 144 segmentos existentes passaram a ocupar 84% da distância
+entre cabines, com largura de 0,44 no segundo desenho; a posição
+foi ajustada para sair da obstrução da estrutura metálica.
+O halo usa o toro interno existente, raio menor 0,12 para 0,22.
+Raios e vidros quentes das cabines ganham leitura durante a noite.
+Mantidos os movimentos, cabines verticais, plataforma, fila,
+montagem, número de peças e grupos de materiais.
+
+A primeira versão compilou e melhorou a leitura, mas ainda
+parecia discreta demais. A segunda passou na revisão visual
+da câmera frontal aberta, aérea, drones e breakdown: halo
+identificável sem competir com o palco central.
+CI de compilação 51398113826, incluindo dois testes de layout,
+regressões, Chromium e builds WebGL2/WebGPU. CI visual
+51404048956, 4/4 pares (oito cenas Chromium software a 960×540).
+Na região anular de 3.649 pixels da roda, vista frontal aberta,
+a média do maior canal RGB de cada pixel foi 32,81 no baseline,
+40,77 na v1 e 80,79 na v2; pixels com canal >=160: 222, 287, 1.092.
+Métrica de legibilidade da imagem, não de luminância física,
+GPU ou FPS; a animação pode alterar pixels entre capturas.
+Revisão experimental: `fb49c21bdfa44a5370096639ea4c1e56ac558fc9`.
+Artefato 17689203995, SHA256
+`ee8ab6f47fe82e8f978ce33465b7c0de8212e7badd46c54fc5eff1c6d90ca9cd`.
+Evidência: `docs/qa/r62-wheel-evidence.json`.
+A candidata integrada e o site publicado permanecem inalterados.

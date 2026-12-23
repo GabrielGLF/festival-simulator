@@ -1,6 +1,6 @@
 # Festival Simulator — resumo da evolução e aceite
 
-**Atualizado:** 23/12/2026, 13h45 (Brasília).
+**Atualizado:** 23/12/2026, 15h45 (Brasília).
 
 Este resumo separa o que já está no site do que está preparado para
 ser testado. O [diário técnico](EVOLUCAO.md) contém todas as mudanças,
@@ -45,7 +45,7 @@ limpeza visual do telão (as duas colunas ornamentais não ficam mais na
 frente da imagem), preservação dos materiais celestes e proteção contra
 falsos drops durante troca de fonte de áudio.
 
-## Experimento separado, além da candidata integrada
+## Experimentos separados, além da candidata integrada
 
 Rodada 60, Mosaico Cinético: novo visual industrial do telão,
 32º programa no experimento (31 na PR #35 congelada). Cinco
@@ -62,6 +62,12 @@ energia, sem modificar drops ou lasers. Cinco pares de capturas
 e trace do renderer validaram os ganhos e deslocamentos, com
 valores neutros no drop e na frase sem efeito. Independente
 do mosaico e da PR #35, sem publicação.
+
+Rodada 62, roda ORBIT: halo champanhe contínuo, segmentos
+azul-gelo, raios e cabines iluminadas. A v1 foi rejeitada por
+baixa leitura; a v2 aprovada em quatro pares de capturas de
+software, sem novas peças ou alteração da mecânica da roda.
+Experimento independente, ainda sem aceite RTX ou publicação.
 
 ## Aceite objetivo antes da publicação
 
@@ -158,3 +164,4 @@ auditoria ou validação; não acrescenta recurso visual.
 | 59 | 87 listeners e 318 nós DOM estáveis após coleta em três ciclos | QA concluído; sem deploy |
 | 60 | mosaico cinético industrial, 31 temas intactos e 300 casos de seleção | Experimento aprovado em QA; não publicado |
 | 61 | diálogo musical entre holofotes, pan suave e drop protegido | Experimento aprovado em QA; não publicado |
+| 62 | roda ORBIT, halo e iluminação arquitetural das cabines | Experimento aprovado em QA; não publicado |
