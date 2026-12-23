@@ -80,7 +80,7 @@ NO_AUDIO = os.environ.get("FESTIVAL_NO_AUDIO", "") == "1"
 AUDIO_DEVICE = os.environ.get("FESTIVAL_AUDIO_DEVICE", "")
 NO_PIP = os.environ.get("FESTIVAL_NO_PIP", "") == "1"
 PROTOCOL_VERSION = 3
-BRIDGE_VERSION = "0.16.0"
+BRIDGE_VERSION = "0.17.0"
 UPDATE_URL = ("https://raw.githubusercontent.com/GabrielGLF/"
    "festival-simulator/main/bridge/festival_bridge.py")
 DEMO_BPM = 126.0
@@ -290,6 +290,119 @@ def parse_song_pos(text):
  if v > 1.0:
   v = v / 100.0
  return (True, _clamp(v, 0.0, 1.0))
+# Optional read-only DJ control telemetry. Never expose the ambiguous default
+# loop size as an active loop, or assume a color-effect knob is a filter type.
+_CONTROL_MAX_AGE_S = 1.25
+_CONTROL_NUMBER = re.compile(r"[-+]?(?:[0-9]+(?:[.,][0-9]+)?|[.,][0-9]+)")
+def _strict_unit(text):
+ t = str(text).strip()
+ if len(t) > 64:
+  return False, None
+ percent = t.endswith("%")
+ if percent:
+  t = t[:-1].strip()
+ if not _CONTROL_NUMBER.fullmatch(t):
+  return False, None
+ value = float(t.replace(",", ".")) / (100 if percent else 1)
+ return (True, value) if math.isfinite(value) and 0 <= value <= 1 else (False, None)
+
+def _loop_beats(text):
+ # Integer/decimal beats or explicit rational beats. Reject %, ms, errors,
+ # and arbitrary strings rather than guess at a plugin-specific unit.
+ t = str(text).strip().lower()
+ if len(t) > 64:
+  return False, None
+ t = re.sub(r"\s*(?:bt|beats?)$", "", t)
+ if "/" in t:
+  bits = t.split("/")
+  if len(bits) != 2 or not all(_CONTROL_NUMBER.fullmatch(b.strip()) for b in bits):
+   return False, None
+  denom = float(bits[1].replace(",", "."))
+  if denom <= 0:
+   return False, None
+  value = float(bits[0].replace(",", ".")) / denom
+ elif _CONTROL_NUMBER.fullmatch(t):
+  value = float(t.replace(",", "."))
+ else:
+  return False, None
+ return (True, value) if math.isfinite(value) and 0.0625 <= value <= 64 else (False, None)
+
+def _control_bundle_script(deck):
+ # Documented get_text interpolates read-only VDJScript queries; booleans
+ # become on/off, sliders percentages. Keep it bounded and use a sentinel.
+ # If a particular plugin build cannot interpolate, take the fallback path.
+ if deck not in (1, 2):
+  raise ValueError("invalid deck")
+ return ("get_text 'FESTCTRL1|"
+         "`deck %d filter`|`deck %d filter_activate`|"
+         "`deck %d loop`|`deck %d effects_used \"deck\"`|`deck %d get_loop`'" %
+         ((deck,) * 5))
+
+_CONTROL_FIELDS = (("filter", _strict_unit), ("filter_active", parse_bool),
+ ("loop_active", parse_bool), ("effects_active", parse_bool),
+ ("loop_beats", _loop_beats))
+
+def _parse_control_bundle(text):
+ if not isinstance(text, str) or len(text) > 192:
+  return False, None
+ parts = text.strip().split("|")
+ if len(parts) != 6 or parts[0] != "FESTCTRL1":
+  return False, None
+ result = {}
+ for (name, parser), raw in zip(_CONTROL_FIELDS, parts[1:]):
+  ok, value = parser(raw)
+  if ok:
+   result[name] = value
+ return bool(result), result
+
+def _control_detail_payload(vdj, deck, source, playing, now):
+ if source not in ("virtualdj", "virtualdj+audio") or not playing or deck not in (1, 2):
+  return None
+ info = vdj["decks"][deck]
+ if not info.get("playing") or not 0 <= now - info.get("beat_ts", 0) < 0.4:
+  return None
+ fields = info.get("controls", {})
+ ages = []
+ result = {"deck": deck}
+ def fresh(pair, maximum=_CONTROL_MAX_AGE_S):
+  if not pair:
+   return None
+  value, at = pair
+  age = now - at
+  if value is None or not math.isfinite(age) or not 0.0 <= age < maximum:
+   return None
+  ages.append(age)
+  return value
+ active = fresh(fields.get("filter_active"))
+ if active is not None:
+  result["filter_active"] = active
+  knob = fresh(fields.get("filter"))
+  if knob is not None:
+   result["filter_position"] = round(knob, 4)
+ loop = fresh(fields.get("loop_active"))
+ if loop is not None:
+  result["loop_active"] = loop
+  if loop:
+   beats = fresh(fields.get("loop_beats"))
+   if beats is not None:
+    result["loop_beats"] = round(beats, 4)
+ effects = fresh(fields.get("effects_active"))
+ if effects is not None:
+  result["effects_active"] = effects
+ # get_volume includes the channel slider AND crossfader. Only call the
+ # overlap a deck mix when both clocks are advancing and both measured
+ # channel volumes are fresh. This does not identify the audio itself.
+ a, b = vdj["decks"][1], vdj["decks"][2]
+ if all(d.get("playing") and 0 <= now - d.get("beat_ts", 0) < 0.4 for d in (a, b)):
+  va = fresh((a.get("volume"), a.get("volume_at", 0)), 0.9)
+  vb = fresh((b.get("volume"), b.get("volume_at", 0)), 0.9)
+  if va is not None and vb is not None:
+   result["mix_overlap"] = round(_clamp(2.0 * min(va, vb), 0.0, 1.0), 4)
+ if len(result) == 1 or not ages:
+  return None
+ result["sample_age_ms"] = round(max(ages) * 1000.0, 1)
+ return result
+
 class CapabilityCache:
  pass
  def __init__(self, max_failures=3, cooldown_s=60.0):
@@ -1869,7 +1982,7 @@ def _deck_defaults():
  return {
   "beatpos": None, "beat_ts": 0.0, "playing": False,
   "play_query": None, "last_change": 0.0, "bpm": 0.0,
-  "volume": None, "eq_low": None, "eq_mid": None, "eq_high": None,
+  "volume": None, "volume_at": 0.0, "controls": {}, "eq_low": None, "eq_mid": None, "eq_high": None,
   "filter": None, "title": None, "artist": None,
   "position_s": None, "remain_s": None, "total_s": None,
   "song_pos": None, "next_cue_name": None, "beats_to_next_cue": None,
@@ -1929,6 +2042,7 @@ class MusicState:
    "silence_stage": 0,
    "instruments": {k: 0.0 for k in INSTRUMENTS},
    "audio_detail": None,
+   "control_detail": None,
    "hand": {"filter": None, "eq_low": None, "eq_mid": None,
      "eq_high": None, "crossfader": None,
      "deck_volume": None},
@@ -1992,8 +2106,9 @@ STATE = MusicState()
 class VdjUnavailable(Exception):
  pass
 class VdjClient:
- def __init__(self, timeout=0.35):
+ def __init__(self, timeout=0.35, observe_connection=True):
   self.timeout = timeout
+  self.observe_connection = observe_connection
   self._conn = None
  def _close(self):
   if self._conn is not None:
@@ -2025,8 +2140,9 @@ class VdjClient:
   read_ts = (t0 + time.time()) / 2.0
   with STATE.lock:
    STATE.queries_total += 1
-   STATE.vdj["last_success"] = time.time()
-   STATE.vdj["connected"] = True
+   if self.observe_connection:
+    STATE.vdj["last_success"] = time.time()
+    STATE.vdj["connected"] = True
   if status != 200:
    return (None, read_ts)
   return (body, read_ts)
@@ -2134,10 +2250,11 @@ def vdj_medium_thread():
     rot_idx += 1
     if item in (0, 1):
      deck = item + 1
-     value, _ = client.query(
+     value, volume_at = client.query(
       "deck %d get_volume" % deck, parse_normalized)
      with STATE.lock:
       STATE.vdj["decks"][deck]["volume"] = value
+      STATE.vdj["decks"][deck]["volume_at"] = volume_at
     elif item == 2:
      value, _ = client.query("crossfader", parse_normalized)
      with STATE.lock:
@@ -2160,6 +2277,64 @@ def vdj_medium_thread():
    time.sleep(0.5)
   wake = min(next_band, next_rot, next_eq)
   time.sleep(max(0.005, min(0.05, wake - time.time())))
+def vdj_control_thread():
+ # Additional <=8 read-only requests/s, never in the beat polling thread.
+ # The grouped query brings all fields together; an unsupported format uses
+ # a bounded round-robin of documented direct queries and capability cache.
+ client = VdjClient(timeout=0.25, observe_connection=False)
+ fallback = (("filter", "filter", _strict_unit),
+  ("filter_active", "filter_activate", parse_bool),
+  ("loop_active", "loop", parse_bool),
+  ("effects_active", "effects_used 'deck'", parse_bool),
+  ("loop_beats", "get_loop", _loop_beats))
+ index = 0
+ cycle = 0
+ while True:
+  if FORCE_DEMO or not _vdj_alive():
+   time.sleep(0.3)
+   continue
+  t0 = time.monotonic()
+  deck = _audible_deck()
+  script = _control_bundle_script(deck)
+  cycle += 1
+  try:
+   with STATE.lock:
+    previous = STATE.vdj["decks"][deck]["controls"]
+   needs_size = cycle % 6 == 0 and previous.get("loop_active", (False, 0))[0] and ("loop_beats" not in previous or time.time() - previous["loop_beats"][1] > 0.35)
+   if not CAPABILITIES.is_disabled(script) and needs_size:
+    value, at = client.query("deck %d get_loop" % deck, _loop_beats)
+    with STATE.lock:
+     previous = STATE.vdj["decks"][deck]["controls"]
+     STATE.vdj["decks"][deck]["controls"] = dict(previous, loop_beats=(value, at))
+   elif not CAPABILITIES.is_disabled(script):
+    result, at = client.query(script, _parse_control_bundle)
+    if result is not None:
+     # Replace, not merge: invalid/missing fields must become unavailable.
+     fresh = {k: (v, at) for k, v in result.items()}
+     with STATE.lock:
+      previous = STATE.vdj["decks"][deck]["controls"]
+      if result.get("loop_active") and "loop_beats" not in fresh:
+       old_size = previous.get("loop_beats")
+       if old_size and old_size[0] is not None and 0 <= at - old_size[1] < 0.85:
+        fresh["loop_beats"] = old_size
+      STATE.vdj["decks"][deck]["controls"] = fresh
+    else:
+     with STATE.lock:
+      STATE.vdj["decks"][deck]["controls"] = {}
+   else:
+    name, verb, parser = fallback[index % len(fallback)]
+    index += 1
+    value, at = client.query("deck %d %s" % (deck, verb), parser)
+    with STATE.lock:
+     previous = STATE.vdj["decks"][deck]["controls"]
+     # Copy-on-write for the fusion thread's shallow per-deck snapshot.
+     STATE.vdj["decks"][deck]["controls"] = dict(previous, **{name: (value, at)})
+  except VdjUnavailable:
+   with STATE.lock:
+    STATE.vdj["decks"][deck]["controls"] = {}
+   time.sleep(0.5)
+  time.sleep(max(0.0, 0.125 - (time.monotonic() - t0)))
+
 def derived_position_s(info, now=None):
  pass
  if not info:
@@ -3233,6 +3408,7 @@ def fusion_thread():
     silence_stage=snap["silence_stage"],
     instruments={k: rnd(inst[k]) for k in INSTRUMENTS},
     audio_detail=detail,
+    control_detail=_control_detail_payload(vdj, deck, source, playing, now),
     hand={"filter": rnd(filt), "eq_low": rnd(eq_low),
      "eq_mid": rnd(eq_mid), "eq_high": rnd(eq_high),
      "crossfader": rnd(crossfader),
@@ -3468,6 +3644,7 @@ def main():
  server.daemon_threads = True
  for target, name in ((vdj_fast_thread, "vdj-fast"),
       (vdj_medium_thread, "vdj-medium"),
+      (vdj_control_thread, "vdj-control"),
       (vdj_slow_thread, "vdj-slow"),
       (vdj_metadata_thread, "vdj-metadata"),
       (audio_thread, "audio"),

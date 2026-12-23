@@ -1,4 +1,4 @@
-// LED framing acceptance in isolated Chromium, Node 22+. Usage: node this.cjs NEW [STOCK] [--mode=all|fit|sky|crowd|crowd-contrast|dj|beam|director|seek-camera|perf] [--strict] [--seconds=20] [--out=DIR]
+// LED framing acceptance in isolated Chromium, Node 22+. Usage: node this.cjs NEW [STOCK] [--mode=all|fit|sky|crowd|crowd-contrast|wristbands|dj|dj-control|beam|director|seek-camera|perf] [--strict] [--seconds=20] [--out=DIR]
 "use strict";
 const A=require("node:assert/strict"),C=require("node:crypto"),FS=require("node:fs"),P=require("node:path"),OS=require("node:os");
 const {spawn}=require("node:child_process"),H=require("node:http"),{setTimeout:wait}=require("node:timers/promises");
@@ -6,7 +6,7 @@ const argv=process.argv.slice(2), opt=(n,d)=>argv.find(a=>a.startsWith("--"+n+"=
 const roots=argv.filter(s=>!s.startsWith("--")).map(p=>FS.realpathSync(P.resolve(p)));
 A(roots.length>0&&roots.length<=2,"Specify candidate directory and optional baseline directory");
 const mode=opt("mode","all"),seconds=Number(opt("seconds","20")),out=P.resolve(opt("out","festival-signal-qa"));
-A(["all","fit","sky","crowd","crowd-contrast","dj","beam","director","seek-camera","perf"].includes(mode));A(seconds>=10&&seconds<=90);
+A(["all","fit","sky","crowd","crowd-contrast","wristbands","dj","dj-control","beam","director","seek-camera","perf"].includes(mode));A(seconds>=10&&seconds<=90);
 const soft=argv.includes("--software"), strict=argv.includes("--strict");
 const width=Number(opt("width","1920")),height=Math.round(width*9/16);
 A(Number.isInteger(width)&&width>=640&&width<=3840);
@@ -69,7 +69,7 @@ async function begin(){
  const system=await browser.call("SystemInfo.getInfo");
  console.log(JSON.stringify({chrome:info.Browser,gpu:system.gpu.devices[0],server:base}));
 }
-async function stage(variant,{wide=false,program=null,cam=null,firework=null,age=2.2,state=null,beat=4.35,vocal=null}={},run){
+async function stage(variant,{wide=false,program=null,cam=null,firework=null,age=2.2,state=null,beat=4.35,vocal=null,director=false}={},run){
  const {targetId}=await browser.call("Target.createTarget",{url:"about:blank"});
  const tab=await until(async()=>(await(await fetch(debug+"/json/list")).json()).find(x=>x.id===targetId),10000,"test tab");
  const w=await cdp(tab.webSocketDebuggerUrl),errors=[];
@@ -82,6 +82,7 @@ async function stage(variant,{wide=false,program=null,cam=null,firework=null,age
   await w.call("Emulation.setDeviceMetricsOverride",{width,height,deviceScaleFactor:1,mobile:false});
   const fixtureState=state??(program!==null||firework!==null?"drop":null);
   const qa=["1"];
+  if(director)qa.push("director=1");
   if(fixtureState)qa.push("state="+fixtureState,"beat="+beat);
   if(program!==null)qa.push("program="+program);
   if(firework!==null)qa.push("firework="+firework,"firework-age="+age);
@@ -120,7 +121,8 @@ function inject() {
   const silence=input.silence===true, hard=input.hard===true;
   const forecast=Number.isFinite(input.target)?Math.max(0,input.target-beat):null;
   const packet={
-   timestamp:Date.now()/1000,protocol_version:3,signal_quality:"LIVE",source:"VirtualDJ",bridge_version:"0.16.0",
+   timestamp:Date.now()/1000,protocol_version:3,signal_quality:"LIVE",source:input.controlMode?"virtualdj":"VirtualDJ",bridge_version:input.controlMode?"0.17.0":"0.16.0",
+   ...(input.controlMode?{deck:1,control_detail:input.control?{deck:1,sample_age_ms:15,...input.control}:null}:{}),
    bpm,beat_phase:phase,beat_number:Math.floor(beat),playing:!input.paused,silence,silence_stage:silence?2:0,
    musical_state:input.state, drop_detected:input.state==="DROP",drop_armed:forecast!==null,
    state_reason:input.reason||"fixture",drop_source:hard?"audio":undefined,
@@ -201,7 +203,7 @@ async function clean(){
   await begin();
   if(mode==="all"||mode==="fit") {
    const hashes=[];
-   for(const program of [9,12,19,20,22,23,24,25,26,27]) {
+   for(const program of [9,12,19,20,22,23,24,25,26,27,28,29,30]) {
     await stage("new",{wide:true,program},async(w,audit)=>{
      hashes.push(await snapshot(w,"led-"+program.toString().padStart(2,"0")));
      console.log(JSON.stringify({pass:"fit",program,audit}));
@@ -240,6 +242,38 @@ async function clean(){
       console.log(JSON.stringify({pass:"crowd-contrast",variant,cam,state,hash,audit}));
      });
     }
+   }
+  }
+  if(mode==="wristbands"){
+   // Existing renderer/camera and synthetic Bridge. No VDJ or hardware
+   // capture permission. A real Director confirmation, not a forced DROP.
+   for(const cam of [0,5,7]){
+    await stage("new",{cam,director:true},async(w,audit)=>{
+     await ev(w,"("+inject+")()");
+     const captures=[],hashes=[];
+     const photo=async label=>{
+      const hash=await snapshot(w,"wristbands-"+cam+"-"+label);
+      const direction=await ev(w,"window.__festivalShowDirection");
+      hashes.push(hash);captures.push({label,hash,direction});
+     };
+     await scene(w,"wrist-breakdown","BREAKDOWN",{});
+     await has(w,"window.__festivalLastHud?.state==='BREAKDOWN'","breakdown state");
+     await wait(1500);await photo("breakdown");
+     await scene(w,"wrist-high","HIGH_ENERGY",{hard:true});
+     await wait(900);await photo("orbit-1");
+     await wait(1200);await photo("orbit-2");
+     await scene(w,"wrist-build","BUILDUP",{forecast:5,accents:true});
+     await wait(1500);await photo("build");
+     const before=await ev(w,"window.__festivalShowDirection?.dropCount||0");
+     await scene(w,"wrist-confirmed","DROP",{id:101,hard:true});
+     await has(w,"(window.__festivalShowDirection?.dropCount||0)>"+before,"confirmed wristband impact");
+     await wait(180);await photo("drop-front-crest");
+     await wait(500);await photo("drop-rear-crest");
+     await scene(w,"wrist-quiet","BREAKDOWN",{silence:true});
+     await wait(650);await photo("quiet");
+     FS.writeFileSync(P.join(out,"wristbands-"+cam+".json"),JSON.stringify({cam,captures,audit},null,2));
+     verifyCaptureDiversity("wristbands-"+cam,hashes);
+    });
    }
   }
   if(mode==="all"||mode==="beam"){
@@ -288,6 +322,49 @@ async function clean(){
      console.log(JSON.stringify({pass:"dj-meter",level,audit}));
     }
     verifyCaptureDiversity("dj-meter",hashes);
+   });
+  }
+  if(mode==="dj-control"){
+   // Same live packet path as production, with isolated synthetic controls;
+   // never talks to the user's actual VirtualDJ or Bridge. Camera is fixed
+   // but not musical state: forcing a QA state purposely clears telemetry.
+   await stage("new",{cam:5},async(w,audit)=>{
+    await ev(w,"("+inject+")()");
+    const neutral={filter_active:true,filter_position:.5,loop_active:false,effects_active:false,mix_overlap:0};
+    await scene(w,"control-baseline","GROOVE",{controlMode:true,control:neutral});
+    await has(w,"window.__festivalLastHud?.control_detail_live===true","fresh direct controls");
+    await wait(800);
+    const initialDrops=await ev(w,"window.__festivalLastHud.drops");
+    const traces=[];
+    const cases=[
+      ["neutral",neutral,true],
+      ["filter-extreme",{...neutral,filter_position:.99},true],
+      ["quarter-loop",{...neutral,loop_active:true,loop_beats:.25},true],
+      ["active-fx",{...neutral,effects_active:true},true],
+      ["deck-overlap",{...neutral,mix_overlap:.93},true],
+      ["release",neutral,true],
+      ["legacy-null",null,false],
+      ["expired",{...neutral,filter_position:.99,sample_age_ms:1400},false],
+      ["wrong-deck",{...neutral,deck:2,filter_position:.99},false]
+    ];
+    for(const [label,control,live] of cases){
+     await scene(w,"control-"+label,"GROOVE",{controlMode:true,control});
+     await has(w,"window.__festivalLastHud?.control_detail_live==="+live,"control detail "+label);
+     await wait(800);
+     const hud=await ev(w,"window.__festivalLastHud");
+     A.equal(hud.drops,initialDrops,"Direct controls must not invent a drop: "+label);
+     const hash=await snapshot(w,"dj-control-"+label);
+     traces.push({label,live:hud.control_detail_live,drops:hud.drops,state:hud.state,hash});
+    }
+    // Deliver a real synthetic director confirmation while strong controls
+    // are present; HUD must register it, not suppress valid musical cues.
+    await scene(w,"control-confirmed-drop","DROP",{controlMode:true,
+       control:{...neutral,filter_position:.99,loop_active:true,loop_beats:.25,effects_active:true},id:101,hard:true});
+    await has(w,"window.__festivalLastHud?.control_detail_live===true && window.__festivalLastHud?.drops>"+initialDrops,"genuine drop with controls");
+    const hud=await ev(w,"window.__festivalLastHud");
+    traces.push({label:"confirmed-drop",live:hud.control_detail_live,drops:hud.drops,state:hud.state,hash:await snapshot(w,"dj-control-confirmed-drop")});
+    FS.writeFileSync(P.join(out,"dj-control.json"),JSON.stringify({audit,initialDrops,traces},null,2));
+    console.log(JSON.stringify({pass:"dj-control",audit,initialDrops,traces}));
    });
   }
   if(mode==="seek-camera"){

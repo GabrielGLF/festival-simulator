@@ -134,6 +134,9 @@ struct LightShow {
     preset: usize,
     palette: [[f32; 3]; 8],
     color_editor:color_editor::Editor,
+    character:crate::show_character::Editor,
+    character_qa:Option<crate::show_character::Style>,
+    character_manual:bool,
     smooth_energy: f32,
     direction: CueFrame,
     strobe_until_beat: f32,
@@ -184,7 +187,7 @@ struct LightShow {
     cam_frozen_pose: Option<(Vec3, Vec3)>,
     cam_pos: Vec3,
     cam_fwd: Vec3,
-    hud_extra_key: (usize, &'static str, usize),
+    hud_extra_key: (usize, &'static str, usize, crate::show_character::Style),
 }
 impl Default for LightShow {
     fn default() -> Self {
@@ -199,6 +202,9 @@ impl Default for LightShow {
             preset: qa_preset,
             palette: PRESETS[qa_preset].palette,
             color_editor:color_editor::Editor::default(),
+            character:crate::show_character::Editor::default(),
+            character_qa:crate::qa_value("character").as_deref().and_then(crate::show_character::Style::parse_qa),
+            character_manual:crate::qa_value("preset").is_some(),
             smooth_energy: 0.0,
             direction: CueFrame::default(),
             strobe_until_beat: -100.0,
@@ -249,7 +255,7 @@ impl Default for LightShow {
             cam_frozen_pose: None,
             cam_pos: SHOTS[0].from_pos,
             cam_fwd: Vec3::NEG_Z,
-            hud_extra_key: (usize::MAX, "", usize::MAX),
+            hud_extra_key: (usize::MAX, "", usize::MAX, crate::show_character::Style::Neutral),
         }
     }
 }
@@ -348,10 +354,13 @@ fn field_colors_seq(show: &LightShow, music: &Music, st: Show, ahead: i64) -> ([
             Show::Idle | Show::Low | Show::Breakdown => bar / 8,
         };
     let fi = seq.rem_euclid(8) as usize;
-    (
+    let pair=(
         deep_field(show.palette[fi]),
         deep_field(show.palette[(fi + 3) % 8]),
-    )
+    );
+    // Tint each authored chapter before its existing half-beat dissolve,
+    // retaining both that transition and immediate DJ filter response.
+    if show.character_manual {pair}else{show.character.palette(pair,seq)}
 }
 fn rotating_gate(slot: f32, mt: f32, period_beats: f32, density: f32) -> f32 {
     if density <= 0.0 {
@@ -570,12 +579,14 @@ impl Default for RigState {
 pub struct FieldColors {
     pub field: [f32; 3],
     pub accent: [f32; 3],
+    pub(crate) character:crate::show_character::Style,
 }
 impl Default for FieldColors {
     fn default() -> Self {
         Self {
             field: [1.0, 0.055, 0.075],
             accent: [1.0, 0.38, 0.045],
+            character:crate::show_character::Style::Neutral,
         }
     }
 }
@@ -1656,6 +1667,9 @@ fn light_director(
     ] {
         if keys.just_pressed(key) {
             show.preset = idx;
+            // An explicit 1–4 press retains the chosen show palette and
+            // fixture speed. Auto character still adapts screen clips.
+            show.character_manual = true;
         }
     }
     if keys.just_pressed(KeyCode::KeyC) {
@@ -1735,6 +1749,37 @@ fn light_director(
         }
     }
     let st_now = show_state(&music, &show);
+    if let Some(style)=show.character_qa {
+        show.character.force(style);
+    }else{
+        // Fresh real audio/spectrum only. Nothing here infers a genre from
+        // deck title, BPM, demo energy or a DJ's filter alone.
+        let live=music.connected && matches!(music.signal_quality.as_str(),
+            "vdj+audio"|"vdj+spectrum"|"audio");
+        // Filters, EQ cuts and deck fades are intentional DJ gestures,
+        // not evidence that the record changed musical character.
+        let controls_neutral=music.hand.filter_dev().abs()<0.40
+            && music.hand.eq_low>0.28 && music.hand.eq_mid>0.28
+            && music.hand.eq_high>0.28 && music.hand.deck_volume>0.35;
+        let audible=music.playing && music.instruments_live && !music.silence
+            && music.overall>0.14 && controls_neutral;
+        let roll=music.audio_detail.as_ref().map(|_| {
+            music.micro_hits(now).map(|h|h.roll()*(0.5+0.5*h.strength)).fold(0.0,f32::max)
+        });
+        let evidence=crate::show_character::Evidence{
+            bpm:music.bpm,
+            drive:(0.52*music.low+0.48*music.instruments.bass).clamp(0.0,1.0),
+            tone:(0.70*music.mid+0.30*music.instruments.vocal).clamp(0.0,1.0),
+            roll,
+            strike:(1.45*music.instruments.kick.max(music.instruments.snare)).clamp(0.0,1.0),
+        };
+        show.character.update(crate::show_character::Input{
+            beat:direction.editorial_beat,audible,live,
+            protect:direction.holding||direction.drop_edge||direction.suspense>0.25||music.silence_stage>0,
+            reset:music.resuming_view||!music.playing,evidence,
+        });
+    }
+    field_colors_res.character=show.character.style();
     let target=field_colors_target(&show,&music,st_now);
     let fast=matches!(st_now,Show::Drop|Show::High|Show::Groove|Show::Buildup);
     let reset_color=music.resuming_view||!music.playing||show.preset!=previous_preset;
@@ -1812,12 +1857,13 @@ fn light_director(
     } else {
         "diretor"
     };
-    let hud_key = (show.preset, cam_mode, show.cam_shot);
+    let character=show.character.style();
+    let hud_key = (show.preset, cam_mode, show.cam_shot, character);
     if show.hud_extra_key != hud_key {
         show.hud_extra_key = hud_key;
         music.hud_extra = format!(
-            "{} · câmera {}: {}",
-            PRESETS[show.preset].name, cam_mode, SHOTS[show.cam_shot].name
+            "{}{} · câmera {}: {}",
+            PRESETS[show.preset].name,character.hud_suffix(),cam_mode,SHOTS[show.cam_shot].name
         );
     }
 }
@@ -2152,6 +2198,7 @@ fn beams_and_lasers(
     mut beam_lit: ResMut<BeamLit>,
     mut beam_cache: Local<BeamCache>,
     mut sweep_clock: Local<beam_sweep_clock::Clock>,
+    mut dj_motion: Local<crate::dj_control::Motion>,
     mut qa_flare: Local<Option<bool>>,
 ) {
     let dt = time.delta_secs().min(0.05);
@@ -2214,10 +2261,23 @@ fn beams_and_lasers(
         }
     }
     rig.beam_spectrum = beam_spectrum;
+    // The DJ's real ColorFX/loop/FX/mix observations decorate the existing
+    // moving heads only. They cannot fire a cue, add geometry or change audio.
+    let dj_pose = dj_motion.update(music.control_detail, dt, mt,
+        tuning.skip_new_lighting || signature_motif.is_some() || sky_active
+            || show.direction.holding || impact > 0.15 || show.pre_drop > 0.70
+            || show.direction.drop_active || show.blackout > 0.05
+            || music.silence_stage > 0 || !music.playing,
+        music.resuming_view);
+    let spread = spread * dj_pose.spread;
+    let sweep_amp = sweep_amp * dj_pose.spread;
     let moving_wash_k = light_batch::moving_wash_gain(signature_motif);
     let beam_k = beam_k * master * (1.0 + impact) * moving_wash_k;
     let (field, accent) = field_colors(&show, &music, st);
     let rate = rate * preset.beam_rate;
+    // Retain the same emitter budgets and anchored straight beam paths. Only
+    // the existing continuous sweep clock gets a subtle character cadence.
+    let rate=rate*if show.character_manual||signature_motif.is_some()||sky_active||show.direction.holding||show.direction.drop_edge{1.0}else{show.character.sweep_rate()};
     let sweep_angle = sweep_clock.update(mt, rate, music.playing, music.resuming_view);
     // Change the sweep cadence within the bar without multiplying the
     // absolute set clock by a new rate and teleporting the fixture heads.
@@ -2306,7 +2366,8 @@ fn beams_and_lasers(
         let dir = (target - pos).normalize();
         tr.rotation = Quat::from_rotation_arc(Vec3::NEG_Y, dir);
         let grad = (u.abs() * 0.03 + music.hand.gradient(u)).clamp(0.0, 0.9);
-        let mut c = mix(field, accent, grad);
+        let mut c = mix(field, accent,
+            (grad + dj_pose.accent + dj_pose.loop_pulse + dj_pose.mix * u.abs()).clamp(0.0,0.9));
         if crate::eclipse::active() && beam.row == 2 && pair as usize % 2 == 0 {
             c = mix([0.72, 0.82, 1.0], accent, grad);
         }
@@ -2641,6 +2702,7 @@ fn led_chase_and_blinders(
     music: Res<Music>,
     show: Res<LightShow>,
     leds: Query<&LedPulseMat>,
+    projection: Res<crate::stage_projection::StageProjection>,
     blinders: Query<&BlinderMat>,
     mut wash: Query<(&WashLight, &mut PointLight)>,
     mut materials: ResMut<Assets<StandardMaterial>>,
@@ -2683,7 +2745,7 @@ fn led_chase_and_blinders(
     let micro_active=micro_banks.any();
     for led in &leds {
         let wave = led_chase_phase::wave(chase_mt * subdiv - led.order * 0.25);
-        let (target, uv_y): (LinearRgba, Option<f32>) = match led.kind {
+        let target = match led.kind {
             0 => {
                 let c = if (led.order as usize) % 7 == 6 {
                     accent
@@ -2693,16 +2755,20 @@ fn led_chase_and_blinders(
                 let k = (0.35 + 1.4 * wave) * chase_k
                     + 0.25 * kick * master
                     + 0.80 * show.snare_env * master;
-                (emissive(c, k), None)
+                let original = emissive(c, k);
+                let mapped = projection.trim(led.order, [original.red,original.green,original.blue]);
+                LinearRgba::new(mapped[0],mapped[1],mapped[2],original.alpha)
             }
             1 => {
-                let uv_y = led_chase_phase::cycle(chase_mt * subdiv * 0.25 + led.order * 0.13);
-                let c = mix([1.0, 1.0, 1.0], field, 0.82);
+                // The actual screen art carries the palette. Neutral gain
+                // follows the same musical envelope without recoloring it.
+                // Keep UVs fixed to the physical wing's atlas crop.
+                let c = [1.0, 1.0, 1.0];
                 let k = (0.50 + 0.55 * wave)
                     * chase_k
                     * (0.65 + 0.75 * bass_i)
                     * eq_low_k.clamp(0.15, 1.20);
-                (emissive(c, 0.28 * k), Some(uv_y))
+                emissive(c, 0.28 * k)
             }
             _ => {
                 let c = if music.beat_in_bar() == 3 {
@@ -2711,7 +2777,7 @@ fn led_chase_and_blinders(
                     field
                 };
                 let k = 0.55 * master + 1.7 * kick * chase_k;
-                (emissive(c, k), None)
+                emissive(c, k)
             }
         };
         // One color change in the same material update that already
@@ -2727,16 +2793,10 @@ fn led_chase_and_blinders(
                 .abs()
                 .max((target.green - cur.green).abs())
                 .max((target.blue - cur.blue).abs());
-            let uv_delta = uv_y
-                .map(|y| led_chase_phase::distance(y,m.uv_transform.translation.y))
-                .unwrap_or(0.0);
-            if delta > 0.0015 || uv_delta > 0.0005 {
+            if delta > 0.0015 {
                 if let Some(mut m) = crate::material_stream::animated_uniform_mut(&mut materials, &led.mat) {
                     m.base_color =
                         Color::linear_rgba(target.red, target.green, target.blue, target.alpha);
-                    if let Some(y) = uv_y {
-                        m.uv_transform.translation.y = y;
-                    }
                 }
             }
         }

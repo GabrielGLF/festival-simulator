@@ -13,7 +13,7 @@ p.add_argument("--chrome")
 p.add_argument("--software", action="store_true")
 p.add_argument("--shots", type=pathlib.Path)
 p.add_argument("--backend", default="webgpu", choices=["webgpu", "webgl2"])
-p.add_argument("--programs", default="0,9,10,12,18,19,20,21,22,23,24,25,26,27")
+p.add_argument("--programs", default="0,9,10,12,18,19,20,21,22,23,24,25,26,27,28,29,30")
 a = p.parse_args()
 if a.shots:
     a.shots.mkdir(parents=True, exist_ok=True)

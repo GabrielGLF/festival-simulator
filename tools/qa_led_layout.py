@@ -188,6 +188,57 @@ gate_check = """
         println!("PASS: actual screen painter holds during chatter, animates, quantizes stable transitions, cuts on confirmed drop and resets on resume");
     }
 """ if "screen_cue_gate::" in body else ""
+
+if "show_character::" in body:
+    gate_check += """
+    {
+        let mut m=example(0,0);
+        m.drop=false;m.playing=true;m.musical_state="GROOVE".into();m.festival_energy=54.0;
+        m.beat_total=16.0;
+        let mut sc=ScreenScratch::default();
+        screen_grid_directed(&m,1.0,primary,accent,128,40,&mut sc,Some((16.0,false,false)));
+        let prior=sc.active_program;
+        sc.character=show_character::Style::Industrial;
+        screen_grid_directed(&m,1.1,primary,accent,128,40,&mut sc,Some((16.2,false,false)));
+        assert_eq!(sc.active_program,prior,"style must not interrupt current clip");
+        for j in 17..32 {m.beat_total=j as f32;screen_grid_directed(&m,1.2,primary,accent,128,40,&mut sc,Some((m.beat_total,false,false)));}
+        m.beat_total=32.1;
+        screen_grid_directed(&m,2.0,primary,accent,128,40,&mut sc,Some((32.1,false,true)));
+        assert_eq!(sc.active_program,prior,"style must not interrupt hold");
+        screen_grid_directed(&m,2.1,primary,accent,128,40,&mut sc,Some((32.1,false,false)));
+        let (pool,offset,_)=screen_family_table(ScreenFamily::Groove);
+        assert_eq!(sc.active_program,Some(show_character::program(sc.character,pool,2,offset)));
+        println!("PASS: adaptive character retains the displayed clip, respects a hold, uses a legal authored program");
+    }
+    {
+        let mut m=example(0,0);
+        m.drop=false;m.playing=true;m.musical_state="GROOVE".into();
+        m.festival_energy=65.0;m.beat_total=4.0;m.beat_phase=0.0;
+        let folder=format!("{}/characters",args[1]);
+        std::fs::create_dir_all(&folder).unwrap();
+        let mut selected=std::collections::BTreeSet::new();
+        for (label,style) in [
+            ("psytrance",show_character::Style::Hypnotic),
+            ("techno",show_character::Style::Industrial),
+            ("progressive",show_character::Style::Melodic),
+            ("bigroom",show_character::Style::Monumental)
+        ]{
+            let mut e=show_character::Editor::default();e.force(style);
+            let (pc,ac)=e.palette((primary,accent),0);
+            let mut sc=ScreenScratch::default();sc.character=style;
+            screen_grid_directed(&m,2.0,pc,ac,128,40,&mut sc,Some((4.0,false,false)));
+            let program=sc.active_program.unwrap();selected.insert(program);
+            assert!(sc.grid.iter().flatten().all(|v|v.is_finite()));
+            panel::expand(&sc.grid,&mut pixels);
+            let mut ppm=b"P6\\n768 240\\n255\\n".to_vec();
+            for px in pixels.chunks_exact(4){ppm.extend_from_slice(&px[..3]);}
+            std::fs::write(format!("{}/{}-{}.ppm",folder,label,SCREEN_PROGRAMS[program]),ppm).unwrap();
+            println!("character {}: {}",label,SCREEN_PROGRAMS[program]);
+        }
+        assert_eq!(selected.len(),4,"four visually distinct groove treatments");
+    }
+"""
+
 drawing = "render_screen_program(n,&ctx,primary,accent,128,40,&mut out,ART&mut pcol,&mut mask);"
 drawing = drawing.replace("ART", "&mut art," if fitted else "")
 with tempfile.TemporaryDirectory() as d:
@@ -195,7 +246,14 @@ with tempfile.TemporaryDirectory() as d:
     for f in ("panel.rs", "led_layout.rs", "led_varied.rs") + (("screen_cue_gate.rs",) if "screen_cue_gate::" in body else ()):
         if f == "panel.rs" or fitted:
             (tmp / f).write_text(contents("src/"+f))
+    if "led_holographic::" in body:
+        (tmp / "led_holographic.rs").write_text(contents("src/led_holographic.rs"))
     modules = "mod panel;\n" + ("mod led_layout;mod led_varied;\n" if fitted else "") + ("mod screen_cue_gate;\n" if "screen_cue_gate::" in body else "")
+    if "show_character::" in body:
+        (tmp / "show_character.rs").write_text(contents("src/show_character.rs"))
+        modules += "mod show_character;\n"
+    if "led_holographic::" in body:
+        modules += "mod led_holographic;\n"
     shim = shim.replace('let mut art=Vec::new();','') if not fitted else shim
     main = main.replace('let mut art=Vec::new();', '') if not fitted else main
     (tmp / "screen.rs").write_text(shim + modules + support + body + main.replace("DRAW", drawing).replace("GATE_CHECK",gate_check))

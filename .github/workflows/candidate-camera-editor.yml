@@ -22,6 +22,7 @@ jobs:
           python3 tools/qa_led_layout.py --out "$RUNNER_TEMP/led-gate-fixtures" --bench 20
           node --test tests/*.test.mjs
           node tools/test_visibility_bootstrap.mjs
+          python3 tests/test_dj_control_bridge.py
           cargo test --locked --manifest-path tests/micro-contract/Cargo.toml
       - name: Chromium real stalled SSE connection
         run: |

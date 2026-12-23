@@ -1304,3 +1304,132 @@ ondas espaciais, alternância, hold/drop confirmado, reset/cadência,
 braços abaixados/entradas inválidas), 125 modelos Rust no checkout
 isolado, 28 Node, 4 retenção, visibilidade. Sem Cargo Bevy local
 offline; CI WebGL2/WebGPU e validação visual/RTX pendentes.
+
+Refino da onda: padrões lateral (groove), frente–fundo
+(build/drop), órbita (high), oito testes novos aprovados (126
+modelos no checkout isolado). QA `--mode=wristbands` em 3 ângulos
+frontal/aéreo/lateral, sequência Bridge sintética breakdown/high/
+build/drop confirmado/silêncio, captura para conferir vínculo
+com punho, visibilidade e distribuição. Aguardando RTX.
+
+## Rodada 37 — 22/12/2026, 23h20 BRT — controles VirtualDJ integrados ao show
+
+**Pedido:** item 6, direção de show através dos controles do DJ.
+Referências oficiais: [NetworkControlPlugin](https://virtualdj.com/wiki/NetworkControlPlugin.html),
+[VDJScript](https://virtualdj.com/manuals/virtualdj/appendix/vdjscriptverbs.html).
+O Bridge já usa NetworkControlPlugin e o endpoint GET /query,
+não se presume OS2L ou leitura de controles inexistentes.
+
+**Mudanças:** Bridge candidato 0.17.0 (protocolo 3 permanece)
+campo opcional control_detail, thread com até oito leituras/s
+adicionais, fora do relógio de beat; consultas documentadas de
+ColorFX, confirmação e tamanho de loop, FX ativo, volumes reais
+dos decks durante transição, sem /execute, instalação ou alteração
+de áudio. Validade de 1,25s, associação deck/source/playing,
+fallback antigo e ausência quando plugin/campo indisponível;
+FX desconhecido não é inventado. Moving heads já existentes
+respondem com concentração/expansão e acentos limitados; prioridade
+exclusiva de impactos confirmados, blackout, hold, céu e retomada.
+Não adiciona geometria, material, luz ou passe.
+**Arquivos:** bridge/festival_bridge.py, bridge/README.md,
+src/dj_control.rs, src/music.rs, src/light.rs, src/main.rs,
+tests/test_dj_control_bridge.py, tests/micro-contract/src/lib.rs.
+**Testes:** seis Python, inclusive processo Bridge real com HTTP
+local VirtualDJ simulado (somente GET /query; filtro 0,84, loop 1/4,
+FX e overlap 0,6, hand/audio preservados). 17 Rust micro-contract
+(quatro novos), idade/formato/fallback. A versão Windows real
+ainda não testada; não publicar até validação Bridge/RTX e
+procedimento de atualização verificado. 
+
+## Rodada 38 — 22/12/2026, 23h20 BRT — identidade musical adaptativa
+
+**Pedido:** item 5, estética hipnótica/industrial/melódica/monumental
+inspirada em psytrance, techno, progressive e big room; não é um
+classificador de gênero definitivo, e BPM isolado não decide.
+Referência: [UNVRS Ibiza, High Scream/Disguise](https://www.disguise.one/en/insights/case-study/unvrs-ibizas-closing-party-creates-sunrise-spectacular-help-disguise).
+**Mudanças:** confiança por características audíveis, média
+de frases de 16 beats, dois votos estáveis, fallback neutro
+quando ambíguo, preserva teclas manuais, hold/drop/seek e QA.
+Curadoria de dois a cada três programas legais; terceiro
+mantém rotação integral. Paleta por capítulo limitada a 42%,
+varredura 0,83–1,14x, sem ativos/draws novos. Não interrompe
+clipe atual ao mudar estilo, registra programa real ativo.
+**Arquivos:** src/show_character.rs, src/light.rs, src/main.rs,
+tests/test_show_models.sh, tools/qa_led_layout.py.
+**Testes:** 11 modelos, quatro fixtures distintas no mesmo beat
+(hipnótico máscara astral, industrial tecido solar, melódico
+cortina boreal, monumental losango), testes de clip/hold.
+Integração ainda candidata, sem inferência de gênero garantida
+nem medição RTX.
+
+## Rodada 39 — 22/12/2026, 23h20 BRT — projeção mapeada do palco
+
+**Pedido:** item 3. Referência [Coachella e mapeamento Disguise](https://www.disguise.one/en/insights/case-study/disguise-helps-put-junior-h-centre-stage-coachella).
+A arte atual do telão ecoa nas quatro asas físicas do palco,
+com recortes/reflexos coerentes, e motiva acentos em pilares/anéis.
+**Mudanças:** substitui textura estática 256×512 (512 KiB) das
+asas por atlas dinâmico 128×80 (40 KiB), amostra grid real 128×40
+sem repintar telão, no mesmo commit de imagem e cadência existente,
+suprime pixels quantizados idênticos. Quatro resumos de cor
+alimentam trim já existente, preservando limite de pico e
+microtransientes/chase. Textos, presentes e comentários continuam
+somente no telão principal, laterais sem duplicar palavras.
+Sem novas malhas, materiais, entidades, luzes ou passes.
+**Arquivos:** src/projection_mapping.rs, src/stage_projection.rs,
+src/main.rs, src/light.rs, tests/test_show_models.sh,
+tools/bench_projection_mapping.rs.
+**Testes:** seis modelos (seams/recortes, tipografia, gifts,
+limites de pico/dark/centro, entrada inválida); 1200 quadros
+CPU isolado mediana 0,092 ms/p95 0,137 ms mudando, repetido
+0,083/0,128 ms sem upload. Preview 28 temas do painter real
+em mock frontal, não é screenshot da RTX. Limite ~0,78 MiB/s
+a 20 Hz. Aguardar visual e GPU integrados.
+
+Refino de tipografia: projeção lateral fica neutra/abstrata durante
+dissolve de um tema tipográfico, evitando que palavras vazem por
+0,55 s ao tema seguinte; sétimo teste determinístico aprovado.
+
+## Rodada 40 — 22/12/2026, 23h21 BRT — três ilusões holográficas 3D
+
+**Pedido:** item 4, profundidade tridimensional no telão original.
+Referência [HOLO / Eric Prydz](https://www.ericprydz.com/), sem
+copiar conteúdo de shows reais. Três novas animações originais:
+Holocristal, Saturno 3D e Nó Quântico (IDs 28–30, 31 programas).
+Holocristal: herói em cristal sólido de seis lados, facetas
+iluminadas/sombreadas, bordas polidas e satélites menores.
+Saturno: planeta esférico com profundidade analítica, anel
+inclinado com oclusão diante/atrás do planeta, sombra e luas.
+Nó Quântico: dois toros 3D metálicos entrelaçados com perspectiva
+e buffer de profundidade comum. Escala adaptativa conserva
+margem de 2 células nas poses de maior kick, render no grid
+original 128×40, textura empacotada 768×240 intacta. Cenas
+raras nas famílias musicais apropriadas, sem novo palco, sem
+laser curvo, sem geometria/material/entidade/passe adicional.
+Ilusão de profundidade renderizada no telão, não holograma físico.
+**Arquivos:** src/led_holographic.rs, src/main.rs,
+tests/test_show_models.sh, tools/qa_led_layout.py,
+tools/test_led_entrypoint.py, tools/test_led_perf.cjs.
+**Testes isolados:** cinco novos modelos; 64 posições de kick,
+centro e margem, animação musical, wrap e oclusão; 28 PPM
+originais byte-idênticos versus baseline na mesma fixture.
+CPU painter/expansão: 0,253 ms cristal, 0,207 Saturno, 0,275 nó;
+ciclo 0,256 ms vs 0,230 de controle variável (nuvem, não RTX).
+Quatro poses de cada tema revisadas, contraste material refinado.
+Integração + validação real na RTX pendentes. A proposta de
+Floating Sky permanece excluída por decisão do Gabriel.
+
+### Validação integrada das rodadas 36–40
+
+149 modelos Rust, 28 testes Node, 17 micro-contract Rust,
+seis testes Python Bridge, quatro testes retenção e bootstrap
+de visibilidade aprovados localmente. Painter real (CPU nuvem):
+31 programas; média por ciclos 0,255 ms/quadro na amostra
+integrada de 30 iterações, holocristal 0,201, Saturno 0,193,
+nó 0,221 ms. QA estática de ângulos/controles pronta:
+`--mode=wristbands`, `--mode=dj-control` e lista completa
+de programas, incluindo os três novos. Testes GPU em PC do Gabriel
+ainda pendentes, portanto candidata isolada, não publicada.
+Controle de referência integrado: 28/28 PPM dos programas originais
+forçados, byte-idênticos à candidata anterior. Mesma carga CPU
+0,240 ms/quadro baseline contra 0,255 ms/quadro integrado
+(painter + expansão somente; variação de host, não FPS).

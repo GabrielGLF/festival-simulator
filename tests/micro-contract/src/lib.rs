@@ -7,6 +7,9 @@ mod audio_detail;
 #[path = "../../../src/architectural_accents.rs"]
 mod architectural_accents;
 #[cfg(test)]
+#[path = "../../../src/dj_control.rs"]
+mod dj_control;
+#[cfg(test)]
 mod contract {
     use super::{architectural_accents::Banks,audio_detail::{self,AudioDetail}};
     use serde::Deserialize;
