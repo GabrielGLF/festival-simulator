@@ -2486,3 +2486,34 @@ Artefato 17689203995, SHA256
 `ee8ab6f47fe82e8f978ce33465b7c0de8212e7badd46c54fc5eff1c6d90ca9cd`.
 Evidência: `docs/qa/r62-wheel-evidence.json`.
 A candidata integrada e o site publicado permanecem inalterados.
+
+## Rodada 63 — 23/12/2026, 16h45 BRT — iluminação arquitetural ORBITAL
+
+**Status:** experimento separado, não publicado, fora da PR #35.
+Referências: [Skyline AURORA](https://skylineattractions.com/aurora/),
+[Tamlite ICON](https://tamlite.co.uk/case-study/icon-rollercoaster-blackpool-pleasure-beach/)
+e [Ride Entertainment/KCL](https://rideentertainment.com/lighting-systems/).
+A montanha-russa frontal existente recebe iluminação azul-gelo
+nos trilhos, com inserções quentes, marquesina e filetes maiores
+nos carrinhos. Os 180 pontos de luz já existentes passam a
+ocupar 82% da corda entre amostras, seguindo a orientação real
+dos trilhos, inclusive a junção da estação. Sem adicionar
+peças, materiais, entidades, ou alterar os trilhos, o percurso
+dos carros, a estação, fila ou a segunda montanha-russa.
+É iluminação fixa, não um efeito de luz perseguindo o trem.
+
+CI 51410662650: regressões, Chromium SSE e builds WebGL2/WebGPU.
+CI 51416314246: 5/5 comparações, dez capturas reais em Chromium
+software 960×540, três vistas aproximadas (incluindo o loop
+e breakdown), frontal aberta e aérea. O arco do trilho e a
+entrada iluminada ficaram reconhecíveis; o palco continua central.
+Assinatura de pixels ciano na região do arco (10.716 pixels)
+12→445 nas três vistas próximas; na estação (27.060 pixels),
+330→1.198, 288→887 e 323→1.199. Métrica de legibilidade RGB,
+não medição de luz física, GPU ou FPS. Partes escondidas e a
+trajetória inteira dos carrinhos não foram observadas.
+Revisão experimental: `24059ad2f17bf4d9c27bf6e4716f66fc7bfae500`.
+Artefato 17697036150, SHA256
+`2b4790abdd89b8351df4243466410daead0d7f2f43ab23cd9c35386990935f39`.
+Evidência: `docs/qa/r63-coaster-evidence.json`.
+A candidata integrada e o site publicado permanecem inalterados.

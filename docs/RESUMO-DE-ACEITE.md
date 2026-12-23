@@ -1,6 +1,6 @@
 # Festival Simulator — resumo da evolução e aceite
 
-**Atualizado:** 23/12/2026, 15h45 (Brasília).
+**Atualizado:** 23/12/2026, 16h45 (Brasília).
 
 Este resumo separa o que já está no site do que está preparado para
 ser testado. O [diário técnico](EVOLUCAO.md) contém todas as mudanças,
@@ -68,6 +68,12 @@ azul-gelo, raios e cabines iluminadas. A v1 foi rejeitada por
 baixa leitura; a v2 aprovada em quatro pares de capturas de
 software, sem novas peças ou alteração da mecânica da roda.
 Experimento independente, ainda sem aceite RTX ou publicação.
+
+Rodada 63, montanha-russa ORBITAL: iluminação arquitetural
+do trilho, entrada e carros, mantendo a mecânica e os recursos
+existentes. Cinco pares renderizados por software, incluindo
+o loop; arco e estação mais legíveis. Experimento independente,
+sem aceite RTX ou publicação.
 
 ## Aceite objetivo antes da publicação
 
@@ -165,3 +171,4 @@ auditoria ou validação; não acrescenta recurso visual.
 | 60 | mosaico cinético industrial, 31 temas intactos e 300 casos de seleção | Experimento aprovado em QA; não publicado |
 | 61 | diálogo musical entre holofotes, pan suave e drop protegido | Experimento aprovado em QA; não publicado |
 | 62 | roda ORBIT, halo e iluminação arquitetural das cabines | Experimento aprovado em QA; não publicado |
+| 63 | iluminação arquitetural ORBITAL no trilho, estação e carros | Experimento aprovado em QA; não publicado |
