@@ -1498,3 +1498,30 @@ refino artístico. Software WebGL2 é evidência de render,
 não medição RTX, controle de VirtualDJ real nem garantia
 de qualidade visual final. Nenhuma revisão de produção
 alterada/publicada neste check.
+
+## Rodada 42 — 23/12/2026, 00h15 BRT — pulseiras legíveis à distância
+
+**Motivação:** as capturas reais da rodada 41 mostraram que
+as pulseiras de LED estavam discretas demais em plano aberto.
+A área do difusor foi ampliada dentro da própria silhueta do
+braço (0,0031–0,0039 UV² vs. 0,0021 UV², sem deslocar a mão).
+O núcleo maior e a cobertura alfa preservada nos mips ajudam
+a não perder o brilho em pixels pequenos. A onda de groove,
+build, high e drop tem crista mais luminosa e vales definidos;
+breakdown e hold mantêm os mesmos envelopes/luminância, e
+silêncio/resume continuam apagando imediatamente. White crest
+de impacto depende da confirmação anterior, não de previsão.
+
+**Orçamento:** os mesmos 8 lotes, teto 512 bandas, duas faces
+por banda, 4096 vértices/2048 triângulos, mesma textura/atlas e
+cadência de materiais. Nenhum objeto, luz ou passagem de render
+novo. Não altera o corpo, braços, celulares, lasers ou tela.
+
+**Validação:** dois novos testes de geometria e contraste,
+junto às oito verificações existentes. Para saber se é de fato
+visível, QA isolado permite comparação da própria revisão
+com/sem pulseiras (`qa=1,wristbands=off`, apenas ferramenta de
+teste, não opção do festival). O script de Chromium espera por
+HUDs reais distintos para maturar a animação mesmo em software,
+em vez de depender só de um segundo de relógio. CI e comparação
+visual em andamento; publicação depende de teste na RTX e VDJ.

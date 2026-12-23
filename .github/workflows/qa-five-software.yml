@@ -1,4 +1,4 @@
-name: Festival software renderer smoke (no deploy)
+name: Festival software wristband comparison (no deploy)
 on:
   push:
     branches: [qa/five-features-software]
@@ -6,60 +6,50 @@ permissions:
   contents: read
   actions: read
 jobs:
-  smoke:
+  wristband-comparison:
     runs-on: ubuntu-latest
-    timeout-minutes: 16
+    timeout-minutes: 22
     strategy:
       fail-fast: false
       matrix:
-        checks: [fallback, crowd, character]
+        camera: [0, 7]
     steps:
       - uses: actions/checkout@v4
       - name: Restore exact already-compiled candidate and control
         env:
           GH_TOKEN: ${{ github.token }}
         run: |
-          gh run download 51227426954 --name festival-camera-editor-candidate --dir candidate
-          test "$(cat candidate/revision.txt)" = 40f6a382806f303b34071a34b5036a116fe6f0dd
-          gh run download 51224223152 --name festival-camera-editor-candidate --dir baseline
-          test "$(cat baseline/revision.txt)" = 2303c2dc0f44f441bb0fc2e9c88314f5fdcfd60f
+          for n in $(seq 1 40); do
+            status="$(gh run view 51235864112 --json status --jq .status)"
+            if [ "$status" = completed ]; then break; fi
+            sleep 15
+          done
+          test "$(gh run view 51235864112 --json conclusion --jq .conclusion)" = success
+          gh run download 51235864112 --name festival-camera-editor-candidate --dir candidate
+          test "$(cat candidate/revision.txt)" = 35608a36c81444db354ffbbd0fc1defdf5cfddac
+          gh run download 51227426954 --name festival-camera-editor-candidate --dir baseline
+          test "$(cat baseline/revision.txt)" = 40f6a382806f303b34071a34b5036a116fe6f0dd
       - name: Isolated Chrome dependencies
         run: |
           python3 -m venv "$RUNNER_TEMP/smoke-env"
           source "$RUNNER_TEMP/smoke-env/bin/activate"
           python3 -m pip install --only-binary=:all: playwright==1.66.1 pillow
-      - name: Real WASM extended smoke
-        timeout-minutes: 12
+      - name: Compare actual mature wristband frames
+        timeout-minutes: 13
         run: |
           source "$RUNNER_TEMP/smoke-env/bin/activate"
           browser="$(command -v google-chrome || command -v chromium)"
           test -n "$browser"
+          cam="${{ matrix.camera }}"
           mkdir -p evidence
-          qa() { python3 tools/test_software_scene_smoke.py --executable "$browser" "$@"; }
-          case "${{ matrix.checks }}" in
-            fallback)
-              # No forced backend: normal bootstrap should reject the CPU
-              # WebGPU fallback proved black in candidate AND control.
-              qa --site candidate --revision 40f6a382806f303b34071a34b5036a116fe6f0dd --backend auto --programs 29 --out evidence/auto
-              ;;
-            crowd)
-              # Identical camera/beat/forced high frame to examine actual
-              # bands, no claims about live response or GPU performance.
-              for cam in 0 7; do
-                qa --site baseline --revision 2303c2dc0f44f441bb0fc2e9c88314f5fdcfd60f --backend webgl2 --camera "$cam" --state high --programs 3 --out "evidence/crowd-base-$cam"
-                qa --site candidate --revision 40f6a382806f303b34071a34b5036a116fe6f0dd --backend webgl2 --camera "$cam" --state high --programs 3 --out "evidence/crowd-new-$cam"
-              done
-              ;;
-            character)
-              for style in psytrance techno progressive bigroom; do
-                qa --site candidate --revision 40f6a382806f303b34071a34b5036a116fe6f0dd --backend webgl2 --character "$style" --state groove --programs auto --out "evidence/style-$style"
-              done
-              ;;
-          esac
+          qa() { python3 tools/test_software_scene_smoke.py --executable "$browser" --backend webgl2 --state high --programs 3 --camera "$cam" --beat 100.15 --mature-updates 24 "$@"; }
+          qa --site baseline --revision 40f6a382806f303b34071a34b5036a116fe6f0dd --out evidence/before
+          qa --site candidate --revision 35608a36c81444db354ffbbd0fc1defdf5cfddac --out evidence/after
+          qa --site candidate --revision 35608a36c81444db354ffbbd0fc1defdf5cfddac --wristbands off --out evidence/off
       - uses: actions/upload-artifact@v4
         if: always()
         with:
-          name: festival-software-extended-${{ matrix.checks }}
+          name: festival-wristbands-camera-${{ matrix.camera }}
           path: evidence/
           if-no-files-found: warn
           retention-days: 7
