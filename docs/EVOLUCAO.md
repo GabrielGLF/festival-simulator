@@ -1722,3 +1722,27 @@ reais por /music passaram nas 5 fases em ambiente cloud
 (165 GET /query, todos somente leitura, GROOVE nos 5;
 controle válido, off, troca, null e retorno). Ainda não
 afirmar navegador/WASM até o CI concluir. Sem publicação.
+
+### Resultado ponta a ponta — 23/12, 01h48 BRT
+
+CI 51250045877 **2/2 PASS**. Transporte: cinco fases pelo
+EventSource real, seq 4→13→28→31→41, 773 GET /query
+somente leitura. Após reiniciar o próprio Bridge, o navegador
+se reconectou sem recarregar a página. WASM real: quatro
+trocas renderizadas, seq 175→298→352→381; HUD
+control_detail_live true→true→false→true, incluindo
+controle opcional inválido com relógio de batida ainda
+ativo e retorno após reinício. Deck 2 nunca carregou o
+loop/FX/overlap antigo do deck 1. Todas as nove observações
+sintéticas com drop=false, contador de drops do motor 0,
+2070 GET /query somente leitura no teste WASM e zero
+page errors em ambas. Source virtualdj, vdj+spectrum, BPM
+126, **fixture, não VirtualDJ real**. PNG real inspecionado:
+palco e HUD renderizam após recuperação, QA WebGL2/CPU
+640×360 sem crowd. ZIPs baixados e SHA256 conferidos:
+transport 17628091259 (7e2162100a85561a432d02ae6576714aea3d97653d1b29ed9c665ae2cd068393),
+WASM 17628521554 (7a016f89873f0afb6118d21073c1d9ad71751051175679c7501b4b334c79759a).
+Isso verifica a cadeia e o fallback da integração em
+ambiente isolado; não é captura WASAPI, plugin Windows,
+classificação de música real nem benchmark RTX. Nenhuma
+alteração de código de produção ou publicação.
