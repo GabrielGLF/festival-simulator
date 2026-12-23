@@ -1656,3 +1656,192 @@ pesos durante cue protegido. Comparativo no WASM real
 usará mesmo programa (3), câmera (5), beat e estado para
 isolar as diferenças de paleta, mais preset manual e neutro
 como controles. Candidata ainda não publicada.
+
+### Resultado visual — 23/12, 01h25 BRT
+
+CI 51245205388 aprovado (14/14 testes do editor de caráter,
+todas as regressões de modelo, Chromium transporte/remoção,
+release WASM WebGPU/WebGL2). Artefato 17626473137 SHA256
+307c26ea437069e4d7b19300d16e088a961a6dffe7d7566a78e52b8e3600609a.
+QA 51245274088 **6/6 empregos aprovados, 12 PNGs reais**,
+identidade comparada com o mesmo anel (programa 3), cam5,
+GROOVE, beat100.15, 3 HUDs e 960×540 software. Todos os
+ZIPs verificados e imagens inspecionadas. Antes, os quatro
+estilos tinham verde dominante (52–58% dos pixels
+saturados/luminosos do interior do telão). Agora:
+hipnótica: 75,5% verde, magenta 17,5%; industrial: 56,8%
+azul e 34,6% vermelho; melódica: 46,9% violeta e 43,6%
+vermelho/pêssego; monumental: 92,6% laranja/âmbar. A
+medição usa ROI (315,232,645,329), HSV S>=0,55 e V>=0,34;
+confirma identidade naquele frame, não o reconhecimento
+real de gênero. Os frisos e feixes também mudam de cor.
+Preset manual 1/Tech House com caráter forçado e neutro
+mantiveram os tons da versão anterior visualmente; manual
+70,6% azul em ambas, neutro 56,9% verde em ambas. As
+pequenas diferenças de frames vêm de tempo de render,
+sem promessa de igualdade pixel a pixel. Não há novo
+objeto, nem mudança de posição do palco/telão. Sem
+Aftermovie, TikTok presente em todos. Artefatos:
+- hipnótica 17626790691, edd3cb300e04803a365b129439aa3da5f3aece4155bf51894579d475b5ea3733
+- industrial 17626588061, 1c2173d2fc994e624011711251f3f5fe0b95d3b3e5ce862ead830134f9d8095c
+- melódica 17625688042, 6302407d5eaf2f8e094dccb479c26164c03985ab1a3047af807715ca675a72b0
+- monumental 17627165006, ebf251c5d8a9dcdbe94364461d819125e817f0282f7d818ceabc893c3adb050c
+- manual 17625423461, 13451a9df104f567277aed9161d7d0dc57ac89e4e82c5826a2c4d5c054b24f13
+- neutro 17625148912, 2d7c1403ef5220c220fefd04ce13cd0eb922d37d0d835a7c29f6f09d90ad3c11
+Candidata ainda não publicada. RTX e VirtualDJ real pendentes.
+
+## Rodada 45 — 23/12/2026, 01h45 BRT — Bridge até o navegador real
+
+**Motivação:** a nova telemetria de controles já tinha
+testes do parser, processo Bridge e modelos Rust isolados,
+mas faltava provar o percurso inteiro por EventSource com
+uma fonte de VirtualDJ simulada. Antes de mexer em novos
+efeitos, ampliar a qualidade dos testes da candidata.
+
+**QA somente:** teste `tests/test_bridge_control_e2e.py` e
+workflow isolado, com artefato WASM exato do CI 51245205388
+(revisão b0454f3…) e Bridge 0.17.0 do mesmo commit, não
+recompilados. A fixture imita exclusivamente GET /query
+do plugin em localhost, sem tocar em arquivos/áudio/PC do
+Gabriel, sem auto-update/pip. O Bridge é um processo real;
+o EventSource é o navegador real (não injeção de JSON).
+Cenários: filtro 84%, loop 1/4, FX ligado e overlap 60%;
+controles explicitamente desligados; passagem ao deck 2
+com filtro 16%, loop 2 e sem overlap antigo; verbos
+opcionais indisponíveis mas batida viva; reinício do Bridge
+e reconexão no mesmo navegador. Nenhum drop inventado no
+fixture estável. Teste de WASM usa a mesma compilação, mas
+configuração de QA software 640×360 sem crowd, não é
+qualidade/FPS de produção; exige HUD de controle válido,
+indisponível e recuperado em atualizações reais distintas.
+Nenhum código de produção alterado.
+
+**Evidência local inicial:** 6/6 testes Python existentes;
+artefato exato baixado e digest confirmado. Fixture e Bridge
+reais por /music passaram nas 5 fases em ambiente cloud
+(165 GET /query, todos somente leitura, GROOVE nos 5;
+controle válido, off, troca, null e retorno). Ainda não
+afirmar navegador/WASM até o CI concluir. Sem publicação.
+
+### Resultado ponta a ponta — 23/12, 01h48 BRT
+
+CI 51250045877 **2/2 PASS**. Transporte: cinco fases pelo
+EventSource real, seq 4→13→28→31→41, 773 GET /query
+somente leitura. Após reiniciar o próprio Bridge, o navegador
+se reconectou sem recarregar a página. WASM real: quatro
+trocas renderizadas, seq 175→298→352→381; HUD
+control_detail_live true→true→false→true, incluindo
+controle opcional inválido com relógio de batida ainda
+ativo e retorno após reinício. Deck 2 nunca carregou o
+loop/FX/overlap antigo do deck 1. Todas as nove observações
+sintéticas com drop=false, contador de drops do motor 0,
+2070 GET /query somente leitura no teste WASM e zero
+page errors em ambas. Source virtualdj, vdj+spectrum, BPM
+126, **fixture, não VirtualDJ real**. PNG real inspecionado:
+palco e HUD renderizam após recuperação, QA WebGL2/CPU
+640×360 sem crowd. ZIPs baixados e SHA256 conferidos:
+transport 17628091259 (7e2162100a85561a432d02ae6576714aea3d97653d1b29ed9c665ae2cd068393),
+WASM 17628521554 (7a016f89873f0afb6118d21073c1d9ad71751051175679c7501b4b334c79759a).
+Isso verifica a cadeia e o fallback da integração em
+ambiente isolado; não é captura WASAPI, plugin Windows,
+classificação de música real nem benchmark RTX. Nenhuma
+alteração de código de produção ou publicação.
+
+## Rodada 46 — 23/12/2026, 01h50 BRT — PCM estéreo até os efeitos
+
+**Motivação:** confirmar a solicitação de microbatidas e
+sintetizadores rápidos no caminho real, não apenas um
+JSON inventado. A versão candidata continua a mesma.
+
+**QA:** endpoint PyAudio falso exclusivo do teste fornece
+PCM estéreo 16-bit/48 kHz em blocos de 1024, sem dispositivo
+de áudio real. Executa o `_audio_capture_loop` original,
+com FFT, bandas, MicroRhythm, fusão, Bridge, SSE e navegador
+reais. Testa graves/altos distribuídos entre canais,
+sequência acelerada de 13 notas médias e 13 agudas (sem
+bater nova batida grave), silêncio digital, captura parada
+e retomada. No transporte, deduplica sequências reais
+recebidas e exige >=10 ataques de cada grupo, intervalo
+mínimo <75 ms e nenhum drop no trecho. No WASM exato,
+busca telemetrias ao vivo e contador de micro-feixes reais
+(`qa=1,lights=1`), ausência em silêncio/fonte antiga e
+retorno do áudio. Nenhum hardware, arquivos de música,
+credenciais, alteração de produção ou publicação.
+
+**Evidência local:** PCM sintético atravessou o loop real e
+`/music`: graves/altos simultâneos 0,9512/0,8036 nas
+bandas corretas, 13/13 notas médias e 13/13 agudas, mínimo
+47,0 ms observado, nenhum drop nos dois trechos; zero PCM
+apagou os envelopes e os microataques, captura parada
+expirou o campo mantendo o relógio VDJ; retorno recuperou
+os canais. 579 requisições à fonte simulada. Navegador
+e WASM ainda serão validados no CI isolado. Sem alegar
+captura WASAPI Windows ou FPS do Gabriel.
+
+### Resultado — 23/12, 01h54 BRT
+
+CI 51250850567 **4/4 aprovado** (dois testes de controle
+anteriores e dois de áudio). No navegador real por SSE,
+**13/13 notas médias e 13/13 agudas** únicas, intervalo
+mínimo estimado 47 ms, nenhuma detecção de drop durante
+as rajadas. Idade do onset + amostra no pacote recebido
+entre 9,2–43,5 ms nos médios e 4,0–45,6 ms nos agudos;
+não é medição de atraso até o pixel na RTX. WASM real
+confirmou áudio ativo, micro-laser 1 em ambos os grupos,
+zero micro-lasers em PCM zero e amostra expirada, batida
+VDJ permaneceu viva, retomada de áudio aceita; drops do
+HUD = 0 em seis fases. Captura real do jogo inspeccionada
+na configuração de QA CPU 640×360 sem crowd. ZIPs com
+SHA256 verificados: áudio-transporte 17628935545
+(14e2296dda34068bcc2446e0890768ebdec7be5e8e6d245c8c13f344326c1f95),
+áudio-WASM 17628109571
+(bd82d90dc6c5834b6296c2a5cb6c7f3ab9e80dcd66eb390994cb1b2d02bfe0d4).
+**Achado adicional:** o transporte rápido captou um evento
+`drop_impact` no beat 46 durante a expiração/alternância
+PCM → espectro VDJ constante (sem drop na faixa fixture),
+razão salto de grave 0,13→1,00, energia +27. Contador WASM
+mais lento não viu o mesmo evento naquela execução. Isso
+é uma falha genuína de comparação entre escalas de duas
+fontes, não uma das 26 notas rápidas. Próxima rodada:
+recalibrar histórico de impacto no handoff sem perder
+relógio, cues nomeados ou retorno de silêncio genuíno.
+Não publicar antes dessa correção e validação na RTX.
+
+## Rodada 47 — 23/12/2026, 01h56 BRT — troca de fonte não é um drop
+
+**Bug reproduzido:** na rodada 46, o Bridge confirmou um
+drop quando o PCM quieto/parado deu lugar ao espectro VDJ
+constante. Os níveis pertenciam a escalas de normalização
+diferentes: incremento aparente 0,13→1,00 e +27 de energia.
+Os dois medidores não representavam uma mudança da música.
+
+**Correção Bridge 0.17.1 (protocolo 3):** cada amostra de
+energia é associada a seu domínio real (PCM, espectro,
+estimativa ou demo). Ao trocar domínio, a máquina descarta
+somente o histórico comparativo de grave/energia,
+candidatos pendentes e trecho de compasso incompleto;
+recolhe três tempos comparáveis antes de qualificar novo
+impacto reativo. Mantém relógio, serial de evento, BPM,
+cues nomeados e pulso válido já confirmado. Tendência
+reinicia só o histórico de evidência; aprendizado por
+faixa separa seus medidores e ignora barra parcial.
+Se o endpoint PCM continua sendo amostrado em silêncio e
+o nível VDJ também é quieto, mantém a evidência PCM para
+que a volta genuína do grave possa continuar sendo drop.
+Se VDJ indica sinal alto enquanto PCM não tem sinal,
+continua fallback normal sem anunciar impacto por troca
+de medidor. Seek não fica preso ao limite antigo. Campo
+diagnóstico energy_domain aditivo. Nenhuma alteração Rust,
+visual, lasers, efeitos ou modo do festival.
+
+**Validação local:** 6/6 novos testes de handoff (reprodução
+determinística, impacto legítimo na mesma escala e após
+rebase, cue nomeado/impacto já confirmado, seek e retorno
+de silêncio genuíno); 18/18 cenários Music Engine completos;
+6/6 testes de controles, 3/3 micro-ritmo. Teste PCM real
+com Bridge 0.17.1 e mock VDJ: 13 médias + 13 agudas,
+mínimo 47 ms, nada de drop; PCM→espectro→PCM sem evento
+drop_impact, incluindo 3 s de observação após retorno;
+780 consultas somente leitura. Novo CI exato e QA
+Chromium farão a mesma verificação. Não publicado;
+Windows, RTX e VirtualDJ reais ainda pendentes.

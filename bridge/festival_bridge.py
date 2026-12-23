@@ -80,7 +80,7 @@ NO_AUDIO = os.environ.get("FESTIVAL_NO_AUDIO", "") == "1"
 AUDIO_DEVICE = os.environ.get("FESTIVAL_AUDIO_DEVICE", "")
 NO_PIP = os.environ.get("FESTIVAL_NO_PIP", "") == "1"
 PROTOCOL_VERSION = 3
-BRIDGE_VERSION = "0.17.0"
+BRIDGE_VERSION = "0.17.1"
 UPDATE_URL = ("https://raw.githubusercontent.com/GabrielGLF/"
    "festival-simulator/main/bridge/festival_bridge.py")
 DEMO_BPM = 126.0
@@ -614,6 +614,16 @@ def combine_silence_level(candidates):
  vals = [_clamp(float(v), 0.0, 1.0) for v in candidates
    if v is not None]
  return max(vals) if vals else None
+def coherent_pcm_quiet(audio_present, audio_fresh, spectrum_overall, master_level):
+ # An open, recently sampled PCM endpoint is allowed to be genuinely
+ # silent. Keep its evidence domain when independent VDJ signals agree.
+ # If VDJ is still loud, retain the ordinary spectrum fallback instead
+ # (e.g. the selected loopback device may not carry the master).
+ if not audio_present or audio_fresh:
+  return False
+ corroboration = combine_silence_level((spectrum_overall, master_level))
+ return corroboration is None or corroboration <= 0.07
+
 INSTRUMENTS = ("kick", "snare", "hat", "bass", "vocal")
 class InstrumentEnvelopes:
  def __init__(self):
@@ -819,8 +829,32 @@ class MusicStateMachine:
   self._pending_candidates = {}
   self._bar_energy = {}
   self._unnamed_armed_beat = None
+  self._energy_domain = None
+  self._energy_first_full_beat = None
   self.drop_score = 0.0
   self.drop_reasons = []
+ def _rebase_energy_evidence(self, domain, beatpos, now):
+  if not domain:
+   return
+  previous = self._energy_domain
+  self._energy_domain = domain
+  if previous is None or previous == domain:
+   return
+  # PCM, VDJ spectrum and estimated bands use different normalizers.
+  # Never compare an old low/energy measurement against the new scale.
+  # Keep the transport, recent event serial, cue countdowns and any
+  # already-confirmed impact; only the reactive evidence is rebased.
+  self._beat_lows.clear()
+  self._beat_samples.clear()
+  self._pending_candidates.clear()
+  self._bar_energy.clear()
+  self._pending_downbeat = None
+  self._energy_first_full_beat = math.ceil(beatpos - 1e-6)
+  self._desired = None
+  self._desired_since_beat = None
+  if now >= self._drop_pulse_until:
+   self.drop_score = 0.0
+   self.drop_reasons = []
  def reset(self):
   pass
   self.state = "IDLE"
@@ -1008,6 +1042,8 @@ class MusicStateMachine:
    self._desired = None
    self._desired_since_beat = beatpos
    self._was_high_recently_beat = -1e9
+   # A seek after a source handoff must not wait for its old beat number.
+   self._energy_first_full_beat = None
   deck = s.get("deck")
   if deck is not None and self._deck is not None and deck != self._deck:
    _reset_clocks()
@@ -1049,22 +1085,26 @@ class MusicStateMachine:
     return now
    frac = (beat - prev_bp) / (beatpos - prev_bp)
    return prev_now + _clamp(frac, 0.0, 1.0) * (now - prev_now)
+  self._rebase_energy_evidence(s.get("energy_domain"), beatpos, now)
   cur_beat = int(math.floor(beatpos))
-  sample = self._beat_samples.setdefault(
-   cur_beat, {"low": 0.0, "energy": 0.0, "mid": 0.0,
-     "high": 0.0, "flux": 0.0, "kick": 0.0})
-  for _k, _v in (("low", low), ("energy", energy), ("mid", mid),
-     ("high", high), ("flux", flux), ("kick", kick)):
-   sample[_k] = max(sample[_k], _v)
+  first_full = self._energy_first_full_beat
+  if first_full is None or cur_beat >= first_full:
+   sample = self._beat_samples.setdefault(
+    cur_beat, {"low": 0.0, "energy": 0.0, "mid": 0.0,
+      "high": 0.0, "flux": 0.0, "kick": 0.0})
+   for _k, _v in (("low", low), ("energy", energy), ("mid", mid),
+      ("high", high), ("flux", flux), ("kick", kick)):
+    sample[_k] = max(sample[_k], _v)
   crossed_bar_beat = None
   if prev_bp is not None and beatpos > prev_bp:
    b = math.floor(prev_bp) + 1
    while b <= math.floor(beatpos):
     self._emit("beat", b, ts_at(b))
-    self._beat_lows[b] = low
-    self._pending_candidates[b] = {
-     "beat": b, "ts": ts_at(b), "state": self.state,
-     "silence_stage": self.silence_stage}
+    if first_full is None or b >= first_full:
+     self._beat_lows[b] = low
+     self._pending_candidates[b] = {
+      "beat": b, "ts": ts_at(b), "state": self.state,
+      "silence_stage": self.silence_stage}
     if b % 4 == 0:
      self._emit("bar", b, ts_at(b))
      crossed_bar_beat = b
@@ -3061,6 +3101,9 @@ def fusion_thread():
  last_logged_source = None
  energy_smooth = 0.0
  last_source = None
+ last_energy_domain = None
+ learner_first_full_bar = None
+ learner_previous_beat = None
  energy_init = True
  last_deck = None
  last_track_key = None
@@ -3199,14 +3242,24 @@ def fusion_thread():
     1.0, 0.55 * (_b[0] + _b[1]) / 2.0
     + 0.30 * (_b[2] + _b[3] + _b[4]) / 3.0
     + 0.15 * (_b[5] + _b[6] + _b[7]) / 3.0)
+  pcm_quiet = source.startswith("virtualdj") and coherent_pcm_quiet(
+   audio_present, audio_fresh, spectrum_overall, master_level)
   if not playing:
    low = mid = high = overall = 0.0
    estimated = quality in ("vdj", "demo")
-  elif audio_fresh and source != "demo":
-   low, mid, high = audio["low"], audio["mid"], audio["high"]
-   overall = audio["overall"]
+   energy_domain = None
+  elif (audio_fresh or pcm_quiet) and source != "demo":
+   # A genuinely silent but still sampled PCM stream must not look
+   # like a different normalization source when the beat returns.
+   if pcm_quiet:
+    low = mid = high = overall = 0.0
+   else:
+    low, mid, high = audio["low"], audio["mid"], audio["high"]
+    overall = audio["overall"]
    estimated = False
+   energy_domain = "pcm"
   elif spectrum_fresh and source.startswith("virtualdj"):
+   energy_domain = "spectrum"
    bands = [v if v is not None else 0.0 for v in vdj["spectrum"]]
    low = band_norm.norm("low", (bands[0] + bands[1]) / 2.0, dt)
    mid = band_norm.norm(
@@ -3218,10 +3271,12 @@ def fusion_thread():
     overall = max(overall, 0.85 * master_level)
    estimated = False
   elif source == "demo":
+   energy_domain = "demo"
    low, mid, high = demo["low"], demo["mid"], demo["high"]
    overall = demo["overall"]
    estimated = True
   else:
+   energy_domain = "estimated"
    pulse = (1.0 - phase) ** 3
    base = 0.85 if deck_volume is None\
     else 0.30 + 0.60 * deck_volume
@@ -3230,6 +3285,12 @@ def fusion_thread():
    high = base * 0.55
    overall = min(1.0, 0.55 * low + 0.30 * mid + 0.15 * high)
    estimated = True
+  if energy_domain is not None and energy_domain != last_energy_domain:
+   # Do not derive rising musical tension from two different scales.
+   trend_tracker = EnergyTrend()
+   last_energy_domain = energy_domain
+   # The first mixed-scale/partial bar is not training data.
+   learner_first_full_bar = math.floor(beatpos / 4.0) + 1
   target = overall * 100.0 if playing else 0.0
   if energy_init and playing:
    energy_smooth = target
@@ -3312,9 +3373,16 @@ def fusion_thread():
    analysis_reason = analyzer.status(deck=audible)["reason"]
    if analysis["ready"]:
     analysis_path = "mapa automático da faixa"
-  if playing and track_key:
-   learner.observe(track_key, beatpos, energy_smooth, low)
-  learned_drop = learner.next_drop_beat(track_key, beatpos)\
+  # Live learning cannot compare a PCM bar with a differently normalized
+  # spectrum bar either. Keep separate histories of the same track.
+  learner_key = (track_key, energy_domain) if track_key and energy_domain else None
+  if learner_previous_beat is not None and beatpos < learner_previous_beat - 0.5:
+   learner_first_full_bar = math.floor(beatpos / 4.0) + 1
+  learner_previous_beat = beatpos
+  if playing and learner_key and (learner_first_full_bar is None
+      or math.floor(beatpos / 4.0) >= learner_first_full_bar):
+   learner.observe(learner_key, beatpos, energy_smooth, low)
+  learned_drop = learner.next_drop_beat(learner_key, beatpos)\
    if playing else None
   if not analysis["ready"] and learned_drop is not None:
    analysis = dict(analysis, ready=True,
@@ -3347,7 +3415,7 @@ def fusion_thread():
    "beats_to_next_cue": countdown_beats,
    "song_event_current_volume": song_cur,
    "song_event_next_volume": song_next,
-   "deck": deck, "track_key": track_key,
+   "deck": deck, "track_key": track_key, "energy_domain": energy_domain,
    "silence_level": silence_level,
    "silence_onset": max(inst["kick"], 0.85 * inst["snare"],
         0.70 * inst["hat"]),
@@ -3361,7 +3429,7 @@ def fusion_thread():
   if trans and trans is not last_logged_transition:
    last_logged_transition = trans
    diag_log("transicao", dict(
-    trans, source=source, quality=quality,
+    trans, source=source, quality=quality, energy_domain=energy_domain,
     track=title, energy=round(energy_smooth, 1),
     low=round(low, 3), mid=round(mid, 3),
     high=round(high, 3), analysis_ready=analysis["ready"],
@@ -3425,6 +3493,7 @@ def fusion_thread():
     next_drop_beat=snap.get("next_drop_beat"),
     diagnostics={
      "bridge_version": BRIDGE_VERSION,
+     "energy_domain": energy_domain,
      "analysis_ready": analysis["ready"],
      "analysis_reason": analysis_reason,
      "analysis_path": analysis_path,

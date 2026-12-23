@@ -23,6 +23,7 @@ jobs:
           node --test tests/*.test.mjs
           node tools/test_visibility_bootstrap.mjs
           python3 tests/test_dj_control_bridge.py
+          python3 tests/test_energy_source_handoff.py
           cargo test --locked --manifest-path tests/micro-contract/Cargo.toml
       - name: Chromium real stalled SSE connection
         run: |
