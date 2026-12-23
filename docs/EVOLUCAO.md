@@ -1565,3 +1565,32 @@ isolada de pulseiras, pois o tempo de render também altera
 outros efeitos. Visual permanece discreto/realista, sem
 pretender prova de coreografia musical ou FPS na RTX. Não
 houve nova publicação; aguardam testes da GPU e VDJ real.
+
+## Rodada 43 — 23/12/2026, 00h45 BRT — imagem nas quatro alas
+
+**Motivação:** nas capturas da rodada 41, as alas pareciam
+faixas opacas, e as artes do telão não se destacavam nelas.
+No código, o material multiplicava a textura por um ganho
+de apenas 0,28 vezes o envelope musical; além disso, as
+microbatidas aplicavam tintura forte sobre os pixels já
+coloridos da arte. A textura em si escurecia todo o recorte.
+
+**Mudança:** a resposta de display das alas agora levanta
+meios-tons conservando matiz, preto exato e teto 0,95 no
+atlas; o ganho linear é neutro, limitado a 1,12, com o
+mesmo envelope de master, chase, filtro, EQ e apagamento.
+Microataques ainda ecoam na ala correspondente, mas só
+com leve viés de cor e teto 1,25. Material unlit começa no
+preto e não recebe atualização separada de emissive plano;
+os frisos mantêm sua rotina original e limite de brilho.
+
+**Invariantes:** mesmas quatro alas, mesma geometria,
+materiais, textura 128×80 (40.960 bytes), atualização
+apenas quando o atlas muda, sem luzes/draws/passes novos.
+O recorte vertical continua ajustado à altura física e as
+palavras, comentários e presentes ficam na tela principal.
+As 31 artes, câmeras e elementos do palco não são alterados.
+Nove testes de modelo, incluindo dois novos para ganho,
+matiz, silêncio, EQ, microataques e teto de brilho; teste
+de render comparativo em Chromium será feito no candidato
+antes de validar na RTX. Não publicado.
