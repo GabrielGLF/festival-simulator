@@ -1005,6 +1005,39 @@ PR #31, revisão `3d6f5c767b8637a154d9c9a744dccd6fe7c8308a`.
 Reintegrada à main visual validada na RTX, sem mudança em Rust,
 com rerun de todos os testes e ambos builds.
 
+## Rodada 28 — 22/12/2026, 19h45 BRT — leitura da plateia nas câmeras
+
+**Motivação:** nas capturas reais da RTX da rodada 26, a plateia ainda
+fica quase preta em breakdown, apesar de melhorias anteriores na
+wash. O multiplicador linear de cor dos vértices (1,35) aplicado a
+uma textura sRGB escura e ao tint sRGB deixa o produto final muito
+baixo. Referências de cobertura de público e câmera:
+[Rocking The Daisies](https://www.robe.cz/news/robe-rocks-the-daisies-in-sa)
+e [Goldrush](https://chauvetprofessional.com/news/luis-torres-reflects-wide-range-of-artists-at-goldrush-with-chauvet-professional/).
+
+**Mudanças:** exposição pré-calculada dos mesmos cartões da multidão
+varia com a distância do palco (2,82x primeira fila, 2,46x fundos,
+2,10–1,96x silhuetas em primeiro plano). A exposição linear agora faz
+parte dos vértices existentes, mantendo os mesmos personagens,
+colunas de textura, máscaras, materiais, contagens, mãos e celulares.
+Reduz apenas o piso de Quiet e Hold para preservar contraste no
+silêncio e falso drop; em breakdown e frases ativas o público
+deve ganhar presença sem disputar a tela com o palco. Sem luz,
+drawcall, shader, atualização por quadro ou geometria adicional.
+Não altera o palco nem a direção musical.
+
+**Arquivos:** `src/crowd.rs`, `src/crowd_lighting.rs`,
+`tools/test_led_perf.cjs`, `.github/workflows/candidate-crowd-readability.yml`.
+**Testes locais:** 106 modelos Rust (novo modelo de ganho linear
+limitado, ordenação da profundidade e relação quiet/breakdown),
+32 Node, bootstrap e sintaxe QA. Novo cenário `--mode=crowd-contrast`
+permite comparação A/B das câmeras aérea e pista lateral com
+breakdown e drop fixos. Testes de cor são estimativas matemáticas,
+não prova de luminância real. Candidata aguardando builds e
+comparação de imagens/performance na RTX, não publicada.
+
+**CI inicial:** 51189984651 aprovado, artefato 17603022828; aguarda comparação real RTX.
+
 ## Rodada 29 — 22/12/2026, 20h15 BRT — publicação sem quebrar HTML em cache
 
 **Motivação:** ao verificar a publicação 27, confirmei HTTP 404 nos
@@ -1037,6 +1070,9 @@ preservados integralmente (86.043.760 bytes). Tamanho combinado
 estimado ~172 MB, bem abaixo do limite de 1 GB. CI isolado inclui
 download e retenção real com token de leitura, mais os dois builds
 e testes de regressão. Ainda não publicada.
+
+
+**Publicada:** deploy 51198636227 confirmado. 13 recursos de cada revisão responderam HTTP 200, quatro módulos 3D byte a byte iguais.
 
 ## Rodada 30 — 22/12/2026, 20h45 BRT — recuperação do WebGPU após falha temporária
 
@@ -1071,3 +1107,45 @@ assíncrona, recuperação, TTL, troca de revisão, storage bloqueado, HEAD
 travado e modo forçado. Não altera códigos Rust, materiais, show,
 drawcalls, AA, resolução ou custo por frame. Não testado com falha
 real de GPU/VirtualDJ. Candidata isolada aguardando CI.
+
+**CI:** 51201104781 aprovado, incluindo Chromium real de navegação com módulos sintéticos e ambos builds. PR #34 incorporada à main (4be35871), publicação em andamento.
+
+## Rodada 31 — 22/12/2026, 21h16 BRT — ajuste fino de exposição e silhuetas da plateia
+
+**Motivação:** teste A/B da rodada 28 na RTX 5060 real mostrou
+melhora grande de leitura, mas o drop ficou uniforme demais e
+expôs faixas pretas horizontais nos cartões de público. Na câmera
+lateral a placa horizontal de preenchimento tinha 92% da largura
+nominal do personagem, embora o raio da cabeça fosse ~10%.
+Referência de luz para enquadramento da multidão:
+[Goldrush (CHAUVET)](https://chauvetprofessional.com/news/luis-torres-reflects-wide-range-of-artists-at-goldrush-with-chauvet-professional/)
+e [Rocking The Daisies (Robe)](https://www.robe.cz/news/robe-rocks-the-daisies-in-sa).
+
+**Evidência A/B da rodada 28, não publicada:** candidata exata
+fd4787cd, RTX 5060 Blackwell nativa 1920x1080, Chrome isolado,
+WebGPU não fallback. Oito imagens comparáveis em cenas sintéticas
+fixas. Recortes de público (luma JPEG 0.299R+0.587G+0.114B, escala
+0–255, não luminância física): cam5 breakdown média 0,59→1,49,
+drop 3,68→17,23; cam7 breakdown 0,38→3,88, drop 11,71→36,45.
+O excesso no drop foi visível nas imagens: cartões artificiais
+claros e faixas horizontais. A candidata não foi publicada.
+
+**Mudanças:** mantém o ganho de vértices de breakdown e a proteção
+do silêncio da rodada 28, mas suaviza a luz de High/Drop, reduzindo
+saturação e pico do tint e mantendo o primeiro plano mais escuro.
+Encurta a terceira placa horizontal existente para caber dentro da
+cabeça e eleva de 0,86 a 0,915 da altura; largura e profundidade
+derivam do raio exato de cada uma das oito silhuetas e da relação
+0,60 entre os dois cartões verticais. A hipótese é eliminar faixas
+que extrapolam a cabeça sem perder a cobertura no ângulo aéreo;
+confirmar visualmente. Zero novas entidades, materiais, vértices,
+triângulos, drawcalls, shaders, texturas ou atualizações por frame.
+Menor área da placa horizontal potencialmente reduz overdraw,
+mas não atribuir FPS antes de medir.
+
+**Arquivos:** `src/crowd.rs`, `src/crowd_lighting.rs`.
+**Testes locais:** 108 modelos Rust (dois novos: placa cabe dentro
+da cabeça, contraste e limite de exposição do drop), 35 Node,
+visibilidade, retenção Python e sintaxe QA aprovados.
+Candidata atualizada em PR #32; repetir as oito capturas e benchmark
+na RTX antes de publicar as rodadas 28 e 31 juntas.
