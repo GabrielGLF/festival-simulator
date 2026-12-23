@@ -1,6 +1,6 @@
 # Festival Simulator — resumo da evolução e aceite
 
-**Atualizado:** 23/12/2026, 04h45 (Brasília).
+**Atualizado:** 23/12/2026, 05h15 (Brasília).
 
 Este resumo separa o que já está no site do que está preparado para
 ser testado. O [diário técnico](EVOLUCAO.md) contém todas as mudanças,
@@ -56,6 +56,7 @@ falsos drops durante troca de fonte de áudio.
   para zero, em seis regiões; confirmado visualmente em cinco temas.
 - Integridade: 12/12 arquivos candidata, 10/10 baseline, verificados.
 - RTX 5060, 1920×1080 nativo, MSAA e palco completo: **pendente**.
+- Captura PCM simulada em 44,1/48/96 kHz e 1/2/8 canais: **5/5** casos, 13/13 notas médias e agudas em cada, sem falso drop.
 - VirtualDJ real com Bridge 0.17.1, WASAPI, controles, áudio e resposta
   do festival: **pendente**. Testes sintéticos não substituem essa etapa.
 
@@ -132,3 +133,4 @@ auditoria ou validação; não acrescenta recurso visual.
 | 52 | validar o Bridge real sem interferir na mixagem | QA concluído; sem deploy |
 | 53 | pacote de aceite portátil e verificável | QA concluído; sem deploy |
 | 54 | índice de evolução e revisão de publicação | QA concluído; sem deploy |
+| 55 | compatibilidade de áudio 44,1/48/96 kHz, mono/estéreo/8 canais | QA concluído; sem deploy |

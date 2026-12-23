@@ -2196,3 +2196,40 @@ HTML consultado às 04h45, aponta para a revisão main,
 SHA256 409c6e42b3d963cf55f6bac6b2a647293ef751d0b09ad113f671ef9ed04816a3
 igual ao baseline verificado, sem Aftermovie. Não
 foi alterado o renderer, Bridge, site ou PC do Gabriel.
+
+## Rodada 55 — 23/12/2026, 05h15 BRT — compatibilidade do áudio em três frequências
+
+A sincronia das microbatidas não deve depender da
+frequência de amostragem selecionada no Windows.
+Teste de QA em cinco configurações simuladas,
+44,1 kHz mono e estéreo, 48 kHz estéreo, 96 kHz
+estéreo e 96 kHz oito canais (sinal nos canais
+externos, demais silenciosos). A única substituição
+é o endpoint PyAudio/WASAPI; o código de captura,
+FFT, MicroRhythm, fusão, relógio e HTTP/SSE é o
+Bridge 0.17.1 exato da candidata 420be1b4. Plugin
+VirtualDJ de teste apenas GET local; nenhuma placa,
+PC do Gabriel ou música real.
+
+**Resultado: 5/5 configurações aprovadas.** Em cada
+uma foram detectadas 13/13 notas médias e 13/13
+agudas acelerando, média/agudo separados mesmo
+em fase oposta quando estéreo. Menor intervalo
+de sequência publicado 47,0–48,9 ms, 106 pacotes
+por frase observada. Grave/agudo simultâneos
+preservados; silêncio PCM, captura que parou e
+recuperação aprovados. Zero pacotes de drop
+indevido em todas as frases, zero eventos de
+drop e zero pulsos nos três segundos depois de
+recuperar o sinal. Não é medição de latência visual
+ou teste com WASAPI físico/VirtualDJ real.
+A opção multicanal não afirma suporte a todos os
+dispositivos de som.
+
+Arquivos: `tests/run_synthetic_audio_bridge.py`,
+`tests/test_audio_sample_rates.py`, resultado
+`docs/qa/r55-audio-summary.json`. Comando:
+`python tests/test_audio_sample_rates.py --bridge
+<bridge-exato>/festival_bridge.py --out evidence`.
+Dependência de teste NumPy; nenhuma modificação
+no artefato candidato, no Bridge publicado ou GPU.

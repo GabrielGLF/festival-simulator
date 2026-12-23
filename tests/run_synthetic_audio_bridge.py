@@ -9,7 +9,9 @@ import sys
 import time
 import numpy as np
 
-RATE = 48000
+RATE = int(os.environ.get("FESTIVAL_QA_RATE", "48000"))
+CHANNELS = int(os.environ.get("FESTIVAL_QA_CHANNELS", "2"))
+assert RATE in (44100,48000,96000) and CHANNELS in (1,2,8), "QA fixture only"
 FRAMES = 1024
 RHYTHM = (0.80, 1.20, 1.55, 1.86, 2.11, 2.30, 2.44, 2.545, 2.63,
           2.697, 2.750, 2.797, 2.840)
@@ -21,6 +23,13 @@ assert os.environ.get("VDJ_HOST") == "127.0.0.1"
 
 def pcm(samples):
     return np.clip(np.rint(samples * 32768), -32768, 32767).astype(np.int16)
+
+def spread(x, other):
+    if CHANNELS == 1: return pcm(x.reshape(-1,1) if other is None else (x+other).reshape(-1,1))
+    out = np.zeros((len(x), CHANNELS))
+    out[:,0] = x
+    out[:,-1] = -x if other is None else other
+    return pcm(out)
 
 def performance(band):
     # Same deterministic escalating note pattern as the existing micro
@@ -39,14 +48,14 @@ def performance(band):
         env = np.minimum(1, u*800) * np.exp(-u*3.5/length) * (u<length)
         src = (.55*tone(960+i*60) + noise(600,4300)) if band==1 else (.55*tone(6992+i*73)+noise(5400,14500))
         x += env*src*(.09+.018*(i%3))
-    return pcm(np.column_stack([x,-x]))
+    return spread(x, None)
 
 t = np.arange(RATE * 2) / RATE
 signals = {
-    "panned": pcm(np.column_stack([.41*np.sin(2*np.pi*110*t), .17*np.sin(2*np.pi*7500*t)])),
+    "panned": spread(.41*np.sin(2*np.pi*110*t), .17*np.sin(2*np.pi*7500*t)),
     "mid": performance(1),
     "high": performance(2),
-    "quiet": np.zeros((RATE*2,2), dtype=np.int16),
+    "quiet": np.zeros((RATE*2,CHANNELS), dtype=np.int16),
 }
 
 class Stream:
@@ -78,10 +87,10 @@ class Stream:
 class Endpoint:
     def get_host_api_info_by_type(self, _): return {"defaultOutputDevice": 1}
     def get_device_info_by_index(self, _):
-        return {"name":"Synthetic stereo QA [Loopback]", "isLoopbackDevice":True,
-                "index":1,"defaultSampleRate":RATE,"maxInputChannels":2}
+        return {"name":"Synthetic QA [Loopback]", "isLoopbackDevice":True,
+                "index":1,"defaultSampleRate":RATE,"maxInputChannels":CHANNELS}
     def open(self, **settings):
-        assert settings["channels"] == 2 and settings["rate"] == RATE
+        assert settings["channels"] == CHANNELS and settings["rate"] == RATE
         assert settings["frames_per_buffer"] == FRAMES and settings["input"]
         return Stream()
     def terminate(self): pass
