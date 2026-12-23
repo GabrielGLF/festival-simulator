@@ -28,6 +28,8 @@ p.add_argument("--wristbands",choices=["on","off"],default="on")
 p.add_argument("--state",choices=["drop","high","groove","breakdown"],default="drop")
 p.add_argument("--character",choices=["psytrance","techno","progressive","bigroom"])
 p.add_argument("--preset",type=int,choices=[0,1,2,3])
+p.add_argument("--parkview",choices=["coaster","none"],default="none")
+p.add_argument("--park",choices=["loop","none"],default="none")
 a = p.parse_args()
 assert (a.site/"revision.txt").read_text().strip() == a.revision
 a.out.mkdir(parents=True, exist_ok=True)
@@ -63,6 +65,8 @@ with ThreadingHTTPServer(("127.0.0.1",0),partial(Handler,directory=a.site)) as s
                     tag = "auto" if program is None else f"{program:02}"
                     forced="" if a.backend=="auto" else f"backend={a.backend}&"
                     controls=f"qa=1,state={a.state},cam={a.camera},beat={a.beat}"
+                    if a.parkview != "none": controls+=f",parkview={a.parkview}"
+                    if a.park != "none": controls+=f",park={a.park}"
                     if a.wristbands=="off": controls+=",wristbands=off"
                     if program is not None: controls+=f",program={program}"
                     if a.character: controls+=f",character={a.character}"

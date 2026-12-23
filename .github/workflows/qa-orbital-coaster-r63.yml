@@ -1,0 +1,78 @@
+name: R63 exact orbital coaster visual comparison (no deploy)
+on:
+  push:
+    branches: [qa/orbital-coaster-r63]
+permissions:
+  contents: read
+  actions: read
+env:
+  EXPERIMENT: 24059ad2f17bf4d9c27bf6e4716f66fc7bfae500
+  BASELINE: 420be1b4bd21875571e0978997c063923edbd6fe
+jobs:
+  visual:
+    runs-on: ubuntu-latest
+    timeout-minutes: 18
+    strategy:
+      fail-fast: false
+      matrix:
+        include:
+          - id: close
+            camera: 5
+            state: high
+            beat: 100.15
+            parkview: coaster
+            park: none
+          - id: loop
+            camera: 5
+            state: high
+            beat: 100.15
+            parkview: coaster
+            park: loop
+          - id: quiet
+            camera: 5
+            state: breakdown
+            beat: 100.15
+            parkview: coaster
+            park: none
+          - id: wide
+            camera: 12
+            state: high
+            beat: 100.15
+            parkview: none
+            park: none
+          - id: aerial
+            camera: 11
+            state: high
+            beat: 100.15
+            parkview: none
+            park: none
+    steps:
+      - uses: actions/checkout@v4
+      - name: Restore both exact builds
+        env:
+          GH_TOKEN: ${{ github.token }}
+        run: |
+          gh run download 51410662650 --name festival-orbital-coaster-r63 --dir candidate
+          gh run download 51264537971 --name festival-camera-editor-candidate --dir baseline
+          test "$(cat candidate/revision.txt)" = "$EXPERIMENT"
+          test "$(cat baseline/revision.txt)" = "$BASELINE"
+      - name: Isolated software Chrome
+        run: |
+          python3 -m venv "$RUNNER_TEMP/smoke-env"
+          source "$RUNNER_TEMP/smoke-env/bin/activate"
+          python3 -m pip install --only-binary=:all: playwright==1.66.1 pillow
+      - name: Render before and after from identical camera and music
+        run: |
+          source "$RUNNER_TEMP/smoke-env/bin/activate"
+          browser="$(command -v google-chrome || command -v chromium)"
+          test -n "$browser"
+          for version in baseline candidate; do
+            sha="$BASELINE"; if [[ "$version" == "candidate" ]]; then sha="$EXPERIMENT"; fi
+            python3 tools/test_software_scene_smoke.py --site "$version" --revision "$sha" --executable "$browser" --backend webgl2 --camera ${{ matrix.camera }} --state ${{ matrix.state }} --beat ${{ matrix.beat }} --mature-updates 3 --programs 11 --parkview ${{ matrix.parkview }} --park ${{ matrix.park }} --out "evidence/$version"
+          done
+      - uses: actions/upload-artifact@v4
+        if: always()
+        with:
+          name: r63-coaster-${{ matrix.id }}
+          path: evidence/
+          retention-days: 7
