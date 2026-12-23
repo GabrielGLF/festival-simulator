@@ -1,0 +1,207 @@
+{
+  "experiment_revision": "5860208c36d7cc2ff59e80cfc42b901b05588884",
+  "frozen_baseline": "420be1b4bd21875571e0978997c063923edbd6fe",
+  "build_run": 51341326530,
+  "visual_run": 51347111233,
+  "painter_comparison": {
+    "baseline": "420be1b4bd21875571e0978997c063923edbd6fe",
+    "candidate": "5860208c36d7cc2ff59e80cfc42b901b05588884",
+    "legacy_byte_identical": 31,
+    "new": [
+      "31-mosaico-cinetico.ppm"
+    ],
+    "new_sha256": "3c20f1f314c5d1347c5f972fca26e0449cad3476446af1293dd80deac13dec42"
+  },
+  "v1_roi": {
+    "roi": [
+      110,
+      45,
+      658,
+      195
+    ],
+    "peak_ge_60_fraction": 0.15124087591240876,
+    "peak_ge_100_fraction": 0.13605839416058393,
+    "mean_rgb_peak": 32.95182481751825
+  },
+  "v2_roi": {
+    "roi": [
+      110,
+      45,
+      658,
+      195
+    ],
+    "peak_ge_60_fraction": 0.2732846715328467,
+    "peak_ge_100_fraction": 0.22,
+    "mean_rgb_peak": 49.184087591240875
+  },
+  "software_scenes": {
+    "front": [
+      {
+        "program": 31,
+        "hud": {
+          "backend": "webgl2",
+          "state": "HIGH_ENERGY",
+          "playing": true,
+          "energy": 67,
+          "camera": "Big Room \u00b7 est\u00e9tica industrial \u00b7 c\u00e2mera manual: frontal monumental",
+          "matureHud": 2,
+          "canvas": [
+            960,
+            540
+          ],
+          "qa": "1,state=high,cam=0,beat=100.15,program=31,character=techno",
+          "noAftermovie": true,
+          "tiktok": true
+        },
+        "bright_fraction": 0.2937772785622593,
+        "quantized_colors": 700,
+        "status": "rendered",
+        "software_only": true,
+        "beat": 100.15,
+        "mature_updates": 2,
+        "wristbands": "on",
+        "preset": null,
+        "wristband_logs": [
+          "%cINFO%c src/crowd.rs:845%c Audience wristbands by sector: [31, 46, 64, 64, 53, 62, 24, 27] color: whitesmoke; background: #444 color: gray; font-style: italic color: inherit"
+        ]
+      },
+      {
+        "program": 4,
+        "hud": {
+          "backend": "webgl2",
+          "state": "HIGH_ENERGY",
+          "playing": true,
+          "energy": 67,
+          "camera": "Big Room \u00b7 est\u00e9tica industrial \u00b7 c\u00e2mera manual: frontal monumental",
+          "matureHud": 2,
+          "canvas": [
+            960,
+            540
+          ],
+          "qa": "1,state=high,cam=0,beat=100.15,program=4,character=techno",
+          "noAftermovie": true,
+          "tiktok": true
+        },
+        "bright_fraction": 0.36388639281129653,
+        "quantized_colors": 780,
+        "status": "rendered",
+        "software_only": true,
+        "beat": 100.15,
+        "mature_updates": 2,
+        "wristbands": "on",
+        "preset": null,
+        "wristband_logs": [
+          "%cINFO%c src/crowd.rs:845%c Audience wristbands by sector: [31, 46, 64, 64, 53, 62, 24, 27] color: whitesmoke; background: #444 color: gray; font-style: italic color: inherit"
+        ]
+      }
+    ],
+    "front-alt": [
+      {
+        "program": 31,
+        "hud": {
+          "backend": "webgl2",
+          "state": "HIGH_ENERGY",
+          "playing": true,
+          "energy": 55,
+          "camera": "Big Room \u00b7 est\u00e9tica industrial \u00b7 c\u00e2mera manual: frontal monumental",
+          "matureHud": 2,
+          "canvas": [
+            960,
+            540
+          ],
+          "qa": "1,state=high,cam=0,beat=104.65,program=31,character=techno",
+          "noAftermovie": true,
+          "tiktok": true
+        },
+        "bright_fraction": 0.27113607188703465,
+        "quantized_colors": 669,
+        "status": "rendered",
+        "software_only": true,
+        "beat": 104.65,
+        "mature_updates": 2,
+        "wristbands": "on",
+        "preset": null,
+        "wristband_logs": [
+          "%cINFO%c src/crowd.rs:845%c Audience wristbands by sector: [31, 46, 64, 64, 53, 62, 24, 27] color: whitesmoke; background: #444 color: gray; font-style: italic color: inherit"
+        ]
+      }
+    ],
+    "side": [
+      {
+        "program": 31,
+        "hud": {
+          "backend": "webgl2",
+          "state": "HIGH_ENERGY",
+          "playing": true,
+          "energy": 67,
+          "camera": "Big Room \u00b7 est\u00e9tica industrial \u00b7 c\u00e2mera manual: lateral esq",
+          "matureHud": 2,
+          "canvas": [
+            960,
+            540
+          ],
+          "qa": "1,state=high,cam=1,beat=100.15,program=31,character=techno",
+          "noAftermovie": true,
+          "tiktok": true
+        },
+        "bright_fraction": 0.3293549422336329,
+        "quantized_colors": 674,
+        "status": "rendered",
+        "software_only": true,
+        "beat": 100.15,
+        "mature_updates": 2,
+        "wristbands": "on",
+        "preset": null,
+        "wristband_logs": [
+          "%cINFO%c src/crowd.rs:845%c Audience wristbands by sector: [31, 46, 64, 64, 53, 62, 24, 27] color: whitesmoke; background: #444 color: gray; font-style: italic color: inherit"
+        ]
+      }
+    ],
+    "aerial": [
+      {
+        "program": 31,
+        "hud": {
+          "backend": "webgl2",
+          "state": "HIGH_ENERGY",
+          "playing": true,
+          "energy": 67,
+          "camera": "Big Room \u00b7 est\u00e9tica industrial \u00b7 c\u00e2mera manual: a\u00e9rea ampla",
+          "matureHud": 2,
+          "canvas": [
+            960,
+            540
+          ],
+          "qa": "1,state=high,cam=5,beat=100.15,program=31,character=techno",
+          "noAftermovie": true,
+          "tiktok": true
+        },
+        "bright_fraction": 0.25301026957637995,
+        "quantized_colors": 744,
+        "status": "rendered",
+        "software_only": true,
+        "beat": 100.15,
+        "mature_updates": 2,
+        "wristbands": "on",
+        "preset": null,
+        "wristband_logs": [
+          "%cINFO%c src/crowd.rs:845%c Audience wristbands by sector: [31, 46, 64, 64, 53, 62, 24, 27] color: whitesmoke; background: #444 color: gray; font-style: italic color: inherit"
+        ]
+      }
+    ]
+  },
+  "visual_review": "Second version is readable from distant aerial; metallic panel bodies and central dark aperture visible. Distinct from legacy checkerboard; reserved only for industrial aesthetic.",
+  "limitations": "Software Chromium WebGL2 QA 960x540; not actual RTX FPS, live VirtualDJ or deployed site; no production change.",
+  "director_acceptance": {
+    "run": 51353416704,
+    "job": 158654651794,
+    "status": "success",
+    "cases": 300,
+    "expected_mosaic_picks": 6,
+    "hold_preserved": true,
+    "fixed_beat_signal_response": true,
+    "confirmed_drop_exits_mosaic": true,
+    "artifact_id": 17671696158,
+    "artifact_sha256": "6cc3f65c59bc6b5a361e97c20b4732920ec2eaf54f190ff0e97e1a6649d66659",
+    "exact_test_branch_sha": "1f8216398d98b3462f1b4594f372a21dc84af74c"
+  }
+}

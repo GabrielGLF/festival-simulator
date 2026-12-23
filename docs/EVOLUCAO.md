@@ -2354,3 +2354,51 @@ não demonstra ausência universal de vazamento ou 60 FPS.
 Resultado completo: `docs/qa/r59-memory-diagnostic.json`.
 `--collect-gc` é somente QA software, não ativar em
 benchmark RTX ou uso normal. Nenhum código de produção mudou.
+
+
+## Rodada 60 — 23/12/2026, 11h45 BRT — mosaico cinético industrial, experimento isolado
+
+**Status:** candidato experimental, não publicado, fora da PR #35.
+Referências de linguagem visual: [Nine Inch Nails / Moment Factory](https://momentfactory.com/products/nine-inch-nails-tension-tour-in-festivals)
+e [Light Nightclub / Moment Factory](https://momentfactory.com/products/light-nightclub).
+Reinterpretação original de uma superfície cinética; não é uma cópia
+do show ou do equipamento físico.
+
+Programa 31, Mosaico Cinético: painéis espelhados de aço e cobre,
+juntas e fendas móveis, centro escuro em losango, luzes de borda
+que percorrem os setores. A abertura reage ao kick e médios,
+o brilho dos detalhes aos agudos e hi-hat. Usa o mesmo LED de
+128×40, sem novas malhas, passes ou texturas. Somente aparece em
+slots específicos dos trechos de construção, alta energia e
+groove da estética industrial; não ocupa o drop confirmado
+nem muda os programas neutros e das outras estéticas.
+
+A primeira versão foi rejeitada na revisão: as placas pareciam
+traços soltos e quase invisíveis ao longe. A segunda versão usa
+10×5 placas maiores, faces metálicas dobradas com iluminação
+direcional, fendas menores, lábios de cobre mais claros e uma
+abertura geométrica central. Região interna do PPM (548×150):
+proporção de pixels com pico RGB >=60 passou de 15,12% para
+27,33%; >=100, de 13,61% para 22,00%. Pico RGB médio
+32,95→49,18. Não é luminância física ou medida de GPU.
+
+**Validação:** CI 51341326530 compilou ambos WebGL2 e WebGPU
+com os mesmos patches de produção; testes de contraste,
+geometria, sinais e defesa aprovados. CI 51347111233: 5/5
+jobs, **31 programas anteriores idênticos byte a byte**, 32
+no experimento. Cinco capturas reais Chromium WebGL2 software:
+frontal em duas fases, lateral, aérea e xadrez de controle.
+Revisão visual comparativa aprovou a segunda versão.
+CI 51353416704: **300 combinações de estética, estado e slot**,
+seis seleções esperadas do mosaico, hold preservado, resposta
+do grid ao áudio com batida fixa e saída no drop confirmado.
+Painter isolado: ~0,137–0,188 ms/frame em duas execuções,
+sem inferir FPS de GPU.
+
+Revisão experimental: `5860208c36d7cc2ff59e80cfc42b901b05588884`.
+Artefato build 17665558467, SHA256
+`a35198a473146e86d1d88b6e814ece02cc130a175f5a4f7711d20a06918f5f07`.
+Evidência: `docs/qa/r60-visual-evidence.json`.
+PR #35 congelada em 420be1b; main permanece 8ca2f7bc.
+Validação real na RTX 5060 e VirtualDJ pendente; nenhuma
+mudança na versão pública nem no Bridge.

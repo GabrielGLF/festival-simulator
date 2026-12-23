@@ -1,6 +1,6 @@
 # Festival Simulator — resumo da evolução e aceite
 
-**Atualizado:** 23/12/2026, 05h15 (Brasília).
+**Atualizado:** 23/12/2026, 11h45 (Brasília).
 
 Este resumo separa o que já está no site do que está preparado para
 ser testado. O [diário técnico](EVOLUCAO.md) contém todas as mudanças,
@@ -44,6 +44,17 @@ movimento entre decks, contraste das pulseiras, cores por estilo,
 limpeza visual do telão (as duas colunas ornamentais não ficam mais na
 frente da imagem), preservação dos materiais celestes e proteção contra
 falsos drops durante troca de fonte de áudio.
+
+## Experimento separado, além da candidata integrada
+
+Rodada 60, Mosaico Cinético: novo visual industrial do telão,
+32º programa no experimento (31 na PR #35 congelada). Cinco
+capturas de revisão, 31 visuais anteriores byte a byte iguais
+e 300 casos de seleção musical aprovados. A primeira tentativa
+foi rejeitada por baixa legibilidade; a segunda ampliou placas,
+contraste e profundidade aparente. Não está no site nem na
+candidata integrada; depende de teste RTX antes de qualquer
+incorporação.
 
 ## Aceite objetivo antes da publicação
 
@@ -138,3 +149,4 @@ auditoria ou validação; não acrescenta recurso visual.
 | 57 | controles DJ via consultas individuais de plugin sem agrupamento | QA concluído; sem deploy |
 | 58 | 15 fases e três impactos distintos, relógio funcional; tempo real aguarda RTX | QA funcional concluído; sem deploy |
 | 59 | 87 listeners e 318 nós DOM estáveis após coleta em três ciclos | QA concluído; sem deploy |
+| 60 | mosaico cinético industrial, 31 temas intactos e 300 casos de seleção | Experimento aprovado em QA; não publicado |
