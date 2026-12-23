@@ -1,4 +1,4 @@
-name: Festival software stage projection comparison (no deploy)
+name: Festival software musical palette comparison (no deploy)
 on:
   push:
     branches: [qa/five-features-software]
@@ -6,25 +6,13 @@ permissions:
   contents: read
   actions: read
 jobs:
-  projection:
+  palette:
     runs-on: ubuntu-latest
     timeout-minutes: 25
     strategy:
       fail-fast: false
       matrix:
-        include:
-          - art: rings
-            program: 3
-            camera: 5
-            state: high
-          - art: crystal
-            program: 28
-            camera: 5
-            state: drop
-          - art: typography
-            program: 9
-            camera: 0
-            state: breakdown
+        style: [psytrance, techno, progressive, bigroom, manual, neutral]
     steps:
       - uses: actions/checkout@v4
       - name: Restore exact compiled candidate and previous control
@@ -32,36 +20,43 @@ jobs:
           GH_TOKEN: ${{ github.token }}
         run: |
           for n in $(seq 1 56); do
-            status="$(gh run view 51240619275 --json status --jq .status)"
+            status="$(gh run view 51245205388 --json status --jq .status)"
             if [ "$status" = completed ]; then break; fi
             sleep 15
           done
-          test "$(gh run view 51240619275 --json conclusion --jq .conclusion)" = success
-          gh run download 51240619275 --name festival-camera-editor-candidate --dir candidate
-          test "$(cat candidate/revision.txt)" = 6fd8245e92ba05f81498e1602f8443f1919d4a03
-          gh run download 51235864112 --name festival-camera-editor-candidate --dir baseline
-          test "$(cat baseline/revision.txt)" = 35608a36c81444db354ffbbd0fc1defdf5cfddac
+          test "$(gh run view 51245205388 --json conclusion --jq .conclusion)" = success
+          gh run download 51245205388 --name festival-camera-editor-candidate --dir candidate
+          test "$(cat candidate/revision.txt)" = b0454f3246b6218f73d77aeb998aec44fe05e053
+          gh run download 51240619275 --name festival-camera-editor-candidate --dir baseline
+          test "$(cat baseline/revision.txt)" = 6fd8245e92ba05f81498e1602f8443f1919d4a03
       - name: Isolated Chrome dependencies
         run: |
           python3 -m venv "$RUNNER_TEMP/smoke-env"
           source "$RUNNER_TEMP/smoke-env/bin/activate"
           python3 -m pip install --only-binary=:all: playwright==1.66.1 pillow
-      - name: Real WASM projection comparison
+      - name: Same program and beat, different authored characters
         timeout-minutes: 9
         run: |
           source "$RUNNER_TEMP/smoke-env/bin/activate"
           browser="$(command -v google-chrome || command -v chromium)"
           test -n "$browser"
           mkdir -p evidence
+          style="${{ matrix.style }}"
+          extra=()
+          case "$style" in
+            manual) extra+=(--character psytrance --preset 1);;
+            neutral) ;;
+            *) extra+=(--character "$style");;
+          esac
           qa() {
-            python3 tools/test_software_scene_smoke.py --executable "$browser" --backend webgl2 --state "${{ matrix.state }}" --programs "${{ matrix.program }}" --camera "${{ matrix.camera }}" --beat 100.15 --mature-updates 3 "$@"
+            python3 tools/test_software_scene_smoke.py --executable "$browser" --backend webgl2 --state groove --programs 3 --camera 5 --beat 100.15 --mature-updates 3 "${extra[@]}" "$@"
           }
-          qa --site baseline --revision 35608a36c81444db354ffbbd0fc1defdf5cfddac --out evidence/before
-          qa --site candidate --revision 6fd8245e92ba05f81498e1602f8443f1919d4a03 --out evidence/after
+          qa --site baseline --revision 6fd8245e92ba05f81498e1602f8443f1919d4a03 --out evidence/before
+          qa --site candidate --revision b0454f3246b6218f73d77aeb998aec44fe05e053 --out evidence/after
       - uses: actions/upload-artifact@v4
         if: always()
         with:
-          name: festival-projection-${{ matrix.art }}
+          name: festival-character-${{ matrix.style }}
           path: evidence/
           if-no-files-found: warn
           retention-days: 7
