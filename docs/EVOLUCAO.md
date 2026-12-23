@@ -1958,3 +1958,19 @@ SHA256 no manifesto permitem reconstruir as mesmas
 entradas enquanto a revisão continuar no Pages.
 Reteste de fumaça compartilha o manifesto para comprovar
 os hashes antes de abrir Chromium. Gate RTX ainda pendente.
+
+
+### Verificação do manifesto — 23/12, 02h26 BRT
+
+CI 51255862266: candidata com manifesto validou todos os
+12 arquivos e renderizou a rota normal (artefato 17630297308,
+SHA256 da9cc239ecf6811054cbee7004660152eac3ac2f9e5e133c467695a6c1c7fa08).
+O baseline passou os 10 hashes e iniciou o navegador,
+mas excedeu 60 s na captura de screenshot em software;
+a mesma revisão já renderizou e foi inspecionada no
+teste anterior 51254856539. Não se trata de falha do
+manifesto nem evidência de regressão da candidata.
+Aumentado apenas o timeout de screenshot software e
+gravada auditoria/HUD antes da foto; novo retry isolado
+do baseline. Os limites strict de GPU permanecem intactos,
+com os arquivos verificados contra caminhos reais.

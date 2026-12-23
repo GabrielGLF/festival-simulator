@@ -77,8 +77,10 @@ if(manifestPath){
   for(const [rel,meta] of Object.entries(entry.files)){
    const f=P.resolve(root,rel),r=P.relative(root,f);
    A(r!==".."&&!r.startsWith(".."+P.sep)&&!P.isAbsolute(r),"Unsafe manifest path "+rel);
-   A(FS.statSync(f).size===meta.bytes,label+" size mismatch: "+rel);
-   A.equal(C.createHash("sha256").update(FS.readFileSync(f)).digest("hex"),meta.sha256,label+" SHA256 mismatch: "+rel);
+   const real=FS.realpathSync(f),actual=P.relative(root,real);
+   A(actual!==".."&&!actual.startsWith(".."+P.sep)&&!P.isAbsolute(actual),"Manifest file escapes site: "+rel);
+   A(FS.statSync(real).size===meta.bytes,label+" size mismatch: "+rel);
+   A.equal(C.createHash("sha256").update(FS.readFileSync(real)).digest("hex"),meta.sha256,label+" SHA256 mismatch: "+rel);
   }
   manifestChecked[label]=Object.keys(entry.files).length;
  }
@@ -238,7 +240,7 @@ function inject() {
  publish();
 }
 function snapshot(w,name){
- return w.call("Page.captureScreenshot",{format:"jpeg",quality:92,fromSurface:true,captureBeyondViewport:false},soft?60000:15000).then(r=>{
+ return w.call("Page.captureScreenshot",{format:"jpeg",quality:92,fromSurface:true,captureBeyondViewport:false},soft?150000:15000).then(r=>{
   const bytes=Buffer.from(r.data,"base64");
   FS.writeFileSync(P.join(out,name+".jpg"),bytes);
   return C.createHash("sha256").update(bytes).digest("hex");
@@ -372,8 +374,13 @@ async function clean(){
     await ev(w,"("+inject+")()");
     await scene(w,"prod-smoke","GROOVE",{controlMode:true,quality:"vdj+audio",hard:true,energy:68,accents:true});
     await until(()=>ev(w,"window.__festivalLastHud?.source==='virtualdj' && window.__festivalLastHud?.state==='GROOVE'",false,60000),120000,"production smoke synthetic telemetry",200);
+    const evidence={audit,hash:null,hud:await ev(w,"window.__festivalLastHud",false,60000),revisions,manifestChecked};
+    // Even if a very slow CPU rasterizer stalls a screenshot, retain
+    // the full route and HUD evidence rather than losing the whole log.
+    FS.writeFileSync(P.join(out,"production-smoke.json"),JSON.stringify(evidence,null,2));
     const hash=await snapshot(w,"production-smoke");
-    FS.writeFileSync(P.join(out,"production-smoke.json"),JSON.stringify({audit,hash,hud:await ev(w,"window.__festivalLastHud",false,60000),revisions,manifestChecked},null,2));
+    evidence.hash=hash;
+    FS.writeFileSync(P.join(out,"production-smoke.json"),JSON.stringify(evidence,null,2));
     console.log(JSON.stringify({pass:"production-smoke",audit,hash,revisions}));
    });
   }
