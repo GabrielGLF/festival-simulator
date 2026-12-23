@@ -1,4 +1,4 @@
-// LED framing acceptance in isolated Chromium, Node 22+. Usage: node this.cjs NEW [STOCK] [--mode=all|fit|sky|crowd|crowd-contrast|dj|beam|director|perf] [--strict] [--seconds=20] [--out=DIR]
+// LED framing acceptance in isolated Chromium, Node 22+. Usage: node this.cjs NEW [STOCK] [--mode=all|fit|sky|crowd|crowd-contrast|dj|beam|director|seek-camera|perf] [--strict] [--seconds=20] [--out=DIR]
 "use strict";
 const A=require("node:assert/strict"),C=require("node:crypto"),FS=require("node:fs"),P=require("node:path"),OS=require("node:os");
 const {spawn}=require("node:child_process"),H=require("node:http"),{setTimeout:wait}=require("node:timers/promises");
@@ -6,7 +6,7 @@ const argv=process.argv.slice(2), opt=(n,d)=>argv.find(a=>a.startsWith("--"+n+"=
 const roots=argv.filter(s=>!s.startsWith("--")).map(p=>FS.realpathSync(P.resolve(p)));
 A(roots.length>0&&roots.length<=2,"Specify candidate directory and optional baseline directory");
 const mode=opt("mode","all"),seconds=Number(opt("seconds","20")),out=P.resolve(opt("out","festival-signal-qa"));
-A(["all","fit","sky","crowd","crowd-contrast","dj","beam","director","perf"].includes(mode));A(seconds>=10&&seconds<=90);
+A(["all","fit","sky","crowd","crowd-contrast","dj","beam","director","seek-camera","perf"].includes(mode));A(seconds>=10&&seconds<=90);
 const soft=argv.includes("--software"), strict=argv.includes("--strict");
 const width=Number(opt("width","1920")),height=Math.round(width*9/16);
 A(Number.isInteger(width)&&width>=640&&width<=3840);
@@ -138,6 +138,12 @@ function inject() {
   window.__festivalMusicSeq++;
  }
  window.setTestScene = obj=>{
+  if(Number.isFinite(obj.seek)){
+   // Deliberate phase discontinuity as well as beat index jump, so
+   // the renderer's real Bridge clock must reanchor.
+   const target=Math.floor(obj.seek)+((window.__signalBeat%1+.47)%1);
+   origin=target-(performance.now()-start)*bpm/60000;
+  }
   window.__signalInput={...obj,start:performance.now(),target:Number.isFinite(obj.forecast)?window.__signalBeat+obj.forecast:null};
   publish(); return window.__signalInput;
  };
@@ -282,6 +288,32 @@ async function clean(){
      console.log(JSON.stringify({pass:"dj-meter",level,audit}));
     }
     verifyCaptureDiversity("dj-meter",hashes);
+   });
+  }
+  if(mode==="seek-camera"){
+   // A manually chosen angle has a short musical hold. A deck seek must
+   // not expire that hold instantly or rewind the camera's planned travel.
+   await stage("new",{},async(w,audit)=>{
+    await ev(w,"("+inject+")()");
+    await scene(w,"seek-warmup","GROOVE",{});
+    await wait(1800);
+    await w.call("Input.dispatchKeyEvent",{type:"keyDown",key:"v",code:"KeyV",windowsVirtualKeyCode:86});
+    await wait(35);
+    await w.call("Input.dispatchKeyEvent",{type:"keyUp",key:"v",code:"KeyV",windowsVirtualKeyCode:86});
+    await has(w,"/câmera manual:/i.test(window.__festivalLastHud?.extra||'')","manual camera hold");
+    const selected=await ev(w,"window.__festivalLastHud.extra");
+    const before=await snapshot(w,"seek-before");
+    const traces=[];
+    for(const target of [500,20,1400]){
+     await scene(w,"seek-"+target,"GROOVE",{seek:target});
+     await wait(1600);
+     const extra=await ev(w,"window.__festivalLastHud?.extra||''");
+     A.equal(extra,selected,"Manual hold must survive deck seek");
+     const hash=await snapshot(w,"seek-"+target);
+     traces.push({target,extra,hash,fixtureBeat:await ev(w,"window.__signalBeat")});
+    }
+    FS.writeFileSync(P.join(out,"camera-seek.json"),JSON.stringify({selected,before,traces,audit},null,2));
+    console.log(JSON.stringify({pass:"seek-camera",selected,traces,audit}));
    });
   }
   if(mode==="director"){

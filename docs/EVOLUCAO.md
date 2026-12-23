@@ -1203,3 +1203,50 @@ visibilidade, retenção Python e sintaxe QA. Novo teste isolado
 `--mode=director`: 67 s de groove/high/breakdown/drop sintéticos,
 registra timeline e captura enquadramentos reais sem forçar câmera.
 Aguarda builds; comparar câmera e FPS na RTX antes de publicar.
+
+### Evidência parcial RTX da rodada 32 — 22/12, 22h10 BRT
+
+CI 51211588622 aprovado; artefato 17612846961 de hash conferido.
+Comparação das sequências reais de renderização, 67 s de áudio
+sintético, RTX 5060 WebGPU Blackwell 1080p nativo. Estoque:
+9 entradas de câmera, 6 ângulos distintos; candidata:
+9 entradas, **8 ângulos distintos**, incluindo hero, cabine,
+órbita, multidão e pista de celulares. Drop abre frontalmente.
+Capturas distintas e inspecionadas, nenhum erro do renderer.
+A sessão de benchmark de FPS perdeu conexão com o PC antes de
+gerar medidas. Portanto, não publicada; não há afirmação de FPS.
+
+## Rodada 33 — 22/12/2026, 22h15 BRT — movimento de câmera contínuo entre decks
+
+**Motivação:** o ângulo não deve avançar ou retroceder a trajetória
+inteira quando uma música muda de posição ou o Bridge encaixa a
+fase do beat. O relógio anterior calculava a idade de cada câmera
+diretamente pela diferença do contador absoluto. Um seek para
+frente podia expirar instantaneamente um hold manual; para trás
+podia travar a direção até retornar ao antigo contador.
+Referências: [produção de música ao vivo da Ross](https://www.rossvideo.com/industries/live-events-staging/)
+e [câmeras a cabo para eventos](https://www.rossvideo.com/company/media/news-releases/ross-video-acquires-eagleeye-from-sec-swiss-expands-cable-camera-portfolio/)
+inspiram movimento planejado/contínuo.
+
+**Mudanças:** relógio visual pequeno, monotônico, acumula beats
+efetivamente transcorridos durante reprodução. Ressincronização,
+seek maior, pausa e correção PLL para trás não atravessam a
+trajetória de uma vez. Limite meio beat por frame em correção
+moderada. Idade de plano, duração manual, cooldown FPV automático
+e preferência temporária por cabine usam esse relógio; barras,
+frases, previsão e confirmação musical continuam no clock original.
+Inicialização e poses QA de beat fixo preservadas. Reancoragem
+descarta corte pendente e previsão de grua; a próxima amostra
+regular volta à direção, sem replay de barra perdida.
+A trajetória FPV existente e transições mantêm seu próprio
+mecanismo, não redefinidas. Nenhuma outra câmera ou custo de render.
+
+**Arquivos:** `src/camera_clock.rs`, `src/light.rs`,
+`tests/test_show_models.sh`, `tools/test_led_perf.cjs`.
+**Testes locais:** 118 modelos Rust (5 novos: clock normal,
+seek/resume/pausa, jitter, hold/cooldown, correção limitada),
+35 Node, visibilidade, retenção Python e sintaxe QA.
+Novo cenário `--mode=seek-camera` com pacote Bridge sintético:
+escolhe ângulo manual e simula avanços/retrocessos de deck com
+salto de fase; verifica que o hold e a composição sobrevivem.
+Candidata #35 incorpora rodada 33; aguarda CI e RTX de ambas.

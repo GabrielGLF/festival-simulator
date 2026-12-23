@@ -10,6 +10,8 @@ mod sky_light_balance;
 mod camera_sky;
 #[path = "camera_editor.rs"]
 mod camera_editor;
+#[path = "camera_clock.rs"]
+mod camera_clock;
 #[path = "camera_flare.rs"]
 mod camera_flare;
 #[path = "beam_sweep_clock.rs"]
@@ -157,6 +159,7 @@ struct LightShow {
     cam_auto: bool,
     cam_shot: usize,
     cam_history: camera_editor::History,
+    cam_clock: camera_clock::Clock,
     cam_from_pos: Vec3,
     cam_from_look: Vec3,
     cam_trans: f32,
@@ -221,6 +224,7 @@ impl Default for LightShow {
             cam_auto: qa_cam.is_none(),
             cam_shot: qa_cam.unwrap_or(0).min(SHOTS.len() - 1),
             cam_history: camera_editor::History::new(qa_cam.unwrap_or(0).min(SHOTS.len() - 1)),
+            cam_clock: camera_clock::Clock::default(),
             cam_from_pos: SHOTS[0].from_pos,
             cam_from_look: SHOTS[0].from_look,
             cam_trans: 1.0,
@@ -1623,6 +1627,8 @@ fn light_director(
     let dt = time.delta_secs().min(0.05);
     let now = time.elapsed_secs();
     show.direction = direction.0;
+    show.cam_clock.update(music.beat_total, music.playing, music.resuming_view);
+    let cam_now = show.cam_clock.now();
     if music.resuming_view {
         // A tab that missed the original cue should not catch up by showing
         // a delayed strobe, fire or impact, especially in a tight booth shot.
@@ -1655,7 +1661,7 @@ fn light_director(
     if keys.just_pressed(KeyCode::KeyC) {
         show.cam_auto = !show.cam_auto;
         show.cam_pending = None;
-        show.cam_since_beat = music.beat_total;
+        show.cam_since_beat = cam_now;
         if show.cam_auto {
             show.cam_hold_until_beat = -1000.0;
             show.cam_plan_dur_beats = 0.0;
@@ -1672,13 +1678,13 @@ fn light_director(
                        else { 32.0 };
         // Start FPV with an editorial cut to the back of the venue, rather
         // than speeding a free camera backwards from the previous shot.
-        start_plan(&mut show, idx, music.beat_total, if fpv { 0.0 } else { 2.0 }, duration);
+        start_plan(&mut show, idx, cam_now, if fpv { 0.0 } else { 2.0 }, duration);
         show.cam_pending = None;
         if fpv {
-            show.cam_last_fpv_beat = music.beat_total;
+            show.cam_last_fpv_beat = cam_now;
         }
         if show.cam_auto {
-            show.cam_hold_until_beat = if fpv { -1000.0 } else { music.beat_total + duration };
+            show.cam_hold_until_beat = if fpv { -1000.0 } else { cam_now + duration };
         }
     }
     let preset = &PRESETS[show.preset];
@@ -1801,7 +1807,7 @@ fn light_director(
     }
     let cam_mode = if !show.cam_auto {
         "manual"
-    } else if music.beat_total < show.cam_hold_until_beat {
+    } else if cam_now < show.cam_hold_until_beat {
         "diretor pausado"
     } else {
         "diretor"
@@ -3660,16 +3666,22 @@ fn camera_director(
     let dt = time.delta_secs().min(0.05);
     let t = time.elapsed_secs();
     let beat = music.beat_total;
+    let cam_now = show.cam_clock.now();
+    let cam_resync = show.cam_clock.jumped();
+    if cam_resync {
+        show.cam_pending = None;
+        show.cam_crane_target_beat = -1000.0;
+    }
     let direction = show.direction;
     let edit_beat = direction.editorial_beat;
     let st = show_state(&music, &show);
     let (drones_active, drone_side, _drone_center) = drones.camera_status();
     let bar_crossed =
         (show.cam_prev_beat / 4.0).floor() != (edit_beat / 4.0).floor()
-        && edit_beat > show.cam_prev_beat && !music.resuming_view;
+        && edit_beat > show.cam_prev_beat && !music.resuming_view && !cam_resync;
     let state_changed = st != show.cam_last_state;
-    let age = beat - show.cam_since_beat;
-    let manual_hold = !show.cam_auto || beat < show.cam_hold_until_beat;
+    let age = cam_now - show.cam_since_beat;
+    let manual_hold = !show.cam_auto || cam_now < show.cam_hold_until_beat;
     let remaining_drop = music
         .drop_beats_remaining()
         .filter(|b| b.is_finite() && *b > 0.0);
@@ -3679,7 +3691,7 @@ fn camera_director(
     if !(artist.is_empty() && title.is_empty()) {
         let had = !(show.cam_track_artist.is_empty() && show.cam_track_title.is_empty());
         if had && (artist != show.cam_track_artist || title != show.cam_track_title) {
-            show.cam_track_until_beat = beat + 16.0;
+            show.cam_track_until_beat = cam_now + 16.0;
         }
         if artist != show.cam_track_artist {
             show.cam_track_artist = artist.to_string();
@@ -3693,7 +3705,7 @@ fn camera_director(
     // Pending drone cuts are requests for a specific musical bar, not
     // promises to reframe later after another cue takes precedence.
     if let Some((_, at, _, _)) = show.cam_pending {
-        let interrupted = manual_hold || fpv_locked || music.resuming_view
+        let interrupted = cam_resync || manual_hold || fpv_locked || music.resuming_view
             || direction.holding || !music.playing || music.silence_stage >= 2
             || anticipating || st == Show::Drop || music.impact_edge;
         if camera_editor::pending_drone(at, beat, drones_active, interrupted)
@@ -3707,7 +3719,7 @@ fn camera_director(
         active:rig.fireworks.display.active(),
         automatic:!manual_hold,
         protected_view:fpv_locked || (show.cam_shot==SHOT_CRANE && age<8.0),
-        suspended:music.resuming_view || direction.holding || music.silence_stage>=2 || !music.playing,
+        suspended:cam_resync || music.resuming_view || direction.holding || music.silence_stage>=2 || !music.playing,
         drone_feature:drones_active && show.cam_shot==SHOT_DRONE_LATERAL,
         already_wide:show.cam_shot==SHOT_DRONE_WIDE,
     };
@@ -3730,14 +3742,14 @@ fn camera_director(
             }
             show.cam_pending = None;
             if sky_action == camera_sky::Action::RevealWide {
-                start_plan(&mut show, SHOT_DRONE_WIDE, beat, 0.75, 16.0);
+                start_plan(&mut show, SHOT_DRONE_WIDE, cam_now, 0.75, 16.0);
             }
         } else if direction.drop_edge {
             show.cam_drop_count += 1;
             show.cam_crane_target_beat = -1000.0;
             show.cam_pending = None;
             if show.cam_shot == SHOT_CRANE {
-                show.cam_since_beat = beat;
+                show.cam_since_beat = cam_now;
                 show.cam_plan_dur_beats = 12.0;
             } else {
                 let pool: &[usize] = if drones_active {
@@ -3746,9 +3758,9 @@ fn camera_director(
                     &[SHOT_FRONTAL, SHOT_AEREA, SHOT_DRONE_WIDE]
                 };
                 let idx = pick_plan(&mut show, pool);
-                start_plan(&mut show, idx, beat, 0.0, 12.0);
+                start_plan(&mut show, idx, cam_now, 0.0, 12.0);
             }
-        } else if music.resuming_view || direction.holding {
+        } else if cam_resync || music.resuming_view || direction.holding {
             // Hold the same angle through a fake drop; clear any pending plan.
             show.cam_pending = None;
         } else if music.impact_edge && !music.drop_edge && music.silence_stage == 0 {
@@ -3758,7 +3770,7 @@ fn camera_director(
                 &[SHOT_FRONTAL, SHOT_AEREA, SHOT_DRONE_WIDE]
             };
             let idx = pick_plan(&mut show, pool);
-            start_plan(&mut show, idx, beat, 0.75, 12.0);
+            start_plan(&mut show, idx, cam_now, 0.75, 12.0);
             show.cam_silence_planned = false;
         } else if music.silence_stage >= 2 {
             if !show.cam_silence_planned {
@@ -3766,23 +3778,23 @@ fn camera_director(
                 if ![SHOT_FRONTAL, SHOT_AEREO_CALMO, SHOT_CELULARES].contains(&show.cam_shot) {
                     let idx =
                         pick_plan(&mut show, &[SHOT_FRONTAL, SHOT_AEREO_CALMO, SHOT_CELULARES]);
-                    start_plan(&mut show, idx, beat, 2.0, 32.0);
+                    start_plan(&mut show, idx, cam_now, 2.0, 32.0);
                 }
             }
         } else if music.playing && st == Show::Buildup && bar_crossed && !drones_active
-            && beat - show.cam_last_fpv_beat >= 128.0
+            && cam_now - show.cam_last_fpv_beat >= 128.0
             && fpv_path::auto_window(remaining_drop)
         {
-            start_plan(&mut show, SHOT_FPV, beat, 0.0,
+            start_plan(&mut show, SHOT_FPV, cam_now, 0.0,
                        fpv_path::TOTAL_BEATS + fpv_path::REVEAL_HOLD_BEATS);
             show.cam_pending = None;
-            show.cam_last_fpv_beat = beat;
+            show.cam_last_fpv_beat = cam_now;
         } else if st == Show::Buildup && !anticipating && bar_crossed
             && (direction.phrase_edge || state_changed || age >= 12.0)
             && ![SHOT_PISTA_BAIXA, SHOT_CABINE, SHOT_CABINE_OMBRO].contains(&show.cam_shot)
         {
             let idx = pick_plan(&mut show, &[SHOT_PISTA_BAIXA, SHOT_CABINE, SHOT_CABINE_OMBRO]);
-            start_plan(&mut show, idx, beat, 3.0, 12.0);
+            start_plan(&mut show, idx, cam_now, 3.0, 12.0);
         } else if anticipating {
             let rem = remaining_drop.unwrap();
             let crane_next = show.cam_drop_count % 2 == 0;
@@ -3790,20 +3802,20 @@ fn camera_director(
                 let target = beat + rem;
                 if (show.cam_crane_target_beat - target).abs() > 1.0 {
                     show.cam_crane_target_beat = target;
-                    start_plan(&mut show, SHOT_CRANE, beat, rem.max(0.5), 16.0);
+                    start_plan(&mut show, SHOT_CRANE, cam_now, rem.max(0.5), 16.0);
                 }
             } else if rem <= 8.0 {
                 if ![SHOT_PISTA_BAIXA, 7, 15].contains(&show.cam_shot)
                     && (bar_crossed || rem <= 6.0)
                 {
                     let idx = pick_plan(&mut show, &[SHOT_PISTA_BAIXA, 7, 15]);
-                    start_plan(&mut show, idx, beat, 2.0, 12.0);
+                    start_plan(&mut show, idx, cam_now, 2.0, 12.0);
                 }
             } else if bar_crossed
                 && ![SHOT_PISTA_BAIXA, 7, SHOT_CABINE, SHOT_CABINE_OMBRO].contains(&show.cam_shot)
             {
                 let idx = pick_plan(&mut show, &[SHOT_PISTA_BAIXA, 7]);
-                start_plan(&mut show, idx, beat, 4.0, 16.0);
+                start_plan(&mut show, idx, cam_now, 4.0, 16.0);
             }
         } else {
             if music.silence_stage == 0 {
@@ -3814,7 +3826,7 @@ fn camera_director(
                 if camera_editor::pending_drone(at, beat, drones_active, false)
                     == camera_editor::Pending::Fire {
                     show.cam_pending = None;
-                    start_plan(&mut show, idx, beat, trans, dur);
+                    start_plan(&mut show, idx, cam_now, trans, dur);
                     acted = true;
                 }
             }
@@ -3825,12 +3837,12 @@ fn camera_director(
                 acted = true;
             }
             if !acted
-                && beat < show.cam_track_until_beat
+                && cam_now < show.cam_track_until_beat
                 && ![SHOT_CABINE, SHOT_CABINE_OMBRO].contains(&show.cam_shot)
                 && (bar_crossed || age > show.cam_plan_dur_beats)
             {
                 let idx = pick_plan(&mut show, &[SHOT_CABINE, SHOT_CABINE_OMBRO]);
-                start_plan(&mut show, idx, beat, 2.0, 16.0);
+                start_plan(&mut show, idx, cam_now, 2.0, 16.0);
                 acted = true;
             }
             if !acted
@@ -3842,7 +3854,7 @@ fn camera_director(
                 && ![SHOT_FRONTAL, SHOT_AEREO_CALMO, SHOT_CELULARES].contains(&show.cam_shot)
             {
                 let idx = pick_plan(&mut show, &[SHOT_FRONTAL, SHOT_AEREO_CALMO, SHOT_CELULARES]);
-                start_plan(&mut show, idx, beat, 4.0, 24.0);
+                start_plan(&mut show, idx, cam_now, 4.0, 24.0);
                 acted = true;
             }
             if !acted
@@ -3864,7 +3876,7 @@ fn camera_director(
                         }
                     }
                 };
-                start_plan(&mut show, idx, beat, trans, dur);
+                start_plan(&mut show, idx, cam_now, trans, dur);
             }
         }
     }
@@ -3878,7 +3890,7 @@ fn camera_director(
         }
         age_now
     } else {
-        (beat - show.cam_since_beat).max(0.0)
+        (cam_now - show.cam_since_beat).max(0.0)
     };
     let (to_pos, to_look) = shot_pose(show.cam_shot, age_now, t, drone_side);
     for mut tr in &mut q {
