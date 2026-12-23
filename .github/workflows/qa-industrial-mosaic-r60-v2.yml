@@ -1,0 +1,99 @@
+name: Festival R60 mosaic artistic acceptance (no deployment)
+on:
+  push:
+    branches: [qa/industrial-mosaic-r60-v2]
+permissions:
+  contents: read
+  actions: read
+env:
+  CANDIDATE_SHA: 5860208c36d7cc2ff59e80cfc42b901b05588884
+  BASELINE_SHA: 420be1b4bd21875571e0978997c063923edbd6fe
+jobs:
+  painter-comparison:
+    runs-on: ubuntu-latest
+    timeout-minutes: 12
+    steps:
+      - uses: actions/checkout@v4
+        with:
+          fetch-depth: 0
+      - uses: dtolnay/rust-toolchain@stable
+      - name: Compare actual extracted painters
+        run: |
+          python3 tools/qa_led_layout.py --revision "$BASELINE_SHA" --out baseline --bench 40 | tee baseline.log
+          python3 tools/qa_led_layout.py --revision "$CANDIDATE_SHA" --out candidate --bench 40 | tee candidate.log
+          python3 - <<'PY'
+          from pathlib import Path
+          import hashlib, json
+          baseline={p.name:p for p in Path('baseline').glob('*.ppm')}
+          candidate={p.name:p for p in Path('candidate').glob('*.ppm')}
+          assert len(baseline)==31 and len(candidate)==32, (len(baseline),len(candidate))
+          assert set(candidate)-set(baseline)=={'31-mosaico-cinetico.ppm'}
+          changed=[n for n,p in baseline.items() if p.read_bytes()!=candidate[n].read_bytes()]
+          assert not changed, changed
+          data={'baseline':'420be1b4bd21875571e0978997c063923edbd6fe','candidate':'5860208c36d7cc2ff59e80cfc42b901b05588884','legacy_byte_identical':len(baseline),'new':list(set(candidate)-set(baseline)),'new_sha256':hashlib.sha256(candidate['31-mosaico-cinetico.ppm'].read_bytes()).hexdigest()}
+          Path('comparison.json').write_text(json.dumps(data,indent=2))
+          print(data)
+          PY
+      - uses: actions/upload-artifact@v4
+        with:
+          name: r60-v2-painter-comparison
+          path: |
+            comparison.json
+            baseline.log
+            candidate.log
+            candidate/31-mosaico-cinetico.ppm
+            candidate/04-xadrez.ppm
+          retention-days: 7
+  actual-wasm:
+    runs-on: ubuntu-latest
+    timeout-minutes: 15
+    strategy:
+      fail-fast: false
+      matrix:
+        include:
+          - id: front
+            cam: 0
+            beat: 100.15
+            programs: '31,4'
+            crop: ''
+          - id: front-alt
+            cam: 0
+            beat: 104.65
+            programs: '31'
+            crop: ''
+          - id: side
+            cam: 1
+            beat: 100.15
+            programs: '31'
+            crop: ''
+          - id: aerial
+            cam: 5
+            beat: 100.15
+            programs: '31'
+            crop: ''
+    steps:
+      - uses: actions/checkout@v4
+      - name: Restore exact experiment build
+        env:
+          GH_TOKEN: ${{ github.token }}
+        run: |
+          gh run download 51341326530 --name festival-industrial-mosaic-r60 --dir candidate
+          test "$(cat candidate/revision.txt)" = "$CANDIDATE_SHA"
+      - name: Prepare isolated software Chrome
+        run: |
+          python3 -m venv "$RUNNER_TEMP/smoke-env"
+          source "$RUNNER_TEMP/smoke-env/bin/activate"
+          python3 -m pip install --only-binary=:all: playwright==1.66.1 pillow
+      - name: Render candidate scene
+        run: |
+          source "$RUNNER_TEMP/smoke-env/bin/activate"
+          browser="$(command -v google-chrome || command -v chromium)"
+          test -n "$browser"
+          python3 tools/test_software_scene_smoke.py --site candidate --revision "$CANDIDATE_SHA" --executable "$browser" --backend webgl2 --camera ${{ matrix.cam }} --state high --beat ${{ matrix.beat }} --mature-updates 2 --programs "${{ matrix.programs }}" --character techno ${{ matrix.crop }} --out evidence
+      - uses: actions/upload-artifact@v4
+        if: always()
+        with:
+          name: r60-v2-scene-${{ matrix.id }}
+          path: evidence/
+          if-no-files-found: warn
+          retention-days: 7
