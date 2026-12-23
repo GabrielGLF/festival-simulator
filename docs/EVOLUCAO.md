@@ -2330,3 +2330,27 @@ do bundle) com `--mode=prod-soak --visible --backend=webgpu
 --width=1920 --expected-new=420be1b4bd21875571e0978997c063923edbd6fe
 --manifest=qa_release_manifest.json --out=soak-rtx`.
 Não incluir --step-clock ou --software no teste real-time.
+
+## Rodada 59 — 23/12/2026, 08h45 BRT — memória e callbacks após coleta
+
+O teste da rodada 58 mostrou crescimento transitório de
+listeners do Chromium sem coleta de lixo. Investigação
+repetiu os três ciclos funcionais no mesmo artefato exato,
+com duas coletas explícitas de lixo do V8 antes de cada
+segunda amostra. CI 51318556543, branch QA isolada a29a2eb.
+
+**Resultado: 15/15 fases e 3/3 impactos exatos novamente.**
+Listeners pré-coleta: 102, 117, 167, 177.
+Pós-coleta: **87, 87, 87, 87**; DOM pós-coleta:
+**318, 318, 318, 318**. Heap JS pós-coleta, bytes:
+5.525.704, 5.592.400, 5.644.912, 5.651.464
+(~+2,3% ao longo de três ciclos); embedder heap
+602.224→667.512 bytes. A contagem de listeners não cresceu
+após a coleta, evidência de objetos temporários recolhíveis
+neste teste, não de vazamento de listeners persistentes.
+Amostra curta, sem medir GPU/heap WASM completo;
+não demonstra ausência universal de vazamento ou 60 FPS.
+
+Resultado completo: `docs/qa/r59-memory-diagnostic.json`.
+`--collect-gc` é somente QA software, não ativar em
+benchmark RTX ou uso normal. Nenhum código de produção mudou.
