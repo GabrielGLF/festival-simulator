@@ -1455,3 +1455,21 @@ usuário reduzido. Artefato ainda candidato e sem medição RTX.
 **Arquivos:** tools/test_software_scene_smoke.py e
 .github/workflows/qa-five-software.yml; QA independente
 na branch qa/five-features-software.
+
+### Evidência da primeira matriz — 22/12, 23h47 BRT
+
+CI 51231117732 usou o WASM exato compilado. WebGL2 em Chromium
+software passou nos três temas: 28, 29, 30, 960×540, HUD DROP,
+câmera aérea, zero page errors; fração de pixels luminosos na
+área útil 34,4%, 34,6%, 34,0%, respectivamente; imagens reais
+inspecionadas, temas centrados, palco, crowd, LEDs e lasers
+visíveis, nenhuma interface de Aftermovie. Artefato de PNG/JSON
+17620496311 (SHA256 96ba017eda06e8a942364a8140c79cf40a03ff43bcd43e871c182d01f1325924).
+WebGPU forçado com adapter CPU retornou HUD mas canvas preto
+tanto na candidata quanto no controle anterior (programa 13),
+sem page error; não se atribui a nova versão nem se afirma
+validação WebGPU/RTX. Evidência 17619054526.
+Segunda matriz amplia teste: seleção automática de backend
+(no mesmo ambiente CPU), comparação crowd frontal/lateral
+em HIGH e quatro estéticas musicais com QA forçado; não é
+teste de performance, IA de gênero ou VirtualDJ real.

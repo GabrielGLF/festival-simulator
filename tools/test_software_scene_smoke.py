@@ -17,15 +17,21 @@ p = argparse.ArgumentParser(description=__doc__)
 p.add_argument("--site", type=Path, required=True)
 p.add_argument("--revision", required=True)
 p.add_argument("--executable", required=True)
-p.add_argument("--backend", choices=["webgpu","webgl2"], required=True)
+p.add_argument("--backend", choices=["webgpu","webgl2","auto"], required=True)
 p.add_argument("--out", type=Path, required=True)
 p.add_argument("--programs", default="28,29,30")
+p.add_argument("--camera",type=int,default=5)
+p.add_argument("--state",choices=["drop","high","groove","breakdown"],default="drop")
+p.add_argument("--character",choices=["psytrance","techno","progressive","bigroom"])
 a = p.parse_args()
 assert (a.site/"revision.txt").read_text().strip() == a.revision
 a.out.mkdir(parents=True, exist_ok=True)
 flags = ["--no-sandbox","--disable-dev-shm-usage","--mute-audio",
     "--enable-unsafe-swiftshader","--enable-unsafe-webgpu","--use-angle=swiftshader"]
-programs = [int(v) for v in a.programs.split(",")]
+programs = [None if v=="auto" else int(v) for v in a.programs.split(",")]
+label_style={"psytrance":"hipnótica","techno":"industrial","progressive":"melódica","bigroom":"monumental"}
+expected_state={"drop":"DROP","high":"HIGH_ENERGY","groove":"GROOVE","breakdown":"BREAKDOWN"}[a.state]
+expected_backend="webgl2" if a.backend=="auto" else a.backend
 results = []
 class Handler(SimpleHTTPRequestHandler):
     def log_message(self, _format, *args): pass
@@ -48,7 +54,12 @@ with ThreadingHTTPServer(("127.0.0.1",0),partial(Handler,directory=a.site)) as s
                 try:
                     # Both backends run the same scene; viewport is smaller
                     # strictly for software CI, not a user quality profile.
-                    url = f"{origin}/?backend={a.backend}&qa=1,state=drop,program={program},cam=5"
+                    tag = "auto" if program is None else f"{program:02}"
+                    forced="" if a.backend=="auto" else f"backend={a.backend}&"
+                    controls=f"qa=1,state={a.state},cam={a.camera},beat=100.15"
+                    if program is not None: controls+=f",program={program}"
+                    if a.character: controls+=f",character={a.character}"
+                    url=f"{origin}/?{forced}{controls}"
                     page.goto(url,wait_until="domcontentloaded",timeout=35_000)
                     page.wait_for_function("window.__festivalLastHud && document.querySelector('#loading')===null",timeout=120_000)
                     hud=page.evaluate("""() => ({backend:window.__festivalBackend,
@@ -58,12 +69,14 @@ with ThreadingHTTPServer(("127.0.0.1",0),partial(Handler,directory=a.site)) as s
                         qa:window.__festivalQa,
                         noAftermovie:!document.querySelector('#aftermovie,#am-toggle,#am-panel'),
                         tiktok:!!document.querySelector('#tt-toggle')})""")
-                    assert hud["backend"]==a.backend and hud["state"]=="DROP",hud
-                    assert hud["canvas"]==[960,540] and f"program={program}" in hud["qa"],hud
+                    assert hud["backend"]==expected_backend and hud["state"]==expected_state,hud
+                    assert hud["canvas"]==[960,540],hud
+                    if program is not None: assert f"program={program}" in hud["qa"],hud
+                    if a.character: assert label_style[a.character] in hud["camera"],hud
                     assert hud["noAftermovie"] and hud["tiktok"],hud
                     # A successful HUD without visible pixels is not an
                     # accepted rendering. Give the first real frame time.
-                    file=a.out/f"{a.backend}-program-{program:02}.png"
+                    file=a.out/f"{a.backend}-program-{tag}.png"
                     bright=0; colors=0
                     for attempt in range(3):
                         page.wait_for_timeout(1250)
