@@ -2040,3 +2040,30 @@ LED, posição da câmera ou coreografia. Recuo físico,
 não furo, máscara, nem redução gráfica. Compilação
 WebGL2/WebGPU e comparação antes/depois pendentes.
 O PR continua rascunho e não será publicado antes da RTX.
+
+## Rodada 51 — 23/12/2026, 02h45 BRT — preservar o céu cenográfico dentro do mapeamento
+
+A auditoria do novo mapeamento encontrou uma colisão de
+classificação: o tipo 1 anteriormente também iluminava
+a coroa, os planetas, as torres nebulosas, a esfera
+armilar e os cristais do palco. Não são as quatro asas
+de vídeo. O ganho neutro, UV fixo e proteção específica
+do atlas acabavam aplicados nesses materiais.
+
+Separação explícita: somente o construtor físico de
+wing_mat usa MAPPED_WING_KIND=3; os demais mantêm seu
+tipo original. Para tipo 1 foram restaurados a animação
+UV, a mistura de cor, os ganhos e a guarda emissiva
+exatamente como em main 8ca2f7bc. As quatro asas mantêm
+o atlas, o ganho neutro, microtransientes e UV fixo.
+O banco micro musical é remapeado apenas para o novo
+tipo, conservando as quatro pistas originais.
+
+Validação estática local: ramo tipo 1 e guarda emissiva
+iguais byte a byte à produção; o único local que atribui
+o tipo novo é o construtor das asas; os cinco locais
+cenográficos não mudam. Novo teste Rust do contrato de
+tipos e micro-bancos preparado. Sem novas entidades,
+materiais ou passes. O compilador não está disponível
+neste ambiente; build e capturas ainda pendentes, para
+depois da comprovação visual da rodada 50. Não publicado.

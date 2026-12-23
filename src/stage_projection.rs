@@ -2,7 +2,7 @@
 //! static wing image; no added mesh, material, light or render pass.
 #[path = "projection_mapping.rs"]
 mod model;
-pub(crate) use model::{wing_gain, wing_micro};
+pub(crate) use model::{wing_gain, wing_micro, MAPPED_WING_KIND, micro_bank_kind};
 
 use bevy::asset::RenderAssetUsages;
 use bevy::math::Affine2;

@@ -1,6 +1,13 @@
 //! Physical projection mapping for the four existing LED wings. The input
 //! is the finished main-screen grid, not a second independent visualizer.
 //! A compact atlas carries only side crops and four lighting summaries.
+/// Kind 1 belongs to the original animated celestial textures. Keep the
+/// four physical atlas panels separate so fixed UVs never affect them.
+pub(crate) const MAPPED_WING_KIND: u8 = 3;
+#[inline]
+pub(crate) fn micro_bank_kind(kind: u8) -> u8 {
+    if kind == MAPPED_WING_KIND { 1 } else { kind }
+}
 pub(crate) const COLS: usize = 128;
 pub(crate) const ROWS: usize = 40;
 const TILE_COLS: usize = 16;
@@ -238,6 +245,13 @@ mod tests {
     fn pixel(frame: &Frame,tile:usize,row:usize,col:usize)->[u8;3]{
         let i=(row*PX*WIDTH+(tile*TILE_WIDTH+col*PX))*4;
         frame.pixels()[i..i+3].try_into().unwrap()
+    }
+    #[test] fn mapped_wings_share_micro_lanes_without_reclassifying_legacy_fixtures() {
+        assert_ne!(MAPPED_WING_KIND, 0);
+        assert_ne!(MAPPED_WING_KIND, 1);
+        assert_ne!(MAPPED_WING_KIND, 2);
+        assert_eq!(micro_bank_kind(MAPPED_WING_KIND), 1);
+        assert_eq!([micro_bank_kind(0),micro_bank_kind(1),micro_bank_kind(2)], [0,1,2]);
     }
     #[test] fn wing_grade_lifts_midtones_but_retains_black_hue_and_headroom() {
         let src = [0.30, 0.12, 0.06];
