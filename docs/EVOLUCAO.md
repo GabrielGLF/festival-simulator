@@ -1656,3 +1656,36 @@ pesos durante cue protegido. Comparativo no WASM real
 usará mesmo programa (3), câmera (5), beat e estado para
 isolar as diferenças de paleta, mais preset manual e neutro
 como controles. Candidata ainda não publicada.
+
+### Resultado visual — 23/12, 01h25 BRT
+
+CI 51245205388 aprovado (14/14 testes do editor de caráter,
+todas as regressões de modelo, Chromium transporte/remoção,
+release WASM WebGPU/WebGL2). Artefato 17626473137 SHA256
+307c26ea437069e4d7b19300d16e088a961a6dffe7d7566a78e52b8e3600609a.
+QA 51245274088 **6/6 empregos aprovados, 12 PNGs reais**,
+identidade comparada com o mesmo anel (programa 3), cam5,
+GROOVE, beat100.15, 3 HUDs e 960×540 software. Todos os
+ZIPs verificados e imagens inspecionadas. Antes, os quatro
+estilos tinham verde dominante (52–58% dos pixels
+saturados/luminosos do interior do telão). Agora:
+hipnótica: 75,5% verde, magenta 17,5%; industrial: 56,8%
+azul e 34,6% vermelho; melódica: 46,9% violeta e 43,6%
+vermelho/pêssego; monumental: 92,6% laranja/âmbar. A
+medição usa ROI (315,232,645,329), HSV S>=0,55 e V>=0,34;
+confirma identidade naquele frame, não o reconhecimento
+real de gênero. Os frisos e feixes também mudam de cor.
+Preset manual 1/Tech House com caráter forçado e neutro
+mantiveram os tons da versão anterior visualmente; manual
+70,6% azul em ambas, neutro 56,9% verde em ambas. As
+pequenas diferenças de frames vêm de tempo de render,
+sem promessa de igualdade pixel a pixel. Não há novo
+objeto, nem mudança de posição do palco/telão. Sem
+Aftermovie, TikTok presente em todos. Artefatos:
+- hipnótica 17626790691, edd3cb300e04803a365b129439aa3da5f3aece4155bf51894579d475b5ea3733
+- industrial 17626588061, 1c2173d2fc994e624011711251f3f5fe0b95d3b3e5ce862ead830134f9d8095c
+- melódica 17625688042, 6302407d5eaf2f8e094dccb479c26164c03985ab1a3047af807715ca675a72b0
+- monumental 17627165006, ebf251c5d8a9dcdbe94364461d819125e817f0282f7d818ceabc893c3adb050c
+- manual 17625423461, 13451a9df104f567277aed9161d7d0dc57ac89e4e82c5826a2c4d5c054b24f13
+- neutro 17625148912, 2d7c1403ef5220c220fefd04ce13cd0eb922d37d0d835a7c29f6f09d90ad3c11
+Candidata ainda não publicada. RTX e VirtualDJ real pendentes.
