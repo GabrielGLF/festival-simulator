@@ -1,4 +1,4 @@
-name: Festival all 31 LED layouts (no deploy)
+name: Festival clear screen sightlines R50 (no deploy)
 on:
   push:
     branches: [qa/five-features-software]
@@ -13,20 +13,8 @@ jobs:
       fail-fast: false
       matrix:
         include:
-          - group: 00-03
-            programs: "0,1,2,3"
-          - group: 04-07
-            programs: "4,5,6,7"
-          - group: 08-11
-            programs: "8,9,10,11"
-          - group: 12-15
-            programs: "12,13,14,15"
-          - group: 16-19
-            programs: "16,17,18,19"
-          - group: 20-23
-            programs: "20,21,22,23"
-          - group: 24-27
-            programs: "24,25,26,27"
+          - group: 00-01
+            programs: "0,1"
           - group: 28-30
             programs: "28,29,30"
     steps:
@@ -35,8 +23,8 @@ jobs:
         env:
           GH_TOKEN: ${{ github.token }}
         run: |
-          gh run download 51251757617 --name festival-camera-editor-candidate --dir candidate
-          test "$(cat candidate/revision.txt)" = c9cc1ea1a11bb4a72a36a88438f289a7f0afcdac
+          gh run download 51258495149 --name festival-camera-editor-candidate --dir candidate
+          test "$(cat candidate/revision.txt)" = 699e0778471f0c203e76248ee141d922f8ee245e
       - name: Isolated Chrome dependencies
         run: |
           python3 -m venv "$RUNNER_TEMP/smoke-env"
@@ -48,11 +36,11 @@ jobs:
           source "$RUNNER_TEMP/smoke-env/bin/activate"
           browser="$(command -v google-chrome || command -v chromium)"
           test -n "$browser"
-          python3 tools/test_software_scene_smoke.py --site candidate --revision c9cc1ea1a11bb4a72a36a88438f289a7f0afcdac --executable "$browser" --backend webgl2 --camera 0 --state high --beat 100.15 --mature-updates 2 --programs "${{ matrix.programs }}" --screen-crop --continue-on-error --out evidence
+          python3 tools/test_software_scene_smoke.py --site candidate --revision 699e0778471f0c203e76248ee141d922f8ee245e --executable "$browser" --backend webgl2 --camera 0 --state high --beat 100.15 --mature-updates 2 --programs "${{ matrix.programs }}" --screen-crop --continue-on-error --out evidence
       - uses: actions/upload-artifact@v4
         if: always()
         with:
-          name: festival-screen-layout-${{ matrix.group }}
+          name: festival-r50-sightline-${{ matrix.group }}
           path: evidence/
           if-no-files-found: warn
           retention-days: 7
