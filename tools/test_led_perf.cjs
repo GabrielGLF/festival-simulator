@@ -188,14 +188,14 @@ async function stage(variant,{wide=false,program=null,cam=null,firework=null,age
 }
 
 
-function inject() {
+function inject(stepClock=false) {
  const start=performance.now();
  const bpm=128;
- let origin=4, stamp=0, activeId=0, events={}, count=0, last=0, micro=[];
+ let origin=4, stepBeat=4, stamp=0, activeId=0, events={}, count=0, last=0, micro=[];
  window.__signalInput={label:"search",state:"BREAKDOWN",id:0};
  function publish(){
   const now=performance.now(), ms=(now-start), input=window.__signalInput;
-  const beat=origin+ms*bpm/60000, phase=beat%1;
+  const beat=stepClock?stepBeat:origin+ms*bpm/60000, phase=beat%1;
   if(input.id && input.id!==activeId){
    activeId=input.id;stamp=Date.now()/1000-(input.stale?2:0);
    events[activeId]={seq:activeId,type:"drop_impact",beat:Math.floor(beat),timestamp:stamp};
@@ -231,12 +231,20 @@ function inject() {
    // Deliberate phase discontinuity as well as beat index jump, so
    // the renderer's real Bridge clock must reanchor.
    const target=Math.floor(obj.seek)+((window.__signalBeat%1+.47)%1);
-   origin=target-(performance.now()-start)*bpm/60000;
+   origin=target-(performance.now()-start)*bpm/60000;if(stepClock)stepBeat=target;
   }
   window.__signalInput={...obj,start:performance.now(),target:Number.isFinite(obj.forecast)?window.__signalBeat+obj.forecast:null};
-  publish(); return window.__signalInput;
+  if(!stepClock)publish(); return window.__signalInput;
  };
- window.__signalTimer=setInterval(publish,1000/30);
+ if(stepClock){
+  // Slow software rasterizers may take >4s/frame; real Bridge cue
+  // expiry is 2s and director resync rejects large clock jumps. For a
+  // *functional* software test only, emit a new simulated packet on
+  // each actual WASM consumer read. This makes each event fresh when
+  // it exists, not a replay of an old event. Do not use for FPS/latency.
+  const originalRead=window.__readFestivalSeq;
+  window.__readFestivalSeq=()=>{stepBeat+=.75;publish();return originalRead();};
+ }else window.__signalTimer=setInterval(publish,1000/30);
  publish();
 }
 function snapshot(w,name){
@@ -387,9 +395,13 @@ async function clean(){
   if(mode==="prod-soak"){
    // Exact production route, no QA shortcuts; unique impact each cycle.
    // Software is only a stability diagnostic, not a throughput benchmark.
-   A(soft && expectedNew && manifestPath,"soak requires revision-verified software artifact");
+   A(expectedNew && manifestPath,"soak requires revision-verified artifact");
+   const stepClock=argv.includes("--step-clock");
+   A(!stepClock||soft,"step clock is software functional QA only");
+   A(soft||(visible&&width===1920&&backend==="webgpu"),"real-time hardware soak requires visible native 1080p WebGPU");
    await stage("new",{production:true},async(w,audit)=>{
-    await ev(w,"("+inject+")()");
+    if(!soft)A(/RTX 5060/i.test(audit.hudAdapter||""),"real-time soak requires RTX 5060");
+    await ev(w,"("+inject+")("+stepClock+")");
     const states=[], memory=[], cycles=3;
     const baseSignal={controlMode:true,quality:"vdj+audio",hard:true,accents:true,
       control:{filter_active:true,filter_position:.86,loop_active:true,loop_beats:.25,effects_active:true,mix_overlap:.53}};
@@ -439,12 +451,12 @@ async function clean(){
      // musical beats. The accelerated CPU fixture can finish five phases
      // before that window expires. Give each new impact a separate phrase.
      const beat=await ev(w,"window.__signalBeat",false,60000);
-     await until(()=>ev(w,"window.__signalBeat >= "+(beat+16),false,60000),
-       90000,"separate 16-beat phrase "+i,200);
+     await until(()=>ev(w,"window.__signalBeat >= "+((beat+(stepClock?8:16))),false,60000),
+       150000,"separate musical phrase "+i,200);
      const after=await hudState();A.equal(after.drops,drops,"breakdown dwell invented a drop");
     }
-    const result={audit,cycles,states,memory,revisions,manifestChecked,
-        pass:"production-soak",notes:"Software WebGL2 scene integrity and diagnostic heap/DOM snapshots, not FPS or a GPU-memory leak guarantee."};
+    const result={audit,cycles,states,memory,revisions,manifestChecked,stepClock,
+        pass:"production-soak",notes:stepClock?"Software functional step-clock scene integrity; not real-time audio, FPS or leak guarantee.":"Real-time synthetic musical cycles; heap/DOM diagnostic, not live VirtualDJ or GPU-memory leak guarantee."};
     FS.writeFileSync(P.join(out,"soak-result.json"),JSON.stringify(result,null,2));
     console.log(JSON.stringify(result));
    });

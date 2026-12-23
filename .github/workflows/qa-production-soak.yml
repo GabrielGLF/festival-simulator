@@ -27,7 +27,7 @@ jobs:
         run: |
           browser="$(command -v google-chrome || command -v chromium)"
           test -n "$browser"
-          node tools/test_led_perf.cjs candidate --mode=prod-soak --software --backend=webgl2 --width=640 --chrome="$browser" --expected-new="$CANDIDATE_SHA" --manifest=tools/qa_release_manifest.json --out=evidence
+          node tools/test_led_perf.cjs candidate --mode=prod-soak --step-clock --software --backend=webgl2 --width=640 --chrome="$browser" --expected-new="$CANDIDATE_SHA" --manifest=tools/qa_release_manifest.json --out=evidence
       - uses: actions/upload-artifact@v4
         if: always()
         with:
