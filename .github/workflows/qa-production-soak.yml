@@ -1,0 +1,37 @@
+name: Exact festival candidate repeated musical transitions (no deploy)
+on:
+  push:
+    branches: [qa/production-soak-r58]
+permissions:
+  contents: read
+  actions: read
+env:
+  CANDIDATE_SHA: 420be1b4bd21875571e0978997c063923edbd6fe
+jobs:
+  soak:
+    runs-on: ubuntu-latest
+    timeout-minutes: 20
+    steps:
+      - uses: actions/checkout@v4
+      - uses: actions/setup-node@v4
+        with:
+          node-version: 22
+      - name: Restore exact compiled candidate
+        env:
+          GH_TOKEN: ${{ github.token }}
+        run: |
+          gh run download 51264537971 --name festival-camera-editor-candidate --dir candidate
+          test "$(cat candidate/revision.txt)" = "$CANDIDATE_SHA"
+          node candidate/qa/test_led_perf.cjs candidate --verify-only --expected-new="$CANDIDATE_SHA" --manifest=tools/qa_release_manifest.json
+      - name: Verify repeated phase transitions on normal route
+        run: |
+          browser="$(command -v google-chrome || command -v chromium)"
+          test -n "$browser"
+          node tools/test_led_perf.cjs candidate --mode=prod-soak --software --backend=webgl2 --width=640 --chrome="$browser" --expected-new="$CANDIDATE_SHA" --manifest=tools/qa_release_manifest.json --out=evidence
+      - uses: actions/upload-artifact@v4
+        if: always()
+        with:
+          name: festival-r58-production-soak
+          path: evidence/
+          if-no-files-found: warn
+          retention-days: 7

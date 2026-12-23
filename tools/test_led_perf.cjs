@@ -1,4 +1,4 @@
-// LED framing acceptance in isolated Chromium, Node 22+. Usage: node this.cjs NEW [STOCK] [--mode=all|fit|fit-all|sky|crowd|crowd-contrast|wristbands|dj|dj-control|beam|director|seek-camera|perf|prod-perf|prod-smoke] [--strict] [--visible] [--expected-new=SHA --expected-stock=SHA --manifest=FILE] [--seconds=20] [--out=DIR]
+// LED framing acceptance in isolated Chromium, Node 22+. Usage: node this.cjs NEW [STOCK] [--mode=all|fit|fit-all|sky|crowd|crowd-contrast|wristbands|dj|dj-control|beam|director|seek-camera|perf|prod-perf|prod-smoke|prod-soak] [--strict] [--visible] [--expected-new=SHA --expected-stock=SHA --manifest=FILE] [--seconds=20] [--out=DIR]
 "use strict";
 const A=require("node:assert/strict"),C=require("node:crypto"),FS=require("node:fs"),P=require("node:path"),OS=require("node:os");
 const {spawn}=require("node:child_process"),H=require("node:http"),{setTimeout:wait}=require("node:timers/promises");
@@ -41,7 +41,7 @@ if(argv.includes("--self-test")){
 const roots=argv.filter(s=>!s.startsWith("--")).map(p=>FS.realpathSync(P.resolve(p)));
 A(roots.length>0&&roots.length<=2,"Specify candidate directory and optional baseline directory");
 const mode=opt("mode","all"),seconds=Number(opt("seconds","20")),out=P.resolve(opt("out","festival-signal-qa"));
-A(["all","fit","fit-all","sky","crowd","crowd-contrast","wristbands","dj","dj-control","beam","director","seek-camera","perf","prod-perf","prod-smoke"].includes(mode));A(seconds>=10&&seconds<=90);
+A(["all","fit","fit-all","sky","crowd","crowd-contrast","wristbands","dj","dj-control","beam","director","seek-camera","perf","prod-perf","prod-smoke","prod-soak"].includes(mode));A(seconds>=10&&seconds<=90);
 const soft=argv.includes("--software"), strict=argv.includes("--strict"),visible=argv.includes("--visible");
 const backend=opt("backend","webgpu");
 A(["webgpu","webgl2"].includes(backend) && (backend==="webgpu"||soft&&!strict),"WebGL2 allowed only in software diagnostics");
@@ -382,6 +382,57 @@ async function clean(){
     evidence.hash=hash;
     FS.writeFileSync(P.join(out,"production-smoke.json"),JSON.stringify(evidence,null,2));
     console.log(JSON.stringify({pass:"production-smoke",audit,hash,revisions}));
+   });
+  }
+  if(mode==="prod-soak"){
+   // Exact production route, no QA shortcuts; unique impact each cycle.
+   // Software is only a stability diagnostic, not a throughput benchmark.
+   A(soft && expectedNew && manifestPath,"soak requires revision-verified software artifact");
+   await stage("new",{production:true},async(w,audit)=>{
+    await ev(w,"("+inject+")()");
+    const states=[], memory=[], cycles=3;
+    const baseSignal={controlMode:true,quality:"vdj+audio",hard:true,accents:true,
+      control:{filter_active:true,filter_position:.86,loop_active:true,loop_beats:.25,effects_active:true,mix_overlap:.53}};
+    const hudState=()=>ev(w,"window.__festivalLastHud",false,60000);
+    const waitState=async(state,dropExpected,label)=>{
+     return until(async()=>{
+      const h=await hudState();
+      return h?.state===state && h.source==="virtualdj" &&
+        h.audio_detail_live===true && h.drops===dropExpected ? h : null;
+     },120000,label,150);
+    };
+    const setPhase=async(label,state,ex,dropExpected)=>{
+     await ev(w,"setTestScene("+JSON.stringify({label,state,...baseSignal,...ex})+")",false,60000);
+     const h=await waitState(state,dropExpected,label);
+     states.push({label,state:h.state,drops:h.drops,camera:h.extra,
+       audio:h.audio_detail_live,control:h.control_detail_live});
+     // Unique HUD heartbeat after transition: not just a cached sample.
+     await ev(w,"window.__soakPrevHud=window.__festivalLastHud",false,60000);
+     await until(()=>ev(w,"window.__festivalLastHud!==window.__soakPrevHud",false,60000),90000,label+" next frame",200);
+     const end=await hudState();A.equal(end.drops,dropExpected,label+" repeated/false drop");A.equal(end.state,state);
+     FS.writeFileSync(P.join(out,"soak-progress.json"),JSON.stringify({audit,states,memory,revisions,manifestChecked},null,2));
+    };
+    const inspect=async(label)=>{
+     const heap=await w.call("Runtime.getHeapUsage",{},60000);
+     const dom=await w.call("Memory.getDOMCounters",{},60000);
+     memory.push({label,heap,dom});
+    };
+    await ev(w,"setTestScene("+JSON.stringify({label:"warmup",state:"GROOVE",...baseSignal,energy:68})+")",false,60000);
+    await until(()=>ev(w,"window.__festivalLastHud?.state==='GROOVE' && window.__festivalLastHud?.source==='virtualdj'",false,60000),120000,"initial musical state");
+    let drops=(await hudState()).drops;
+    await inspect("warmup");
+    for(let i=1;i<=cycles;i++){
+     await setPhase(i+"-groove","GROOVE",{energy:68,band:2,gap:74},drops);
+     await setPhase(i+"-false-forecast","BUILDUP",{energy:82,forecast:6,gap:43,band:1},drops);
+     await setPhase(i+"-confirmed","DROP",{energy:94,id:600+i,band:0,gap:83},++drops);
+     await setPhase(i+"-high","HIGH_ENERGY",{energy:85,band:2,gap:47},drops);
+     await setPhase(i+"-breakdown","BREAKDOWN",{energy:28,hard:false,accents:false,level:.18,control:null},drops);
+     await inspect("cycle-"+i);
+    }
+    const result={audit,cycles,states,memory,revisions,manifestChecked,
+        pass:"production-soak",notes:"Software WebGL2 scene integrity and diagnostic heap/DOM snapshots, not FPS or a GPU-memory leak guarantee."};
+    FS.writeFileSync(P.join(out,"soak-result.json"),JSON.stringify(result,null,2));
+    console.log(JSON.stringify(result));
    });
   }
   if(mode==="prod-perf"){
