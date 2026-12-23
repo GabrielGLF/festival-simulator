@@ -57,6 +57,19 @@ with sync_playwright() as playwright:
     ''')
     page.set_default_timeout(12000)
     page.goto(entry)
+    # Real browser module: four confirmed clips, including a visually
+    # distinct fourth. The export tests below still exercise MediaRecorder.
+    ranking = page.evaluate('''async () => {
+      const {keepMoment} = await import('/public/aftermovie_moments.mjs');
+      const m = (started,peak,shots) => ({started,kind:'pico',startEnergy:45,peak,shots:new Set(shots),drop:true});
+      return [
+        m(0,99,['frontal aberto','frontal monumental']),
+        m(16000,96,['frontal aberto','frontal monumental']),
+        m(32000,95,['frontal aberto','frontal monumental']),
+        m(110000,88,['close da cabine','pista de celulares'])
+      ].reduce(keepMoment,[]).map(c=>c.started);
+    }''')
+    assert ranking == [0,32000,110000], ranking
     page.evaluate('''() => {
       const canvas = document.querySelector('#bevy');
       document.querySelector("#loading")?.remove();

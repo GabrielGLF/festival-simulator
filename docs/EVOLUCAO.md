@@ -1250,3 +1250,41 @@ Novo cenário `--mode=seek-camera` com pacote Bridge sintético:
 escolhe ângulo manual e simula avanços/retrocessos de deck com
 salto de fase; verifica que o hold e a composição sobrevivem.
 Candidata #35 incorpora rodada 33; aguarda CI e RTX de ambas.
+
+## Rodada 34 — 22/12/2026, 22h45 BRT — aftermovie com montagem editorial mais variada
+
+**Motivação:** três drops com a mesma vista frontal não mostram o
+festival inteiro. Em vez de simplesmente ranquear os trechos por
+energia, combinar os momentos fortes com tomadas complementares.
+Referência: [Aftermovie oficial Tomorrowland Bélgica 2025](https://press.belgium.tomorrowland.com/relive-the-magic-of-tomorrowland-belgium-2025-with-the-official-aftermovie),
+que destaca narrativa, cinematografia e conexão com a plateia;
+[edição musical e múltiplos ângulos](https://blog.adobe.com/en/publish/2020/08/28/why-music-video-pros-choose-adobe-premiere-pro).
+
+**Mudanças:** seleção dos três melhores trechos com prioridade de
+drop genuíno e preservação do mais forte; combina qualidade original,
+diversidade de famílias de enquadramento (cabine, pista, hero,
+frontal, lateral, aérea, drones, FPV) e espaçamento suave ao longo
+do set. Câmeras esquerda/direita da mesma família contam como
+parecidas. Sem metadados não implica repetição. Entre quatro
+candidatos (três guardados e um novo), escolhe o conjunto com
+o maior número de drops confirmados e melhor valor editorial.
+Sem limite rígido de distância ou exclusão de um drop confirmado
+em favor de previsão. A exportação mantém ordem cronológica
+e 1080p com áudio quando configurado. Nenhum frame, gravação,
+blob persistente, passagem GPU nem cálculo contínuo adicional:
+ranking executa apenas ao fechar um trecho; armazenamento segue
+limitado a três momentos. Não altera câmera/show/Bridge.
+
+**Arquivos:** `public/aftermovie_moments.mjs`,
+`tests/aftermovie_moments.test.mjs`, `tests/test_aftermovie_browser.py`,
+`.github/workflows/candidate-camera-editor.yml`.
+**Testes locais:** 39 Node (4 novos), 118 modelos Rust, bootstrap
+de visibilidade, retenção Python e sintaxe QA. Cenário 4 drops:
+seleciona o mais forte, um frontal de momento separado e
+cabine/pista em vez de outra tomada frontal repetida. Teste
+com 120 trechos mantém armazenamento de três e confirmações;
+casos sem metadados e energia extrema também passam.
+CI passará pela classificação no Chromium real e captura/exportação
+sintética com vídeo 1920x1080 e áudio decodificado.
+Integrada na candidata #35; aguardando CI e teste RTX das rodadas
+32–33. Sem afirmação de captura VirtualDJ real nem publicação.

@@ -32,6 +32,25 @@ jobs:
           test -n "$browser"
           python3 tests/test_bridge_sse_browser.py --executable "$browser"
           python3 tests/test_bridge_http_browser.py --executable "$browser"
+      - name: Browser aftermovie editorial selection and capture
+        run: |
+          source "$RUNNER_TEMP/stream-env/bin/activate"
+          python3 -m pip install --only-binary=:all: av==19.1.0
+          browser="$(command -v google-chrome || command -v chromium)"
+          python3 tests/test_aftermovie_browser.py --executable "$browser" --output "$RUNNER_TEMP/aftermovie-editorial"
+          python3 - <<'PYQA'
+          import os, pathlib, av
+          file, = (pathlib.Path(os.environ["RUNNER_TEMP"]) / "aftermovie-editorial").glob("festival-aftermovie.*")
+          with av.open(str(file)) as media:
+              video = media.streams.video[0]
+              assert (video.width, video.height) == (1920, 1080)
+              assert len(media.streams.audio) >= 1
+              frames = sum(1 for f in media.decode(video=0))
+              assert frames > 30, frames
+          with av.open(str(file)) as media:
+              assert next(media.decode(audio=0)).samples > 0
+          print("Aftermovie editorial: 1920x1080, decoded audio, frames", frames)
+          PYQA
       - name: Build WebGL2 and patched WebGPU, identical to production
         run: |
           curl -fsSL https://github.com/wasm-bindgen/wasm-bindgen/releases/download/0.2.130/wasm-bindgen-0.2.130-x86_64-unknown-linux-musl.tar.gz | tar xz

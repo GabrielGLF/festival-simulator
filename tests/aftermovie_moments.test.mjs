@@ -69,3 +69,44 @@ test('capture rejects frozen HUD and a suspended tracking interval, but tolerate
     assert.equal(captureHudFresh(value, 1000, 920), false);
   }
 });
+
+test('after movie favors complementary families across the set over duplicate frontal drops', () => {
+  const m = (started, peak, shots, drop=true) => ({started, kind:'pico', startEnergy:45, peak, shots:new Set(shots), drop});
+  const result = [
+    m(0, 99, ['frontal monumental','frontal aberto']),
+    m(16000, 96, ['frontal aberto','frontal monumental']),
+    m(32000, 95, ['frontal aberto','frontal monumental']),
+    m(110000, 88, ['close da cabine','pista de celulares'])
+  ].reduce(keepMoment,[]);
+  assert.equal(result.length,3);
+  assert.ok(result.every(c=>c.drop));
+  assert.ok(result.some(c=>c.started===0)); // strongest never sacrificed
+  assert.ok(result.some(c=>c.started===110000));
+  assert.ok(result.some(c=>c.started===32000)); // spread over the set
+});
+
+test('variety never replaces a confirmed drop with a mere forecast and keeps bounded storage', () => {
+  const m = (started, drop, shots) => ({started,kind:'virada',startEnergy:25,peak:98,shots:new Set(shots),drop});
+  let selected = [];
+  for (let i=0;i<120;i++) {
+    const drop = i < 3 || i % 11 === 0;
+    const clip = m(i*18000,drop,drop ? ['frontal aberto'] : ['hero do palco','FPV','pista baixa','cabine']);
+    selected=keepMoment(selected,clip);
+    assert.ok(selected.length<=3);
+    if (i>=2) assert.ok(selected.every(c=>c.drop));
+  }
+});
+
+test('a missing camera label does not count as repeated footage; original score breaks ties', () => {
+  const m = (started, peak) => ({started,kind:'pico',startEnergy:0,peak,shots:new Set(),drop:true});
+  const selected=[m(0,100),m(60000,99),m(120000,98),m(180000,97)].reduce(keepMoment,[]);
+  assert.deepEqual(selected.map(c=>c.started),[0,60000,120000]);
+});
+
+test('drop priority holds even if a maximal non-drop score exceeds a weak confirmed drop', () => {
+  const clips = [0, 1, 2].map(i=>({started:i*60000,kind:'drop',startEnergy:0,peak:0,shots:new Set(),drop:true}));
+  clips.push({started:180000,kind:'virada',startEnergy:0,peak:100,shots:new Set(['a','b','c','d']),drop:false});
+  const result=clips.reduce(keepMoment,[]);
+  assert.equal(result.length,3);
+  assert.ok(result.every(c=>c.drop));
+});
