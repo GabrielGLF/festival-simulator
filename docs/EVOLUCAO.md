@@ -1273,3 +1273,34 @@ retenção das revisões com/sem a função antiga, demais testes Node e
 visibilidade. CI com Chromium real e renderer simulado verifica
 ausência de requisições, UI, captura e atalho, preservando HUD e
 TikTok demo. Sem alteração no código GPU; não é nova medição RTX.
+
+## Rodada 36 — 22/12/2026, 23h18 BRT — pulseiras LED sincronizadas
+
+**Pedido:** item 1 aprovado por Gabriel às 23h15 (itens aprovados
+1, 3, 4, 5, 6; sem Floating Sky). Referência: [PixMob no Amsterdam
+Music Festival](https://www.pixmob.com/projects/amsterdam-music-festival).
+A plateia participa da iluminação, sem confundir pulseiras com
+telefones ou adicionar pontos flutuantes.
+
+**Mudanças:** pulseiras aplicadas aos próprios punhos dos braços
+erguidos por UV e transformação idênticas às cartas de braços;
+apenas espectadores das coortes que permanecem presentes. Oito
+setores físicos, até 64 pulseiras por setor: máximo 512 pulseiras,
+4096 vértices, 2048 triângulos, oito malhas/materiais agrupados.
+Reutiliza célula ociosa do atlas existente; sem entidade ou luz
+por pessoa, nova textura ou passagem de render. Ondas frente-fundo,
+alternância lateral, percurso periférico em alta energia;
+cores do campo/acento atual, impacto branco apenas por envelope
+do drop confirmado. Hold restringe brilho, silêncio/retorno
+reseta, braços abaixados ocultam as pulseiras. Atualização de
+material limitada a 12,5 Hz. Telefones, RNG e colocação original
+intactos. Custo GPU adicional pequeno, mas não zero (8 batches);
+não publicar antes do comparativo RTX a 1080p nativo.
+
+**Arquivos:** `src/crowd.rs`, `src/crowd_wristbands.rs`,
+`tests/test_show_models.sh`.
+**Testes:** sete novos modelos (geometria no punho, orçamento,
+ondas espaciais, alternância, hold/drop confirmado, reset/cadência,
+braços abaixados/entradas inválidas), 125 modelos Rust no checkout
+isolado, 28 Node, 4 retenção, visibilidade. Sem Cargo Bevy local
+offline; CI WebGL2/WebGPU e validação visual/RTX pendentes.

@@ -4,6 +4,8 @@ mod tiktok_crowd;
 mod crowd_motion;
 #[path = "crowd_lighting.rs"]
 mod crowd_lighting;
+#[path = "crowd_wristbands.rs"]
+mod wristbands;
 
 use crowd_motion::{Cue, Floor, Passage, SECTORS, SHOULDER_Y};
 
@@ -54,6 +56,7 @@ struct CrowdState {
     phones: f32,
     floor: Floor,
     wash: crowd_lighting::WashState,
+    bands: wristbands::Bands,
 }
 impl Default for CrowdState {
     fn default() -> Self {
@@ -62,6 +65,7 @@ impl Default for CrowdState {
             phones: 0.0,
             floor: Floor::default(),
             wash: crowd_lighting::WashState::default(),
+            bands: wristbands::Bands::default(),
         }
     }
 }
@@ -76,6 +80,7 @@ struct CrowdMats {
     body: CutoutHandle,
     arms: Handle<StandardMaterial>,
     phones: Vec<Handle<StandardMaterial>>,
+    bands: [Handle<StandardMaterial>; PHASES],
     foreground: CutoutHandle,
     haze: Handle<StandardMaterial>,
     last: [f32; 12],
@@ -247,14 +252,10 @@ fn body_sdf(p: Vec2, variant: usize) -> f32 {
     d
 }
 fn arms_sdf(p: Vec2, variant: usize) -> f32 {
-    let (hl, hr) = match variant {
-        0 => (Vec2::new(0.16, 0.99), Vec2::new(0.84, 0.99)),
-        1 => (Vec2::new(0.20, 0.96), Vec2::new(0.74, 0.72)),
-        2 => (Vec2::new(0.30, 1.0), Vec2::new(0.70, 1.0)),
-        _ => (Vec2::new(0.14, 0.88), Vec2::new(0.86, 0.94)),
-    };
-    let mut d = seg_dist(p, Vec2::new(0.33, 0.76), hl) - 0.042;
-    d = d.min(seg_dist(p, Vec2::new(0.67, 0.76), hr) - 0.042);
+    let [(ls,lh),(rs,rh)] = wristbands::arm_segments(variant);
+    let (ls,hl,rs,hr) = (Vec2::from_array(ls),Vec2::from_array(lh),Vec2::from_array(rs),Vec2::from_array(rh));
+    let mut d = seg_dist(p, ls, hl) - 0.042;
+    d = d.min(seg_dist(p, rs, hr) - 0.042);
     d = d.min(ellipse(p, hl, Vec2::new(0.05, 0.06)));
     d = d.min(ellipse(p, hr, Vec2::new(0.05, 0.06)));
     d
@@ -309,6 +310,13 @@ fn atlas_image() -> Image {
                 let arm = (u - 0.5).abs() - r;
                 alpha = ((0.016 - arm) / 0.035).clamp(0.0, 1.0);
                 shade = 0.36 + 0.24 * v;
+            } else if col == 7 {
+                // Existing spare atlas tile: rounded LED diffuser with a
+                // narrow bezel. The band remains rectangular, not a flare.
+                let q = (p - Vec2::splat(0.5)).abs();
+                let d = (q - Vec2::new(0.37, 0.34)).max(Vec2::ZERO).length() - 0.095;
+                alpha = ((0.015 - d) / 0.03).clamp(0.0, 1.0);
+                shade = if q.x < 0.40 && q.y < 0.37 { 0.96 } else { 0.30 };
             }
             if eclipse && (row == 0 || col < 4 || col == 5) {
                 shade = (shade * 1.65 + 0.14).min(1.);
@@ -561,6 +569,19 @@ fn add_phone(
     );
 }
 
+/// Band UVs and the two original arm impostor planes use identical
+/// mappings. Both are transformed by the same raised-arm Chunk pose.
+fn add_wristband(batch: &mut Builder, center: Vec3, width: f32, height: f32,
+                 variant: usize, right: bool) {
+    let wrist = wristbands::wrist_quad(variant,right);
+    let y = |v:f32| height*(0.70+(v-0.70)*(0.46/0.30));
+    // No floating emitters: 3 mm separation prevents depth z-fighting.
+    let front = wrist.map(|[u,v]| center + Vec3::new((u-0.5)*width,y(v),0.023));
+    let side = wrist.map(|[u,v]| center + Vec3::new(0.023,y(v),(0.5-u)*width*0.60));
+    batch.quad(front,Vec3::Z,(7,1),[1.0;4]);
+    batch.quad(side,Vec3::X,(7,1),[1.0;4]);
+}
+
 fn spawn_crowd(
     mut commands: Commands,
     mut meshes: ResMut<Assets<Mesh>>,
@@ -602,6 +623,16 @@ fn spawn_crowd(
             })
         })
         .collect();
+    let bands_mats: [Handle<StandardMaterial>; PHASES] = std::array::from_fn(|_| {
+        materials.add(StandardMaterial {
+            base_color: Color::linear_rgba(0.,0.,0.,0.),
+            base_color_texture: Some(atlas.clone()),
+            alpha_mode: AlphaMode::Blend,
+            cull_mode: None,
+            unlit: true,
+            ..default()
+        })
+    });
     let fg_mat = CutoutHandle::new(
         &atlas,
         Color::srgb(0.38, 0.34, 0.39),
@@ -614,6 +645,9 @@ fn spawn_crowd(
         std::array::from_fn(|_| std::array::from_fn(|_| Vec::new()));
     let mut arms: Vec<Builder> = (0..PHASES).map(|_| Builder::default()).collect();
     let mut phones: Vec<Builder> = (0..PHONE_CHUNKS).map(|_| Builder::default()).collect();
+    let mut band_meshes: [Builder; PHASES] = std::array::from_fn(|_| Builder::default());
+    let mut band_counts = [0usize; PHASES];
+    let mut band_rng = Rng(0x5752_4953_544C_4544);
     let mut phone_rng = Rng(0x5048_4F4E_4553_2026);
     let mut phone_counts = [0usize; 3];
     let mut placed = 0usize;
@@ -695,6 +729,10 @@ fn spawn_crowd(
                     at,
                     [0.08, 0.70, 0.92, 1.0],
                 );
+                if band_rng.f32() < 0.66 && band_counts[phase] < wristbands::CAP_PER_SECTOR {
+                    add_wristband(&mut band_meshes[phase],c,w,h,av,band_rng.f32()<0.5);
+                    band_counts[phase] += 1;
+                }
             }
         }
         // Preserve the established location/arrival sequence in the primary
@@ -794,6 +832,19 @@ fn spawn_crowd(
             Mesh3d(meshes.add(b.finish())),
             MeshMaterial3d(arms_mat.clone()),
             Transform::default(),
+        ));
+    }
+    // A maximum of eight fixed meshes/materials for the entire audience.
+    // Never create one entity or update vertices for each LED bracelet.
+    info!("Audience wristbands by sector: {:?}", band_counts);
+    for (phase,b) in band_meshes.into_iter().enumerate() {
+        if b.pos.is_empty() {continue}
+        commands.spawn((
+            Chunk {phase,arrival:usize::MAX,kind:4},
+            Mesh3d(meshes.add(b.finish())),
+            MeshMaterial3d(bands_mats[phase].clone()),
+            Transform::default(),
+            Visibility::Hidden,
         ));
     }
     let mut fg: Vec<Builder> = (0..PHASES).map(|_| Builder::default()).collect();
@@ -905,6 +956,7 @@ fn spawn_crowd(
         body: body_mat,
         arms: arms_mat,
         phones: phones_mats,
+        bands: bands_mats,
         foreground: fg_mat,
         haze: haze_mat,
         last: [-1.0; 12],
@@ -965,6 +1017,25 @@ fn update_crowd(
         drop_edge: direction.drop_edge,
         reset: music.resuming_view,
     });
+    let band_moment = if passage==Passage::Quiet {
+        wristbands::Moment::Quiet
+    } else if direction.holding || music.silence_stage==1 {
+        wristbands::Moment::Hold
+    } else {
+        match passage {
+            Passage::Quiet=>wristbands::Moment::Quiet,
+            Passage::Breakdown=>wristbands::Moment::Breakdown,
+            Passage::Groove=>wristbands::Moment::Groove,
+            Passage::Build=>wristbands::Moment::Build,
+            Passage::High=>wristbands::Moment::High,
+            Passage::Drop=>wristbands::Moment::Drop,
+        }
+    };
+    let band_colors = state.bands.update(wristbands::Cue{
+        moment:band_moment,energy,beat:music.beat_total,
+        field:field.field,accent:field.accent,
+        response:movement.map(|p|p.response),reach:movement.map(|p|p.arms),reset:music.resuming_view,
+    },dt);
     let phones_target = if silence {
         0.68
     } else if !music.playing {
@@ -1073,6 +1144,15 @@ fn update_crowd(
                 }
             }
         }
+        for (phase,handle) in m.bands.iter().enumerate() {
+            let [r,g,b,a] = band_colors[phase];
+            let color = Color::linear_rgba(r,g,b,a);
+            if materials.get(handle).is_some_and(|old|rgba_changed(old.base_color,color)) {
+                if let Some(mat) = crate::material_stream::animated_uniform_extra_mut(&mut materials,handle) {
+                    mat.base_color = color;
+                }
+            }
+        }
         if changed(FG_RGB, &m.last) {
             m.foreground.set_tint(
                 Color::srgb(want[5], want[6], want[7]),
@@ -1107,8 +1187,8 @@ fn update_crowd(
                 let height = if chunk.arrival <= 1 { 1.0 } else { grow.max(0.01) };
                 tr.scale = Vec3::new(1.0, height, 1.0);
             }
-            1 => {
-                let next = if pose.arms <= 0.09 {
+            1 | 4 => {
+                let next = if pose.arms <= 0.09 || (chunk.kind==4 && (pose.arms<=0.12 || band_colors[chunk.phase][3]<=0.02)) {
                     Visibility::Hidden
                 } else {
                     Visibility::Inherited
