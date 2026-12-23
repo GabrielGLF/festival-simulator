@@ -1974,3 +1974,14 @@ Aumentado apenas o timeout de screenshot software e
 gravada auditoria/HUD antes da foto; novo retry isolado
 do baseline. Os limites strict de GPU permanecem intactos,
 com os arquivos verificados contra caminhos reais.
+
+### Reteste — 23/12, 02h29 BRT
+
+CI 51256414872 **PASS baseline**, manifesto 10/10 e PNG
+(JPEG do CDP) da rota normal, qa/crowd/flags vazios,
+640×360 CPU software, perfil scale1 e MSAA. Artefato
+17630292422 SHA256
+74d6658bf2e891c0bf6736a36ff021ca6350821e0d77b41ba198bc0fbeab98cb.
+Candidata 12/12 + captura já passou no CI 51255862266.
+Gate e manifesto preparados para executar no PC quando
+Gabriel voltar. Não há medição nova de FPS na RTX.
