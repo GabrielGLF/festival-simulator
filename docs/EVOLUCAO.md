@@ -1845,3 +1845,36 @@ drop_impact, incluindo 3 s de observação após retorno;
 780 consultas somente leitura. Novo CI exato e QA
 Chromium farão a mesma verificação. Não publicado;
 Windows, RTX e VirtualDJ reais ainda pendentes.
+
+### Resultado — 23/12, 02h07 BRT
+
+CI 51251757617 aprovado (seis regressões de handoff e
+controles, modelos Rust, testes reais Chromium de
+transporte/removal e builds WebGL2/WebGPU). Artefato
+17629710335 SHA256
+10eb7e5bd982426f0e5e59f4021dd068efdddd1be28b0f2b293d657798ed3f30.
+Comparado byte a byte com o site b0454f3 anterior: 12/12
+arquivos presentes, 11/11 idênticos inclusive ambos WASM,
+JS e assets; apenas revision.txt mudou. Nenhuma regressão
+gráfica devida a esta correção de Python.
+QA real 51251817234 **4/4 PASS**. Bridge 0.17.1 com
+mesma PCM e VDJ fake: transporte novamente 13/13 notas
+médias + 13/13 agudas, mínimo 47 ms, zero drops durante
+os trechos. Domínio PCM → espectro (PCM zero conflitante
+com VDJ alto e captura parada) → PCM: drop=false e lista
+de drop_impact vazia em cada fase, inclusive após 3 s de
+espera extra. WASM real recebeu cada fase; micro-laser=1
+nos médios e agudos, micro=0 em silêncio/sem captura,
+áudio live false ao expirar e true no retorno, contador
+de drops=0 em sete observações. Controles de deck e
+reconexão também passaram. ZIPs conferidos:
+- áudio-transporte 17628759399, 459cdc7d5acca63868051ecd378050f971cd34fd126c3f165f73219e4bcd4690
+- áudio-WASM 17629840131, f23373b7f3b01af09af0f0db94dec27ffbfeb1d8644e0b46e20156671dc420be
+- controle-transporte 17629186698, 907ee136f32309b5c4e866bcc66d73abedf5b1cee91ac8220ed2b5c2313e6e6c
+- controle-WASM 17629570479, 86c99531e2cd101e31965ae5db4e8673325039416f895827897cde2b8acd8406
+O PNG recuperado mostra palco e wave no telão em QA
+WebGL2 640×360 sem crowd. Correção comprovada no cenário
+que revelou o falso drop, sem suprimir os microataques
+ou o drop legítimo de mesma fonte nos testes. Não é uma
+promessa universal de zero falsos positivos nem medição
+no Windows/RTX ou VirtualDJ real. Candidata isolada.
