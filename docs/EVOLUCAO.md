@@ -2179,3 +2179,20 @@ privado do usuário. Nenhuma instalação no Windows,
 nenhum teste real de RTX/VirtualDJ, nenhum deploy.
 Os seis blocos do benchmark usam até 30 s cada
 (FPV limitado a 22 s), além da inicialização.
+
+## Rodada 54 — 23/12/2026, 04h45 BRT — índice de evolução e revisão de publicação
+
+Criado `docs/RESUMO-DE-ACEITE.md`: resumo dos cinco
+diferenciais, índice das 54 rodadas, mudanças disponíveis,
+candidatas e QA, incluindo as rodadas Aftermovie já
+superadas. Referências e critérios de aceite objetivos
+consolidados. Conferência automática do índice: cada
+rodada tem exatamente uma entrada, sem lacunas.
+
+Verificação independente do GitHub: main segue
+8ca2f7bc4e7ebfd33cb1404cb171a0ca4b82796e, PR35 candidata
+420be1b4bd21875571e0978997c063923edbd6fe. GitHub Pages
+HTML consultado às 04h45, aponta para a revisão main,
+SHA256 409c6e42b3d963cf55f6bac6b2a647293ef751d0b09ad113f671ef9ed04816a3
+igual ao baseline verificado, sem Aftermovie. Não
+foi alterado o renderer, Bridge, site ou PC do Gabriel.
