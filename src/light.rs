@@ -18,6 +18,8 @@ mod camera_flare;
 mod beam_sweep_clock;
 #[path = "beam_spectral.rs"]
 mod beam_spectral;
+#[path = "beam_dialogue.rs"]
+mod beam_dialogue;
 #[path = "firework_canvas.rs"]
 mod firework_canvas;
 #[path = "fireworks_render.rs"]
@@ -2271,6 +2273,19 @@ fn beams_and_lasers(
         music.resuming_view);
     let spread = spread * dj_pose.spread;
     let sweep_amp = sweep_amp * dj_pose.spread;
+    // Phrase-scale call and answer: preserved mirror-pair intensity budget;
+    // hero motifs/pyro, drops, controls during transitions and paused audio
+    // have precedence over this ordinary moving-head treatment.
+    let dialogue = beam_dialogue::Dialogue::at(
+        !tuning.skip_new_lighting && matches!(st, Show::Groove | Show::High)
+            && signature_motif.is_none() && !sky_active && !show.character_manual
+            && !show.direction.holding && !show.direction.drop_active && !show.direction.drop_edge
+            && !music.resuming_view && !music.impact_edge && music.playing && !music.silence
+            && music.silence_stage == 0 && impact < 0.10 && show.pre_drop < 0.20
+            && show.blackout < 0.05 && (dj_pose.spread-1.0).abs()<0.04
+            && dj_pose.accent<0.03 && dj_pose.loop_pulse<0.03 && dj_pose.mix<0.03,
+        show.direction.editorial_beat, kick_i, music.instruments.bass, show.snare_env, music.mid,
+    );
     let moving_wash_k = light_batch::moving_wash_gain(signature_motif);
     let beam_k = beam_k * master * (1.0 + impact) * moving_wash_k;
     let (field, accent) = field_colors(&show, &music, st);
@@ -2381,7 +2396,7 @@ fn beams_and_lasers(
             1.0
         };
         let k = beam_k * rig_k * gate * row_k * (0.78 + 0.30 * kick + 0.35 * kick_i)
-            * sky_light_balance::ray_gain(sky_focus, dir.y);
+            * sky_light_balance::ray_gain(sky_focus, dir.y) * dialogue.gain(u,beam.row);
         if beam.idx < 36 {
             beam_state[beam.idx] = (c, k, pos, dir, beam.row);
         }
