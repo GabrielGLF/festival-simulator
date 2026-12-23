@@ -2067,3 +2067,30 @@ tipos e micro-bancos preparado. Sem novas entidades,
 materiais ou passes. O compilador não está disponível
 neste ambiente; build e capturas ainda pendentes, para
 depois da comprovação visual da rodada 50. Não publicado.
+
+### Fechamento da rodada 50 — 23/12, 03h18 BRT
+
+CI 51258495149: testes e compilação de ambos os
+renderizadores com sucesso. Artefato 17632550393,
+SHA256 b8d232e5e7c0c5ec83515f24462ee6fff717839c9755d8b8ea0b018d01821e24
+conferido, revisão 699e0778471f0c203e76248ee141d922f8ee245e.
+12 arquivos: somente WASM de ambos os renderizadores,
+revisão e script QA atualizado mudaram em relação a
+c9cc1ea1. HTML, módulos TikTok e JS de ambos os
+renderizadores permaneceram idênticos.
+
+CI de captura 51263868075, 2/2 jobs e 5/5 programas
+(0, 1, 28, 29, 30) no palco real, mesma câmera frontal,
+beat100.15, HIGH, 960×540, WebGL2 software. Artefatos
+17633247892 e 17632249598, hashes conferidos.
+Inspeção do antes/depois: a dupla coluna desapareceu
+dos cinco temas e as antigas formas, moldura, torres,
+lasers e público permanecem. Novo teste
+`tools/compare_sightlines.py`: nos seis recortes
+fixos das barras no programa 28, assinatura de bronze
+passou de 490 para **zero pixels**; 6/6 livres.
+Controle negativo antes/antes falhou corretamente.
+O teste analisa uma assinatura localizada, não mede
+FPS; as cinco capturas foram também revisadas à vista.
+A correção 51 pode agora seguir para compilação. Não
+houve publicação nem medição na RTX/VirtualDJ reais.
