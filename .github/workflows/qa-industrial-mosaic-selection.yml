@@ -1,0 +1,25 @@
+name: R60 musical director selection acceptance (no deploy)
+on:
+  push:
+    branches: [qa/industrial-mosaic-r60-selection]
+permissions:
+  contents: read
+jobs:
+  director:
+    runs-on: ubuntu-latest
+    timeout-minutes: 8
+    steps:
+      - uses: actions/checkout@v4
+        with:
+          fetch-depth: 0
+      - uses: dtolnay/rust-toolchain@stable
+      - name: Exact source auto-selection and audio reaction
+        run: |
+          set -o pipefail
+          python3 tools/qa_led_layout_selection.py --revision 5860208c36d7cc2ff59e80cfc42b901b05588884 --out frames --bench 20 | tee director.log
+          grep -F 'PASS: mosaic director 300 style/family/slot cases; 6 intended picks; hold, signal response, confirmed drop.' director.log
+      - uses: actions/upload-artifact@v4
+        with:
+          name: r60-v2-director
+          path: director.log
+          retention-days: 7
