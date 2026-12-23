@@ -1037,3 +1037,37 @@ preservados integralmente (86.043.760 bytes). Tamanho combinado
 estimado ~172 MB, bem abaixo do limite de 1 GB. CI isolado inclui
 download e retenção real com token de leitura, mais os dois builds
 e testes de regressão. Ainda não publicada.
+
+## Rodada 30 — 22/12/2026, 20h45 BRT — recuperação do WebGPU após falha temporária
+
+**Motivação:** em testes anteriores a RTX manteve 60 FPS com WebGPU e
+o caminho WebGL2 não produziu uma medição válida. O fallback de
+emergência deixava a chave de sessão `festivalWebgpuFailed=1`
+indefinidamente, inclusive depois de F5 ou atualização do festival.
+A rejeição assíncrona de `init()` também virava rejeição sem tratamento,
+e a verificação HEAD do módulo tinha espera ilimitada. Recuperar o
+renderer rápido é importante para não confundir uma falha de inicialização
+com uma regressão do show. Referências: [sessionStorage](https://developer.mozilla.org/en-US/docs/Web/API/Window/sessionStorage) e [AbortController](https://developer.mozilla.org/en-US/docs/Web/API/AbortController) (MDN).
+
+**Mudanças:** fallback automático continua uma única vez e preserva
+canvas/URL, mas a preferência por WebGL2 tem validade de 120 segundos
+e corresponde à revisão exata do módulo; na próxima navegação depois
+do prazo, ou ao carregar outra revisão, a sonda volta a tentar WebGPU.
+Não há recarga periódica nem troca automática de volta durante o set.
+Suporta armazenamento de sessão bloqueado com marcador transitório de
+navegação, removido após consumo, evitando loop infinito. Falhas
+simultâneas não pedem múltiplos reloads. Rejeição assíncrona anterior ao
+primeiro HUD aciona a recuperação ou mostra erro claro em modo forçado.
+HEAD abortável em 2,5 s para escapar de download travado; não registra
+falha de GPU nesse caso. Backend forçado para QA permanece forçado.
+
+**Arquivos:** `index.html`, `tests/backend_recovery.test.mjs`,
+`tests/test_backend_recovery_browser.py`,
+`.github/workflows/candidate-gpu-recovery.yml`.
+**Testes locais:** 35 Node (3 novos: TTL, revisão, valores inválidos,
+armazenamento bloqueado), bootstrap visibilidade e sintaxe Python
+aprovados. Cenário Chromium com módulos sintéticos verifica falha
+assíncrona, recuperação, TTL, troca de revisão, storage bloqueado, HEAD
+travado e modo forçado. Não altera códigos Rust, materiais, show,
+drawcalls, AA, resolução ou custo por frame. Não testado com falha
+real de GPU/VirtualDJ. Candidata isolada aguardando CI.
