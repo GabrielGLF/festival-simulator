@@ -46,7 +46,7 @@ const soft=argv.includes("--software"), strict=argv.includes("--strict"),visible
 const backend=opt("backend","webgpu");
 A(["webgpu","webgl2"].includes(backend) && (backend==="webgpu"||soft&&!strict),"WebGL2 allowed only in software diagnostics");
 const width=Number(opt("width","1920")),height=Math.round(width*9/16);
-A(Number.isInteger(width)&&width>=640&&width<=3840);
+A(Number.isInteger(width)&&width>=480&&width<=3840);
 A(!strict||(!soft&&width===1920&&backend==="webgpu"&&mode==="prod-perf"&&roots.length===2),
  "Strict gate requires prod-perf, exact baseline + candidate, native 1080p hardware WebGPU. QA modes disable MSAA and reduce crowd.");
 const expectedNew=opt("expected-new",""),expectedStock=opt("expected-stock","");
@@ -679,15 +679,16 @@ async function clean(){
      await ev(w,"("+inject+")(true)",false,60000);
      await ev(w,"setTestScene("+JSON.stringify({label:"churn",state:"GROOVE",controlMode:true,quality:"vdj+audio",trackChurn:true,energy:68,hard:false,accents:false})+")",false,60000);
      const timeline=[];let last="";
-     const started=Date.now(); let info;
+     const started=Date.now(); let info, saved=0;
      await until(async()=>{
       info=await ev(w,"({beat:window.__signalBeat,extra:window.__festivalLastHud?.extra,state:window.__festivalLastHud?.state,source:window.__festivalLastHud?.source})",false,60000);
       const match=info.extra?.match(/câmera diretor:\s*([^·|\n]+)/i);
       const name=match?.[1]?.trim()||"";
       if(name&&name!==last){timeline.push({name,beat:info.beat,state:info.state});last=name;}
-      if(timeline.length%4===0) FS.writeFileSync(P.join(out,"timeline-progress.json"),JSON.stringify({timeline,info,audit},null,2));
-      return info.beat>=180;
-     },600000,"180 simulated beats with track metadata churn",350);
+      if(Date.now()-saved>10000){saved=Date.now();FS.writeFileSync(P.join(out,"timeline-progress.json"),JSON.stringify({timeline,info,audit},null,2));}
+      // Terminate after two completed real inserts and eight cuts, not surplus arbitrary beats.
+      return audit.cameraLogs.length>=8 && audit.cameraLogs.slice(0,-1).filter(m=>m.includes("booth=true")).length>=2;
+     },900000,"two completed DJ inserts with metadata churn",350);
      const traces=audit.cameraLogs.map(line=>{
       const m=line.match(/Camera edit shot=(\d+) at=([\d.-]+) duration=([\d.-]+) overview=(true|false) booth=(true|false)/);
       return m?{shot:+m[1],beat:+m[2],duration:+m[3],overview:m[4]==="true",booth:m[5]==="true"}:null;
@@ -697,7 +698,7 @@ async function clean(){
      FS.writeFileSync(P.join(out,"camera-direction.json"),JSON.stringify(evidence,null,2));
      A(timeline.length>=4 && new Set(timeline.map(x=>x.name)).size>=3,"Insufficient actual varied shots");
      if(variant==="new"){
-      A(completed.length>=1,"Expected at least one completed DJ insert");
+      A(completed.length>=2,"Expected two completed DJ inserts");
       A(evidence.completed.every(x=>x.duration<=10.6 && x.nextOverview),"DJ insert must return to overview within 10 beats (+ one step)");
       A(inserts.every((x,i)=>i===0||x.beat-inserts[i-1].beat>=47.9),"DJ inserts too frequent");
       A(traces.filter(x=>x.overview).length>=Math.floor(traces.length/2),"Overview must dominate ordinary cuts");

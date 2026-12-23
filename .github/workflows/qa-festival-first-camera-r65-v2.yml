@@ -1,0 +1,40 @@
+name: R65 focused festival-first director acceptance (no deploy)
+on:
+  push:
+    branches: [qa/festival-first-camera-r65-v2]
+permissions:
+  contents: read
+  actions: read
+jobs:
+  qa:
+    runs-on: ubuntu-latest
+    timeout-minutes: 23
+    strategy:
+      fail-fast: false
+      matrix:
+        variant: [new]
+    steps:
+      - uses: actions/checkout@v4
+      - uses: actions/setup-node@v4
+        with:
+          node-version: '22'
+      - name: Restore exact builds
+        env:
+          GH_TOKEN: ${{ github.token }}
+        run: |
+          gh run watch 51449441419 --exit-status
+          gh run download 51449441419 --name festival-festival-first-camera-r65 --dir candidate
+          gh run download 51264537971 --name festival-camera-editor-candidate --dir baseline
+          test "$(cat candidate/revision.txt)" = "5a5961fefa5b8d0f34d13d2855ce5a8d0e4abcae"
+          test "$(cat baseline/revision.txt)" = "420be1b4bd21875571e0978997c063923edbd6fe"
+      - name: Render actual camera cuts with synthetic track changes
+        run: |
+          browser="$(command -v google-chrome || command -v chromium)"
+          test -n "$browser"
+          node tools/test_camera_overview_r65.cjs candidate baseline --expected-new=5a5961fefa5b8d0f34d13d2855ce5a8d0e4abcae --expected-stock=420be1b4bd21875571e0978997c063923edbd6fe --mode=director --variant=${{ matrix.variant }} --software --backend=webgl2 --width=480 --chrome="$browser" --out=evidence
+      - uses: actions/upload-artifact@v4
+        if: always()
+        with:
+          name: r65-v2-director-${{ matrix.variant }}
+          path: evidence/
+          retention-days: 7
