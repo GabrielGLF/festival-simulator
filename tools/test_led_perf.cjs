@@ -1,16 +1,68 @@
-// LED framing acceptance in isolated Chromium, Node 22+. Usage: node this.cjs NEW [STOCK] [--mode=all|fit|sky|crowd|crowd-contrast|wristbands|dj|dj-control|beam|director|seek-camera|perf] [--strict] [--seconds=20] [--out=DIR]
+// LED framing acceptance in isolated Chromium, Node 22+. Usage: node this.cjs NEW [STOCK] [--mode=all|fit|fit-all|sky|crowd|crowd-contrast|wristbands|dj|dj-control|beam|director|seek-camera|perf|prod-perf|prod-smoke] [--strict] [--visible] [--expected-new=SHA --expected-stock=SHA] [--seconds=20] [--out=DIR]
 "use strict";
 const A=require("node:assert/strict"),C=require("node:crypto"),FS=require("node:fs"),P=require("node:path"),OS=require("node:os");
 const {spawn}=require("node:child_process"),H=require("node:http"),{setTimeout:wait}=require("node:timers/promises");
 const argv=process.argv.slice(2), opt=(n,d)=>argv.find(a=>a.startsWith("--"+n+"="))?.slice(n.length+3)||d;
+// Pure helpers: self-test does not open Chrome or touch a GPU.
+function frameStats(values) {
+ const x=values.filter(v=>Number.isFinite(v)&&v>0), n=x.length;
+ if(!n)return {frames:0,ms:0,fps:0,p95:null,p99:null,over50:0};
+ const sorted=[...x].sort((a,b)=>a-b),sum=x.reduce((a,b)=>a+b,0);
+ return {frames:n,ms:sum,fps:n*1000/sum,p95:sorted[Math.min(n-1,Math.floor(n*.95))],
+   p99:sorted[Math.min(n-1,Math.floor(n*.99))],over50:x.filter(v=>v>50.1).length};
+}
+function prodGate(s) {
+ const bad=[], f=s.raf, h=s.engine;
+ if(f.fps<58)bad.push("rAF FPS below 58");
+ if(f.p95===null||f.p95>20)bad.push("rAF p95 above 20 ms");
+ if(f.over50>Math.max(1,Math.floor(f.ms/20000)))bad.push("too many >50 ms frames");
+ if(h.frames<Math.max(10,Math.floor(f.ms/1000*8)))bad.push("insufficient distinct engine HUD samples");
+ if(h.fps<55||h.p95===null||h.p95>22)bad.push("engine frame rate/p95 below gate");
+ if(["groove","build","drop","high","breakdown"].some(k=>!s.phases?.[k]))bad.push("missing phase statistics");
+ for(const [label,v] of Object.entries(s.phases||{})){
+  if(v.frames<60||v.fps<58||v.p95===null||v.p95>20)bad.push("phase "+label+" failed");
+ }
+ if(!s.confirmedDrop)bad.push("confirmed drop never observed");
+ if(["GROOVE","BUILDUP","DROP","HIGH_ENERGY","BREAKDOWN"].some(x=>!s.states.includes(x)))bad.push("missing workload state");
+ return bad;
+}
+if(argv.includes("--self-test")){
+ const x=Array(1200).fill(1000/60),h=Array(400).fill(1000/60);
+ const good={raf:frameStats(x),engine:frameStats(h),phases:Object.fromEntries(["groove","build","drop","high","breakdown"].map(k=>[k,frameStats(x.slice(0,240))])),
+  confirmedDrop:true,states:["GROOVE","BUILDUP","DROP","HIGH_ENERGY","BREAKDOWN"]};
+ A.deepEqual(prodGate(good),[]);
+ A(prodGate({...good,engine:frameStats(Array(400).fill(31))}).some(x=>x.includes("engine")));
+ A(prodGate({...good,raf:frameStats(Array(600).fill(33))}).some(x=>x.includes("rAF FPS")));
+ A(prodGate({...good,phases:{...good.phases,drop:frameStats(Array(100).fill(25))}}).some(x=>x.includes("phase drop")));
+ A(prodGate({...good,confirmedDrop:false}).includes("confirmed drop never observed"));
+ A(prodGate({...good,engine:frameStats([])}).some(x=>x.includes("insufficient")));
+ console.log("PASS production performance gate self-test (6 cases)");process.exit(0);
+}
 const roots=argv.filter(s=>!s.startsWith("--")).map(p=>FS.realpathSync(P.resolve(p)));
 A(roots.length>0&&roots.length<=2,"Specify candidate directory and optional baseline directory");
 const mode=opt("mode","all"),seconds=Number(opt("seconds","20")),out=P.resolve(opt("out","festival-signal-qa"));
-A(["all","fit","sky","crowd","crowd-contrast","wristbands","dj","dj-control","beam","director","seek-camera","perf"].includes(mode));A(seconds>=10&&seconds<=90);
-const soft=argv.includes("--software"), strict=argv.includes("--strict");
+A(["all","fit","fit-all","sky","crowd","crowd-contrast","wristbands","dj","dj-control","beam","director","seek-camera","perf","prod-perf","prod-smoke"].includes(mode));A(seconds>=10&&seconds<=90);
+const soft=argv.includes("--software"), strict=argv.includes("--strict"),visible=argv.includes("--visible");
+const backend=opt("backend","webgpu");
+A(["webgpu","webgl2"].includes(backend) && (backend==="webgpu"||soft&&!strict),"WebGL2 allowed only in software diagnostics");
 const width=Number(opt("width","1920")),height=Math.round(width*9/16);
 A(Number.isInteger(width)&&width>=640&&width<=3840);
-A(!strict||(!soft&&width===1920&&(mode==="all"||mode==="perf")),"Strict gate requires native 1080p hardware WebGPU and a performance run");
+A(!strict||(!soft&&width===1920&&backend==="webgpu"&&mode==="prod-perf"&&roots.length===2),
+ "Strict gate requires prod-perf, exact baseline + candidate, native 1080p hardware WebGPU. QA modes disable MSAA and reduce crowd.");
+const expectedNew=opt("expected-new",""),expectedStock=opt("expected-stock","");
+function verifyRevision(root,expected,label) {
+ if(!expected)return null;
+ A(/^[0-9a-f]{40}$/.test(expected),label+" expected SHA must be complete");
+ const rev=P.join(root,"revision.txt"),html=FS.readFileSync(P.join(root,"index.html"),"utf8");
+ if(FS.existsSync(rev))A.equal(FS.readFileSync(rev,"utf8").trim(),expected,label+" revision mismatch");
+ else{
+  A(html.includes("./"+expected+"/show3d_webgpu.js"),label+" Pages index revision mismatch");
+  A(FS.existsSync(P.join(root,expected,"show3d_webgpu_bg.wasm")),label+" revision asset missing");
+ }
+ return expected;
+}
+if(strict)A(expectedNew&&expectedStock,"Strict gate requires --expected-new and --expected-stock.");
+const revisions={new:verifyRevision(roots[0],expectedNew,"candidate"),stock:roots[1]?verifyRevision(roots[1],expectedStock,"baseline"):null};
 const chrome=opt("chrome",process.env.FESTIVAL_CHROME||["C:\\Program Files\\Google\\Chrome\\Application\\chrome.exe","C:\\Program Files (x86)\\Google\\Chrome\\Application\\chrome.exe","/usr/bin/chromium","/usr/bin/google-chrome"].find(FS.existsSync));
 A(chrome,"Use --chrome=PATH"); roots.forEach(p=>A(FS.existsSync(P.join(p,"index.html")))); FS.mkdirSync(out,{recursive:true});
 const tmp=FS.realpathSync(OS.tmpdir()),prefix="festival-signal-qa-",profile=FS.mkdtempSync(P.join(tmp,prefix));
@@ -55,9 +107,9 @@ async function ev(ws,expression,awaitPromise=false,timeout=15000){
 let processChrome,browser,debug,base;
 async function begin(){
  await new Promise(r=>server.listen(0,"127.0.0.1",r));base="http://127.0.0.1:"+server.address().port;
- const flags=["--headless=new","--window-size="+width+","+height,"--force-device-scale-factor=1","--remote-debugging-port=0","--user-data-dir="+profile,
+ const flags=[...(visible?["--new-window"]:["--headless=new"]),"--window-size="+width+","+height,"--force-device-scale-factor=1","--remote-debugging-port=0","--user-data-dir="+profile,
   "--no-first-run","--disable-default-apps","--disable-extensions","--disable-background-networking","--no-default-browser-check","--disable-background-timer-throttling","--disable-renderer-backgrounding","--mute-audio"];
- flags.push(...(soft?["--enable-unsafe-webgpu","--enable-unsafe-swiftshader","--use-angle=swiftshader","--enable-features=Vulkan","--disable-vulkan-surface"]:["--enable-gpu","--disable-software-rasterizer"]));
+ flags.push(...(soft?(backend==="webgpu"?["--enable-unsafe-webgpu","--enable-unsafe-swiftshader","--use-angle=swiftshader","--enable-features=Vulkan","--disable-vulkan-surface"]:["--enable-unsafe-swiftshader","--use-angle=swiftshader"]):["--enable-gpu","--disable-software-rasterizer"]));
  if(process.platform==="linux")flags.push("--no-sandbox","--disable-dev-shm-usage");
  processChrome=spawn(chrome,[...flags,"about:blank"],{windowsHide:true,stdio:"ignore"});let error;
  processChrome.on("error",e=>{error=e;});
@@ -67,15 +119,15 @@ async function begin(){
  },20000,"private Chromium debugger");
  const info=await(await fetch(debug+"/json/version")).json();browser=await cdp(info.webSocketDebuggerUrl);
  const system=await browser.call("SystemInfo.getInfo");
- console.log(JSON.stringify({chrome:info.Browser,gpu:system.gpu.devices[0],server:base}));
+ console.log(JSON.stringify({chrome:info.Browser,gpu:system.gpu.devices[0],server:base,revisions,visible,backend}));
 }
-async function stage(variant,{wide=false,program=null,cam=null,firework=null,age=2.2,state=null,beat=4.35,vocal=null,director=false}={},run){
+async function stage(variant,{wide=false,program=null,cam=null,firework=null,age=2.2,state=null,beat=4.35,vocal=null,director=false,production=false}={},run){
  const {targetId}=await browser.call("Target.createTarget",{url:"about:blank"});
  const tab=await until(async()=>(await(await fetch(debug+"/json/list")).json()).find(x=>x.id===targetId),10000,"test tab");
- const w=await cdp(tab.webSocketDebuggerUrl),errors=[];
+ const w=await cdp(tab.webSocketDebuggerUrl),errors=[],wristbandLogs=[];
  try {
   w.on("Runtime.exceptionThrown",e=>errors.push(e.exceptionDetails.exception?.description||e.exceptionDetails.text));
-  w.on("Runtime.consoleAPICalled",e=>{const m=e.args.map(a=>a.description||a.value).join(" ");if(e.type==="error"&&/panicked|device lost|render pipeline|uncaught|validation error/i.test(m))errors.push(m);});
+  w.on("Runtime.consoleAPICalled",e=>{const m=e.args.map(a=>a.description||a.value).join(" ");if(e.type==="error"&&/panicked|device lost|render pipeline|uncaught|validation error/i.test(m))errors.push(m);if(m.includes("Audience wristbands by sector"))wristbandLogs.push(m);});
   await w.call("Runtime.enable");await w.call("Page.enable");await w.call("Network.enable");
   await w.call("Network.setBlockedURLs",{urls:["http://127.0.0.1:5001/*","http://localhost:5001/*","ws://*","wss://*","https://*"]});
   await w.call("Page.addScriptToEvaluateOnNewDocument",{source:"localStorage.setItem('festivalHudHidden','1');"});
@@ -88,12 +140,21 @@ async function stage(variant,{wide=false,program=null,cam=null,firework=null,age
   if(firework!==null)qa.push("firework="+firework,"firework-age="+age);
   if(vocal!==null)qa.push("vocal="+vocal);
   if(cam!==null||wide)qa.push("cam="+(cam??5));
-  const url=base+"/"+variant+"/?backend=webgpu&qa="+qa.join(",");
+  const url=base+"/"+variant+"/?backend="+backend+(production?"":"&qa="+qa.join(","));
+  if(production)A(!fixtureState && program===null && cam===null && !wide && !director,"Production workload must not force QA parameters");
   const nav=await w.call("Page.navigate",{url});A(!nav.errorText,nav.errorText);
-  await until(()=>ev(w,"window.__festivalLastHud && document.getElementById('loading')===null"),140000,variant+" first HUD");
-  const audit=await ev(w,"(async()=>{const c=document.querySelector('#bevy'),a=await navigator.gpu.requestAdapter({powerPreference:'high-performance'}),i=a?.info;return {backend:window.__festivalBackend,vendor:i?.vendor,architecture:i?.architecture,fallback:i?.isFallbackAdapter??a?.isFallbackAdapter,canvas:[c?.width,c?.height],wasm:performance.getEntriesByType('resource').find(x=>x.name.endsWith('_bg.wasm'))?.name}})()",true);
-  A.equal(audit.backend,"webgpu",JSON.stringify(audit));A.deepEqual(audit.canvas,[width,height]);A(audit.wasm?.includes("show3d_webgpu_bg.wasm"));
+  await until(()=>ev(w,"window.__festivalLastHud && document.getElementById('loading')===null",false,soft?60000:15000),180000,variant+" first HUD");
+  const audit=await ev(w,"(async()=>{const c=document.querySelector('#bevy'),a=window.__festivalBackend==='webgpu'?await navigator.gpu?.requestAdapter({powerPreference:'high-performance'}):null,i=a?.info;return {backend:window.__festivalBackend,vendor:i?.vendor,architecture:i?.architecture,fallback:i?.isFallbackAdapter??a?.isFallbackAdapter,canvas:[c?.width,c?.height],wasm:performance.getEntriesByType('resource').find(x=>x.name.endsWith('_bg.wasm'))?.name,hudAdapter:window.__festivalLastHud?.adapter,qa:window.__festivalQa,crowd:window.__festivalCrowdMode,profile:window.__festivalProfile,flags:window.__festivalRenderFlags?.()}})()",true,soft?60000:15000);
+  audit.wristbandLogs=wristbandLogs;
+  A.equal(audit.backend,backend,JSON.stringify(audit));A.deepEqual(audit.canvas,[width,height]);
+  A(audit.wasm?.includes(backend==="webgpu"?"show3d_webgpu_bg.wasm":"show3d_bg.wasm"));
   if(!soft){A.equal(audit.vendor,"nvidia");A.notEqual(audit.fallback,true);}
+  if(production){
+   A.equal(audit.qa,"","Production must not use qa=1");A.equal(audit.crowd,"","Production crowd must be full");
+   A.equal(audit.profile?.scale,1);A.equal(audit.profile?.aa,"msaa");A.deepEqual(audit.profile?.isolate,[]);A.equal(audit.flags,"");
+   if(strict)A(/NVIDIA|GeForce/i.test(audit.hudAdapter||"") && (audit.hudAdapter||"").toLowerCase().includes(opt("expected-gpu","RTX 5060").toLowerCase()),
+      "The actual Bevy adapter (not just a secondary WebGPU probe) must be the expected GPU: "+JSON.stringify(audit));
+  }
   if(fixtureState) A.equal(await ev(w,"window.__festivalLastHud.state"),fixtureState.toUpperCase());
   await run(w,audit);
   A.deepEqual(errors,[],"Runtime errors in "+variant);
@@ -121,7 +182,7 @@ function inject() {
   const silence=input.silence===true, hard=input.hard===true;
   const forecast=Number.isFinite(input.target)?Math.max(0,input.target-beat):null;
   const packet={
-   timestamp:Date.now()/1000,protocol_version:3,signal_quality:"LIVE",source:input.controlMode?"virtualdj":"VirtualDJ",bridge_version:input.controlMode?"0.17.0":"0.16.0",
+   timestamp:Date.now()/1000,protocol_version:3,signal_quality:input.quality??"LIVE",source:input.controlMode?"virtualdj":"VirtualDJ",bridge_version:input.controlMode?"0.17.1":"0.16.0",
    ...(input.controlMode?{deck:1,control_detail:input.control?{deck:1,sample_age_ms:15,...input.control}:null}:{}),
    bpm,beat_phase:phase,beat_number:Math.floor(beat),playing:!input.paused,silence,silence_stage:silence?2:0,
    musical_state:input.state, drop_detected:input.state==="DROP",drop_armed:forecast!==null,
@@ -129,7 +190,7 @@ function inject() {
    last_transition: input.id ? {from:"BUILDUP",to:"DROP",reason:input.reason||"impacto multi-sinal",beat: Math.floor(beat)}:null,
    beats_to_drop:forecast,next_drop_beat:forecast===null?null:input.target,
    low_energy: hard ? .72 : .12, mid_energy:.38,high_energy:.53,overall_energy:hard?.78:.50,
-   festival_energy:input.state==="DROP" ? 91 : input.state==="BUILDUP" ? 70 : 39,
+   festival_energy:input.energy??(input.state==="DROP" ? 91 : input.state==="BUILDUP" ? 70 : 39),
    event_seq:activeId,events:input.id&&events[input.id]?[events[input.id]]:[],
    instruments:{kick:hard && phase<.16 ? .91 : .09, bass:hard?.71:.08,snare:0,hat:0,vocal:input.state==="BREAKDOWN"?.66:0},
    audio_detail:{bands:[.17,.19,.24,.44,.46,.63,.58,.51],wave:Array(16).fill(.22),transients:Array(8).fill(input.attack??0),level:input.level??.2,
@@ -153,7 +214,7 @@ function inject() {
  publish();
 }
 function snapshot(w,name){
- return w.call("Page.captureScreenshot",{format:"jpeg",quality:92,fromSurface:true,captureBeyondViewport:false},15000).then(r=>{
+ return w.call("Page.captureScreenshot",{format:"jpeg",quality:92,fromSurface:true,captureBeyondViewport:false},soft?60000:15000).then(r=>{
   const bytes=Buffer.from(r.data,"base64");
   FS.writeFileSync(P.join(out,name+".jpg"),bytes);
   return C.createHash("sha256").update(bytes).digest("hex");
@@ -183,6 +244,85 @@ async function perf(w,audit,fpv,label){
  console.log(JSON.stringify(stats));
  return stats;
 }
+async function key(w,letter){
+ const code="Key"+letter.toUpperCase(),n=letter.toUpperCase().charCodeAt(0);
+ await w.call("Input.dispatchKeyEvent",{type:"keyDown",key:letter,code,windowsVirtualKeyCode:n});
+ await wait(45);
+ await w.call("Input.dispatchKeyEvent",{type:"keyUp",key:letter,code,windowsVirtualKeyCode:n});
+}
+async function manualShot(w,name){
+ let extra=await ev(w,"window.__festivalLastHud?.extra||''");
+ if(!/câmera manual:/i.test(extra)){
+  await key(w,"c");await has(w,"/câmera manual:/i.test(window.__festivalLastHud?.extra||'')","production manual camera");
+ }
+ if(name==="voo FPV pela plateia"){
+  await key(w,"f");await has(w,"/voo FPV/i.test(window.__festivalLastHud?.extra||'')","production FPV");
+  return;
+ }
+ for(let i=0;i<21;i++){
+  extra=await ev(w,"window.__festivalLastHud?.extra||''");
+  if(extra.includes(name)){await wait(1200);return;}
+  await key(w,"v");
+  await until(()=>ev(w,"window.__festivalLastHud?.extra!=="+JSON.stringify(extra)),8000,"advance real camera",60);
+ }
+ throw Error("Production camera not found: "+name);
+}
+function sampleProduction(duration){
+ const control={filter_active:true,filter_position:.86,loop_active:true,loop_beats:.25,effects_active:true,mix_overlap:.53};
+ const common={controlMode:true,quality:"vdj+audio",control,hard:true,accents:true,level:.65};
+ const plan=[
+  [0,"groove","GROOVE",{...common,energy:68,band:2,gap:74}],
+  [.20,"build","BUILDUP",{...common,energy:82,band:1,gap:43,forecast:duration*.20*128/60000}],
+  [.40,"drop","DROP",{...common,energy:94,id:101,band:0,gap:83}],
+  [.70,"high","HIGH_ENERGY",{...common,energy:86,band:2,gap:47}],
+  [.88,"breakdown","BREAKDOWN",{...common,hard:false,energy:28,accents:false,level:.18}]
+ ];
+ const frames=[],engine=[],phaseFrames={},states=new Set(),cameras=new Set();
+ let last,prevHud,index=0,maxDrops=0,t0;
+ const initialDrops=window.__festivalLastHud?.drops||0;
+ function apply(i){
+  const [,label,state,data]=plan[i];
+  setTestScene({label:"prod-"+label,state,...data});
+  phaseFrames[label]=phaseFrames[label]||[];
+ }
+ return new Promise(resolve=>{
+  function f(t){
+   if(t0===undefined){t0=t;apply(0);}
+   if(last!==undefined){const ms=t-last;frames.push(ms);phaseFrames[plan[index][1]].push(ms);}
+   last=t;
+   const age=t-t0;
+   while(index+1<plan.length && age>=plan[index+1][0]*duration){index++;apply(index);}
+   const h=window.__festivalLastHud;
+   if(h && h!==prevHud){
+    prevHud=h;if(Number.isFinite(h.frame_ms)&&h.frame_ms>0)engine.push(h.frame_ms);
+    if(h.state)states.add(h.state);if(h.extra)cameras.add(h.extra);
+    maxDrops=Math.max(maxDrops,h.drops||0);
+   }
+   if(age<duration)requestAnimationFrame(f);
+   else resolve({frames,engine,phaseFrames,states:[...states],cameras:[...cameras],initialDrops,maxDrops});
+  }
+  requestAnimationFrame(f);
+ });
+}
+async function prodPerf(w,audit,kind,label){
+ await ev(w,"("+inject+")()");
+ await scene(w,"prod-warmup","GROOVE",{controlMode:true,quality:"vdj+audio",energy:68,hard:true,accents:true});
+ await has(w,"window.__festivalLastHud?.state==='GROOVE' && window.__festivalLastHud?.audio_detail_live===true","production synthetic data");
+ if(kind==="wide")await manualShot(w,"aérea ampla");
+ if(kind==="close")await manualShot(w,"close da cabine");
+ if(kind==="fpv")await manualShot(w,"voo FPV pela plateia");
+ await wait(kind==="fpv"?300:1600);
+ const duration=(kind==="fpv"?Math.min(seconds,22):seconds)*1000;
+ const result=await ev(w,"("+sampleProduction.toString()+")("+duration+")",true,duration+15000);
+ const stats={label,kind,audit,raf:frameStats(result.frames),engine:frameStats(result.engine),
+   phases:Object.fromEntries(Object.entries(result.phaseFrames).map(([k,v])=>[k,frameStats(v)])),
+   cameras:result.cameras,states:result.states,confirmedDrop:result.maxDrops>result.initialDrops};
+ stats.gate=prodGate(stats);
+ FS.writeFileSync(P.join(out,label+".json"),JSON.stringify({stats,result,revisions},null,2));
+ console.log(JSON.stringify(stats));
+ await snapshot(w,label+"-final");
+ return stats;
+}
 function verifyCaptureDiversity(kind,hashes){
  const unique=new Set(hashes).size;
  console.log(JSON.stringify({visualCheck:kind,captures:hashes.length,unique,
@@ -201,9 +341,40 @@ async function clean(){
 (async()=>{
  try{
   await begin();
-  if(mode==="all"||mode==="fit") {
+  if(mode==="prod-smoke"){
+   await stage("new",{production:true},async(w,audit)=>{
+    // No FPS claim: this proves the full-quality routing and real
+    // synthetic-packet entry point, even in a slow software browser.
+    await ev(w,"("+inject+")()");
+    await scene(w,"prod-smoke","GROOVE",{controlMode:true,quality:"vdj+audio",hard:true,energy:68,accents:true});
+    await until(()=>ev(w,"window.__festivalLastHud?.source==='virtualdj' && window.__festivalLastHud?.state==='GROOVE'",false,60000),120000,"production smoke synthetic telemetry",200);
+    const hash=await snapshot(w,"production-smoke");
+    FS.writeFileSync(P.join(out,"production-smoke.json"),JSON.stringify({audit,hash,hud:await ev(w,"window.__festivalLastHud",false,60000),revisions},null,2));
+    console.log(JSON.stringify({pass:"production-smoke",audit,hash,revisions}));
+   });
+  }
+  if(mode==="prod-perf"){
+   const all=[],failures=[];
+   for(const kind of ["wide","fpv","close","director"]){
+    let baseline=null;
+    if(roots[1] && (kind==="wide"||kind==="fpv"))await stage("stock",{production:true},async(w,a)=>{baseline=await prodPerf(w,a,kind,"stock-"+kind);all.push(baseline);});
+    let stats;
+    await stage("new",{production:true},async(w,a)=>{stats=await prodPerf(w,a,kind,"candidate-"+kind);all.push(stats);});
+    if(strict&&stats.gate.length)failures.push({kind,gate:stats.gate});
+    if(baseline){
+     const ratio=stats.raf.fps/baseline.raf.fps;
+     const comparison={kind,ratio,fpsDelta:stats.raf.fps-baseline.raf.fps,p95Delta:stats.raf.p95-baseline.raf.p95};
+     console.log(JSON.stringify({productionComparison:comparison}));
+     if(strict&&ratio<.97)failures.push({kind,comparison});
+    }
+   }
+   FS.writeFileSync(P.join(out,"production-acceptance.json"),JSON.stringify({revisions,visible,strict,all,failures},null,2));
+   if(strict)A.deepEqual(failures,[],"Production performance and comparative gate failed");
+  }
+  if(mode==="all"||mode==="fit"||mode==="fit-all") {
    const hashes=[];
-   for(const program of [9,12,19,20,22,23,24,25,26,27,28,29,30]) {
+   const programs=mode==="fit-all"?Array.from({length:31},(_,i)=>i):[9,12,19,20,22,23,24,25,26,27,28,29,30];
+   for(const program of programs) {
     await stage("new",{wide:true,program},async(w,audit)=>{
      hashes.push(await snapshot(w,"led-"+program.toString().padStart(2,"0")));
      console.log(JSON.stringify({pass:"fit",program,audit}));

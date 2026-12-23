@@ -1,4 +1,4 @@
-name: Festival source-handoff regression (no deploy)
+name: Festival production-route acceptance harness (no deploy)
 on:
   push:
     branches: [qa/five-features-software]
@@ -6,50 +6,47 @@ permissions:
   contents: read
   actions: read
 jobs:
-  control-e2e:
+  actual-production-route:
     runs-on: ubuntu-latest
-    timeout-minutes: 30
+    timeout-minutes: 16
     strategy:
       fail-fast: false
       matrix:
-        mode: [transport, wasm, audio-transport, audio-wasm]
+        build: [candidate, live]
     steps:
       - uses: actions/checkout@v4
-      - name: Restore exact prebuilt candidate and matching Bridge
+      - uses: actions/setup-node@v4
+        with:
+          node-version: 22
+      - name: Test production gate without hardware
+        run: |
+          node --check tools/test_led_perf.cjs
+          node tools/test_led_perf.cjs --self-test
+      - name: Restore exact already-built site
         env:
           GH_TOKEN: ${{ github.token }}
         run: |
-          for n in $(seq 1 56); do
-            status="$(gh run view 51251757617 --json status --jq .status)"
-            if [ "$status" = completed ]; then break; fi
-            sleep 15
-          done
-          test "$(gh run view 51251757617 --json conclusion --jq .conclusion)" = success
-          gh run download 51251757617 --name festival-camera-editor-candidate --dir candidate
-          test "$(cat candidate/revision.txt)" = c9cc1ea1a11bb4a72a36a88438f289a7f0afcdac
-          git fetch --depth 1 origin c9cc1ea1a11bb4a72a36a88438f289a7f0afcdac
-          test "$(git rev-parse FETCH_HEAD)" = c9cc1ea1a11bb4a72a36a88438f289a7f0afcdac
-          git show FETCH_HEAD:bridge/festival_bridge.py > "$RUNNER_TEMP/exact-festival-bridge.py"
-          test "$(git hash-object "$RUNNER_TEMP/exact-festival-bridge.py")" = "$(git rev-parse FETCH_HEAD:bridge/festival_bridge.py)"
-      - name: Isolated Chrome dependencies
+          if [ "${{ matrix.build }}" = candidate ]; then
+            gh run download 51251757617 --name festival-camera-editor-candidate --dir site
+            test "$(cat site/revision.txt)" = c9cc1ea1a11bb4a72a36a88438f289a7f0afcdac
+          else
+            gh run download 51224159137 --name github-pages --dir pages
+            mkdir site
+            tar -xf pages/artifact.tar -C site ./index.html ./8ca2f7bc4e7ebfd33cb1404cb171a0ca4b82796e
+            grep -q 8ca2f7bc4e7ebfd33cb1404cb171a0ca4b82796e site/index.html
+          fi
+      - name: Real browser normal route (software correctness, not FPS)
+        timeout-minutes: 9
         run: |
-          python3 -m venv "$RUNNER_TEMP/e2e-env"
-          source "$RUNNER_TEMP/e2e-env/bin/activate"
-          python3 -m pip install --only-binary=:all: playwright==1.66.1 pillow numpy==2.3.5
-      - name: Actual Bridge and Chromium with synthetic plugin (read-only)
-        timeout-minutes: 15
-        run: |
-          source "$RUNNER_TEMP/e2e-env/bin/activate"
           browser="$(command -v google-chrome || command -v chromium)"
           test -n "$browser"
-          python3 tests/test_bridge_control_e2e.py --site candidate \
-            --revision c9cc1ea1a11bb4a72a36a88438f289a7f0afcdac \
-            --bridge "$RUNNER_TEMP/exact-festival-bridge.py" --bridge-version 0.17.1 --executable "$browser" \
-            --mode "${{ matrix.mode }}" --out evidence
+          expected=c9cc1ea1a11bb4a72a36a88438f289a7f0afcdac
+          if [ "${{ matrix.build }}" = live ]; then expected=8ca2f7bc4e7ebfd33cb1404cb171a0ca4b82796e; fi
+          node tools/test_led_perf.cjs site --mode=prod-smoke --software --backend=webgl2 --width=640 --seconds=10 --chrome="$browser" --expected-new="$expected" --out=evidence
       - uses: actions/upload-artifact@v4
         if: always()
         with:
-          name: festival-control-e2e-${{ matrix.mode }}
+          name: festival-production-route-${{ matrix.build }}
           path: evidence/
           if-no-files-found: warn
           retention-days: 7

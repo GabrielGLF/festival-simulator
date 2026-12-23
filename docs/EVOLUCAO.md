@@ -1878,3 +1878,52 @@ que revelou o falso drop, sem suprimir os microataques
 ou o drop legítimo de mesma fonte nos testes. Não é uma
 promessa universal de zero falsos positivos nem medição
 no Windows/RTX ou VirtualDJ real. Candidata isolada.
+
+## Rodada 48 — 23/12, 02h15 BRT — gate real de performance
+
+**Achado:** `qa=1` nas rotinas de captura facilita testes
+em software, mas muda o render: 3500 dos 5000 NPCs,
+MSAA desligado e mip de bloom 256 em vez de 384. Logo,
+não se deve usar o antigo `--mode=perf --strict` como
+prova de 60 FPS na qualidade normal. As capturas e
+testes em QA anteriores continuam válidos no escopo
+de correção visual, não são este benchmark de produção.
+
+**QA somente:** novo modo `prod-perf` navega no site
+com tamanho nativo 1920×1080 e SEM parâmetro qa,
+isolamento gráfico, redução de crowd ou desligar
+antialiasing. Verifica o adapter real do Bevy (RTX
+5060), além da sonda WebGPU, canvas e perfil. Testa
+wide e FPV em baseline **e** candidata, close e diretor
+na candidata, por entradas V/C/F normais e sequência de
+cinco estados (groove, build com micro-ataques, drop
+confirmado, high, breakdown), com telemetria sintética
+não invasiva e controles opcionais. Mede rAF e amostras
+distintas de frame_ms do motor, estatística geral e por
+fase, não só um pico médio. Aceite: >=58 FPS, p95 <=20 ms,
+limite de travadas >50 ms, cobertura do motor e dos cinco
+estados, nenhum decréscimo >3% no mesmo plano vs baseline.
+Candidato e baseline precisam SHA completo (revision.txt
+ou arquivo de Pages versionado). Perfil de Chrome isolado
+com áudio desligado, sem acesso ao Bridge/VDJ real e sem
+interferir no Chrome do Gabriel. `--visible` para teste de
+janela real; `--strict` agora rejeita modos QA leves.
+`fit-all` captura os 31 temas em teste de enquadramento.
+
+**Artefato baseline:** deploy exato 8ca2f7bc, ZIP 17618495514
+SHA256 1eccc7ebe748e4275ba6f37301c5163cd3e1163de5c58759935d2e53b90489f4.
+Root HTML baixado e comparado ao site no ar, mesmo
+SHA256 409c6e42b3d963cf55f6bac6b2a647293ef751d0b09ad113f671ef9ed04816a3.
+Candidata c9cc1ea1, ZIP 17629710335 (digest registrado
+na rodada 47). Autoteste de seis casos do gate aprovados
+localmente, sintaxe Node e rejeição de strict leve também.
+CI de software irá comprovar a rota normal em candidato
+e Pages baseline, 640×360 **só para fumaça de correção**, sem
+medir performance. Sem nova alteração de produção ou
+publicação. Gate RTX real permanece pendente.
+
+Comando (no PC com RTX, após obter pastas de artefatos
+exatos e script QA):
+```
+node test_led_perf.cjs CANDIDATE LIVE --mode=prod-perf --strict --visible --seconds=30 --expected-new=c9cc1ea1a11bb4a72a36a88438f289a7f0afcdac --expected-stock=8ca2f7bc4e7ebfd33cb1404cb171a0ca4b82796e --out=aceite-rtx
+```
