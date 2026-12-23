@@ -845,6 +845,7 @@
   window.__festivalBackend = backend;
   console.info('[festival] backend:', backend);
   let hudSeen = false;
+  let gpuStallLink = null;
   let lastHudAt = performance.now();
   let startAt = performance.now();
   window.addEventListener('keydown', async (event) => {
@@ -870,6 +871,9 @@
   const origHud = window.__festivalHud;
   if (origHud) window.__festivalHud = function (json) {
     lastHudAt = performance.now();
+    // A forced WebGPU session can recover after a transient stall. Clear
+    // the stale warning only on a real renderer heartbeat, not on focus.
+    if (gpuStallLink) { gpuStallLink.remove(); gpuStallLink = null; }
     if (!hudSeen) { // 1o frame vivo: some a tela de loading
       hudSeen = true;
       const el = document.getElementById('loading');
@@ -914,14 +918,20 @@
       document.addEventListener('visibilitychange', resetHeartbeat);
       const timer = setInterval(() => {
         if (document.hidden || performance.now() - lastHudAt <= (hudSeen ? 12000 : 25000)) return;
-        clearInterval(timer);
-        document.removeEventListener('visibilitychange', resetHeartbeat);
-        if (!failToWebGl2('render parou de responder')) {
+        if (failToWebGl2('render parou de responder')) {
+          // Normal automatic fallback stays one-shot just as before.
+          clearInterval(timer);
+          document.removeEventListener('visibilitychange', resetHeartbeat);
+        } else if (!gpuStallLink) {
+          // Explicit WebGPU is never silently switched. Keep watching: a
+          // resumed heartbeat removes this single link and rearms diagnosis.
           const a = document.createElement('a');
           const u = new URL(location.href); u.searchParams.set('backend', 'webgl2');
-          a.href = u.href; a.textContent = 'WebGPU parou. Abrir com WebGL2';
+          a.id = 'festival-gpu-stall';
+          a.href = u.href; a.textContent = 'WebGPU parou de responder. Abrir com WebGL2';
           Object.assign(a.style, {position:'fixed', top:'12px', right:'12px', zIndex:9999, background:'#30204f', color:'#fff', padding:'10px'});
           document.body.append(a);
+          gpuStallLink = a;
         }
       }, 1000);
     }

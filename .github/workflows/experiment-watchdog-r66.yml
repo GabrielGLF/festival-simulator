@@ -1,0 +1,26 @@
+name: R66 forced WebGPU watchdog recovery (no deploy)
+on:
+  push:
+    branches: [experiment/watchdog-recovery-r66]
+permissions:
+  contents: read
+jobs:
+  browser:
+    runs-on: ubuntu-latest
+    timeout-minutes: 8
+    steps:
+      - uses: actions/checkout@v4
+      - name: Real Chromium with mocked renderer heartbeat
+        run: |
+          python3 -m venv "$RUNNER_TEMP/test-env"
+          source "$RUNNER_TEMP/test-env/bin/activate"
+          python3 -m pip install --only-binary=:all: playwright==1.66.1
+          browser="$(command -v google-chrome || command -v chromium)"
+          test -n "$browser"
+          python3 tests/test_gpu_watchdog_recovery.py --executable "$browser"
+          python3 tests/test_bridge_sse_browser.py --executable "$browser"
+          python3 tests/test_bridge_http_browser.py --executable "$browser"
+          python3 tests/test_no_aftermovie_browser.py --executable "$browser"
+          python3 tests/test_retain_pages_revision.py
+          node tools/test_visibility_bootstrap.mjs
+          node --test tests/*.test.mjs
