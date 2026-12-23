@@ -1594,3 +1594,31 @@ Nove testes de modelo, incluindo dois novos para ganho,
 matiz, silêncio, EQ, microataques e teto de brilho; teste
 de render comparativo em Chromium será feito no candidato
 antes de validar na RTX. Não publicado.
+
+### Resultado — 23/12, 00h58 BRT
+
+CI 51240619275 aprovado (nove testes de mapeamento,
+modelos do show, Chromium de transporte/removal e builds
+WebGL2/WebGPU). Artefato 17623463660, SHA256
+3e2c9429a2fd3ea613d7658e0f6dda3e3713d4010ca9e722804b57166810c691.
+Comparação real em Chromium software 51240685578: **3/3
+jobs aprovados**, seis PNGs com câmera, beat e estado
+idênticos, três HUDs distintos para iniciar o painter.
+Inspecionados e ZIPs verificados por SHA256: anéis
+17624646505 (f75eff43bc834e93e59868430956ad194f0b952fff0945ff447c959f5cbb7929),
+holocristal 17625315599 (8520a086cb3b95eef5de74b28e3612020d67e9a16f038e942c6656b792f5818a),
+tipografia 17625385224 (f6ea0c2d45b9db98a28e639db8fb4fbb64b865ea88ae199d07f181c3842115ce).
+As quatro alas passam a mostrar acentos mais legíveis,
+principalmente nos anéis verdes/vermelhos; o cristal, que
+naturalmente tem mais espaço preto, continua discreto
+sem preencher a cena artificialmente. A palavra permanece
+no telão, não há réplica da tipografia nas alas. Contagem
+de pixels saturados e luminosos (máximo RGB >=100 e
+máx-mín >=65) em regiões fixas das alas: anéis 2620 → 3945
+(+50,6%); holocristal 1878 → 2107 (+12,2%); tipografia
+2292 → 2351 (+2,6%). Essas regiões incluem estrutura e
+outros efeitos, não são medição de luminância exclusiva do
+material. Centro preservado visualmente; sem Aftermovie,
+TikTok presente e contagem de pulseiras QA 371 intacta.
+Sem afirmação de FPS, performance RTX ou live VirtualDJ;
+versão continua isolada para aprovação no PC do Gabriel.
