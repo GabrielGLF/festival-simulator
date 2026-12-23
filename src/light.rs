@@ -2201,6 +2201,7 @@ fn beams_and_lasers(
     mut beam_cache: Local<BeamCache>,
     mut sweep_clock: Local<beam_sweep_clock::Clock>,
     mut dj_motion: Local<crate::dj_control::Motion>,
+    mut dialogue_motion: Local<beam_dialogue::Motion>,
     mut qa_flare: Local<Option<bool>>,
 ) {
     let dt = time.delta_secs().min(0.05);
@@ -2276,16 +2277,23 @@ fn beams_and_lasers(
     // Phrase-scale call and answer: preserved mirror-pair intensity budget;
     // hero motifs/pyro, drops, controls during transitions and paused audio
     // have precedence over this ordinary moving-head treatment.
-    let dialogue = beam_dialogue::Dialogue::at(
-        !tuning.skip_new_lighting && matches!(st, Show::Groove | Show::High)
+    let dialogue_allowed = !tuning.skip_new_lighting && matches!(st, Show::Groove | Show::High)
             && signature_motif.is_none() && !sky_active && !show.character_manual
             && !show.direction.holding && !show.direction.drop_active && !show.direction.drop_edge
             && !music.resuming_view && !music.impact_edge && music.playing && !music.silence
             && music.silence_stage == 0 && impact < 0.10 && show.pre_drop < 0.20
             && show.blackout < 0.05 && (dj_pose.spread-1.0).abs()<0.04
-            && dj_pose.accent<0.03 && dj_pose.loop_pulse<0.03 && dj_pose.mix<0.03,
-        show.direction.editorial_beat, kick_i, music.instruments.bass, show.snare_env, music.mid,
-    );
+            && dj_pose.accent<0.03 && dj_pose.loop_pulse<0.03 && dj_pose.mix<0.03;
+    let dialogue = dialogue_motion.update(beam_dialogue::Dialogue::at(
+        dialogue_allowed, show.direction.editorial_beat, kick_i, music.instruments.bass, show.snare_env, music.mid,
+    ), dt, !dialogue_allowed);
+    // QA only. No per-frame browser telemetry is produced in normal play.
+    static TRACE_DIALOGUE: std::sync::OnceLock<bool> = std::sync::OnceLock::new();
+    if *TRACE_DIALOGUE.get_or_init(||crate::qa_value("dialogue").as_deref()==Some("trace")){
+        info!("Beam dialogue trace allowed={} beat={:.3} balance={:.4} left={:.4} right={:.4} pan={:.4}",
+            dialogue_allowed, show.direction.editorial_beat, dialogue.signed(),
+            dialogue.gain(-1.,0), dialogue.gain(1.,0), dialogue.pan(1.,0));
+    }
     let moving_wash_k = light_batch::moving_wash_gain(signature_motif);
     let beam_k = beam_k * master * (1.0 + impact) * moving_wash_k;
     let (field, accent) = field_colors(&show, &music, st);
@@ -2378,6 +2386,7 @@ fn beams_and_lasers(
             let center = Vec3::new(u * 6.0, 8.0 + stagger * 4.0, 4.0);
             target = target.lerp(center, show.pre_drop * 0.30);
         }
+        target.x += dialogue.pan(u,beam.row);
         let dir = (target - pos).normalize();
         tr.rotation = Quat::from_rotation_arc(Vec3::NEG_Y, dir);
         let grad = (u.abs() * 0.03 + music.hand.gradient(u)).clamp(0.0, 0.9);
