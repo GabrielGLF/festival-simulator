@@ -1251,40 +1251,25 @@ escolhe ângulo manual e simula avanços/retrocessos de deck com
 salto de fase; verifica que o hold e a composição sobrevivem.
 Candidata #35 incorpora rodada 33; aguarda CI e RTX de ambas.
 
-## Rodada 34 — 22/12/2026, 22h45 BRT — aftermovie com montagem editorial mais variada
+## Rodada 34 — 22/12/2026, 22h45 BRT — cancelada pelo pedido do Gabriel
 
-**Motivação:** três drops com a mesma vista frontal não mostram o
-festival inteiro. Em vez de simplesmente ranquear os trechos por
-energia, combinar os momentos fortes com tomadas complementares.
-Referência: [Aftermovie oficial Tomorrowland Bélgica 2025](https://press.belgium.tomorrowland.com/relive-the-magic-of-tomorrowland-belgium-2025-with-the-official-aftermovie),
-que destaca narrativa, cinematografia e conexão com a plateia;
-[edição musical e múltiplos ângulos](https://blog.adobe.com/en/publish/2020/08/28/why-music-video-pros-choose-adobe-premiere-pro).
+A proposta de montagem editorial do Aftermovie passou pelo CI
+51221426921, mas não foi publicada; o recurso inteiro foi removido
+na rodada 35. Nenhum código de captura/exportação permanece nesta
+candidata.
 
-**Mudanças:** seleção dos três melhores trechos com prioridade de
-drop genuíno e preservação do mais forte; combina qualidade original,
-diversidade de famílias de enquadramento (cabine, pista, hero,
-frontal, lateral, aérea, drones, FPV) e espaçamento suave ao longo
-do set. Câmeras esquerda/direita da mesma família contam como
-parecidas. Sem metadados não implica repetição. Entre quatro
-candidatos (três guardados e um novo), escolhe o conjunto com
-o maior número de drops confirmados e melhor valor editorial.
-Sem limite rígido de distância ou exclusão de um drop confirmado
-em favor de previsão. A exportação mantém ordem cronológica
-e 1080p com áudio quando configurado. Nenhum frame, gravação,
-blob persistente, passagem GPU nem cálculo contínuo adicional:
-ranking executa apenas ao fechar um trecho; armazenamento segue
-limitado a três momentos. Não altera câmera/show/Bridge.
+## Rodada 35 — 22/12/2026, 23h00 BRT — remoção do Aftermovie
 
-**Arquivos:** `public/aftermovie_moments.mjs`,
-`tests/aftermovie_moments.test.mjs`, `tests/test_aftermovie_browser.py`,
-`.github/workflows/candidate-camera-editor.yml`.
-**Testes locais:** 39 Node (4 novos), 118 modelos Rust, bootstrap
-de visibilidade, retenção Python e sintaxe QA. Cenário 4 drops:
-seleciona o mais forte, um frontal de momento separado e
-cabine/pista em vez de outra tomada frontal repetida. Teste
-com 120 trechos mantém armazenamento de três e confirmações;
-casos sem metadados e energia extrema também passam.
-CI passará pela classificação no Chromium real e captura/exportação
-sintética com vídeo 1920x1080 e áudio decodificado.
-Integrada na candidata #35; aguardando CI e teste RTX das rodadas
-32–33. Sem afirmação de captura VirtualDJ real nem publicação.
+**Decisão do Gabriel:** "Tira esse aftermovie do festival, n curti".
+Remoção completa da interface do canto, do atalho Alt+Shift+M,
+da captura de tela/áudio, exportação e respectivos módulos e CSS.
+A proposta editorial da rodada 34 não será publicada. Os arquivos
+antigos também deixam de ser empacotados ou preservados nas revisões
+anteriores do Pages; a retenção dos nove módulos de render/TikTok
+continua. Código Rust, efeitos visuais, Bridge, palco, câmera e
+TikTok intactos. Não reintroduzir o recurso sem pedido explícito.
+**Validação:** teste estático de entrada e arquivos, regressão de
+retenção das revisões com/sem a função antiga, demais testes Node e
+visibilidade. CI com Chromium real e renderer simulado verifica
+ausência de requisições, UI, captura e atalho, preservando HUD e
+TikTok demo. Sem alteração no código GPU; não é nova medição RTX.

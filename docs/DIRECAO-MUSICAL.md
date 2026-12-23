@@ -14,4 +14,4 @@ A análise acontece em tempo real; não presume conhecer o áudio futuro. A prev
 
 `python tools/qa_led_layout.py --out /tmp/festival-directed-led-qa`
 
-No browser, use `?qa=1,director=1` sem forçar `state`. A telemetria local `window.__festivalShowDirection` acompanha preparação, suspensão e entradas confirmadas; ela só é atualizada nessa configuração explícita de QA. No HUD normal, `drops` é o contador de impactos confirmados desde que a página abriu e `drop_beat` guarda o último tempo correspondente, para o aftermovie.
+No browser, use `?qa=1,director=1` sem forçar `state`. A telemetria local `window.__festivalShowDirection` acompanha preparação, suspensão e entradas confirmadas; ela só é atualizada nessa configuração explícita de QA. No HUD normal, `drops` é o contador de impactos confirmados desde que a página abriu e `drop_beat` guarda o último tempo correspondente, para diagnóstico.
