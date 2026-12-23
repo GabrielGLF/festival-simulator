@@ -2124,3 +2124,31 @@ Com o DJ tocando uma faixa de teste na RTX e Bridge
 candidato confirmado, rodar `python check_live_bridge.py
 --seconds=60 --out=bridge-aceite.json`. Não modifica
 o jogo nem requer recompilar; salvo em branch QA.
+
+### Fechamento da rodada 51 — 23/12, 03h49 BRT
+
+CI 51264537971 SUCCESS e artefato exato 17634931252,
+SHA256 5d6f5c6693fae8301023707d598e8810409948824e25f2876bebc6fe8f15ddc9.
+WebGPU e WebGL2 compilados, incluindo teste de tipos
+e todos os demais regressivos. Revisão candidata
+420be1b4bd21875571e0978997c063923edbd6fe.
+Manifesto atualizado: 12/12 arquivos candidata e
+10/10 baseline conferidos; seis testes do gate passaram.
+
+CI visual/rota 51268853552: 4/4 jobs, 5 programas
+frontais (0,1,28,29,30) + programa 28 câmera lateral,
+real WebGL2 software 960×540, e rota normal em
+640×360 sem flags QA, crowd override ou isolamento,
+escala 1, MSAA, 439 pulseiras; SSE sintético no HUD
+GROOVE, audio_detail_live=true. Artefatos 17636550064,
+17636550409, 17634498878 e 17635523244 verificados.
+Comparação antes/depois: cenografia volta ao comportamento
+original nos planetas, com colunas ainda fora do telão;
+asas seguem os padrões do painel. Nos cinco frontais
+a fração iluminada interna varia de 15,9% a 46,4%.
+No exemplo 28 a obstrução antiga continua 490→0
+pixels, 6/6 regiões limpas. Visual revisado também
+no lateral: palco original, LED legível e lasers
+preservados. Nenhum Aftermovie e TikTok presente.
+Sem alegação de FPS por software; a candidata está
+pronta para gate RTX/VirtualDJ real, não publicada.
