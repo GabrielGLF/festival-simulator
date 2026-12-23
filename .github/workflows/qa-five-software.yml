@@ -1,4 +1,4 @@
-name: Festival real Bridge and synthetic PCM end-to-end (no deploy)
+name: Festival source-handoff regression (no deploy)
 on:
   push:
     branches: [qa/five-features-software]
@@ -8,7 +8,7 @@ permissions:
 jobs:
   control-e2e:
     runs-on: ubuntu-latest
-    timeout-minutes: 19
+    timeout-minutes: 30
     strategy:
       fail-fast: false
       matrix:
@@ -19,10 +19,16 @@ jobs:
         env:
           GH_TOKEN: ${{ github.token }}
         run: |
-          gh run download 51245205388 --name festival-camera-editor-candidate --dir candidate
-          test "$(cat candidate/revision.txt)" = b0454f3246b6218f73d77aeb998aec44fe05e053
-          git fetch --depth 1 origin b0454f3246b6218f73d77aeb998aec44fe05e053
-          test "$(git rev-parse FETCH_HEAD)" = b0454f3246b6218f73d77aeb998aec44fe05e053
+          for n in $(seq 1 56); do
+            status="$(gh run view 51251757617 --json status --jq .status)"
+            if [ "$status" = completed ]; then break; fi
+            sleep 15
+          done
+          test "$(gh run view 51251757617 --json conclusion --jq .conclusion)" = success
+          gh run download 51251757617 --name festival-camera-editor-candidate --dir candidate
+          test "$(cat candidate/revision.txt)" = c9cc1ea1a11bb4a72a36a88438f289a7f0afcdac
+          git fetch --depth 1 origin c9cc1ea1a11bb4a72a36a88438f289a7f0afcdac
+          test "$(git rev-parse FETCH_HEAD)" = c9cc1ea1a11bb4a72a36a88438f289a7f0afcdac
           git show FETCH_HEAD:bridge/festival_bridge.py > "$RUNNER_TEMP/exact-festival-bridge.py"
           test "$(git hash-object "$RUNNER_TEMP/exact-festival-bridge.py")" = "$(git rev-parse FETCH_HEAD:bridge/festival_bridge.py)"
       - name: Isolated Chrome dependencies
@@ -37,8 +43,8 @@ jobs:
           browser="$(command -v google-chrome || command -v chromium)"
           test -n "$browser"
           python3 tests/test_bridge_control_e2e.py --site candidate \
-            --revision b0454f3246b6218f73d77aeb998aec44fe05e053 \
-            --bridge "$RUNNER_TEMP/exact-festival-bridge.py" --executable "$browser" \
+            --revision c9cc1ea1a11bb4a72a36a88438f289a7f0afcdac \
+            --bridge "$RUNNER_TEMP/exact-festival-bridge.py" --bridge-version 0.17.1 --executable "$browser" \
             --mode "${{ matrix.mode }}" --out evidence
       - uses: actions/upload-artifact@v4
         if: always()

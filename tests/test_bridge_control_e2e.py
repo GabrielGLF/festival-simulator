@@ -26,6 +26,7 @@ p = argparse.ArgumentParser()
 p.add_argument("--site", type=Path, required=True)
 p.add_argument("--revision", required=True)
 p.add_argument("--bridge", type=Path, required=True)
+p.add_argument("--bridge-version",default="0.17.0")
 p.add_argument("--executable", required=True)
 p.add_argument("--mode", choices=["transport", "wasm", "audio-transport", "audio-wasm"], required=True)
 p.add_argument("--out", type=Path, required=True)
@@ -161,14 +162,14 @@ def start_bridge(plugin_port):
         try:
             with urllib.request.urlopen(f"http://127.0.0.1:{PORT}/health", timeout=.4) as response:
                 health = json.load(response)
-            if health.get("ok") and health.get("bridge_version") == "0.17.0":
+            if health.get("ok") and health.get("bridge_version") == a.bridge_version:
                 return proc
         except (OSError, ValueError):
             pass
         time.sleep(.05)
-    raise AssertionError("Exact Bridge 0.17.0 did not open its health endpoint")
+    raise AssertionError(f"Exact Bridge {a.bridge_version} did not open its health endpoint")
 
-BASE = "p.protocol_version===3 && p.bridge_version==='0.17.0' && p.source==='virtualdj' && p.playing===true"
+BASE = f"p.protocol_version===3 && p.bridge_version==={json.dumps(a.bridge_version)} && p.source==='virtualdj' && p.playing===true"
 def wait_packet(tab, label, predicate, live=None):
     # Evaluate real EventSource JSON, not a fabricated window value.
     if live is not None:
@@ -233,7 +234,7 @@ def wait_audio(tab,label,predicate,live=None,lights=None):
     script="""() => {
         const p=JSON.parse(window.__readFestivalJson?.()||'null');
         const d=p?.audio_detail,h=window.__festivalLastHud,l=window.__festivalLighting;
-        if(!p || p.protocol_version!==3 || p.bridge_version!=='0.17.0'
+        if(!p || p.protocol_version!==3 || p.bridge_version!==__EXPECTED_BRIDGE__
           || !p.playing || !p.source.startsWith('virtualdj') || !("""+predicate+""")) return false;
         """+(f"""
         if(!h) return false;
@@ -244,10 +245,19 @@ def wait_audio(tab,label,predicate,live=None,lights=None):
            || h.audio_detail_live!=={str(live).lower()})return false;
         """ if live is not None else "")+(f"if(!l || !(l.micro {lights}))return false;" if lights else "")+"""
         return {seq:window.__readFestivalSeq(),source:p.source,quality:p.signal_quality,
-            playing:p.playing,beat:p.beat_number,drop:p.drop_detected,detail:d,hud:h||null,lights:l||null};
+            playing:p.playing,beat:p.beat_number,drop:p.drop_detected,
+            energyDomain:p.diagnostics?.energy_domain, dropEvents:(p.events||[]).filter(e=>e.type==='drop_impact'),
+            detail:d,hud:h||null,lights:l||null};
     }"""
+    script=script.replace("__EXPECTED_BRIDGE__",json.dumps(a.bridge_version))
     obs=tab.wait_for_function(script,polling=100,timeout=150_000 if is_wasm else 12_000).json_value()
     obs["label"]=label
+    if a.bridge_version!="0.17.0":
+        assert not obs["drop"] and not obs["dropEvents"], (label,obs)
+        if label in ("true_zero_pcm","capture_stale_beat_alive"):
+            assert obs["energyDomain"]=="spectrum",obs
+        elif label in ("stereo_panned_bass_and_high","capture_recovers"):
+            assert obs["energyDomain"]=="pcm",obs
     if obs["detail"] is not None:
         d=obs["detail"]
         assert 0<=d["sample_age_ms"]<=250 and len(d["bands"])==8 and len(d["wave"])==16
@@ -315,6 +325,12 @@ def run_audio(tab):
         False if is_wasm else None,"===0" if is_wasm else None)
     set_audio("panned")
     wait_audio(tab,"capture_recovers",panned,live)
+    if a.bridge_version!="0.17.0":
+        # A reactive candidate may evaluate 0.38 beat after the crossing.
+        # Observe well beyond that window; event history catches even a
+        # short pulse missed by a slow software-rendered frame.
+        tab.wait_for_timeout(3000)
+        wait_audio(tab,"stable_after_recovery_no_delayed_drop",panned,live)
 
 if is_audio: set_audio("panned")
 

@@ -1806,3 +1806,42 @@ fontes, não uma das 26 notas rápidas. Próxima rodada:
 recalibrar histórico de impacto no handoff sem perder
 relógio, cues nomeados ou retorno de silêncio genuíno.
 Não publicar antes dessa correção e validação na RTX.
+
+## Rodada 47 — 23/12/2026, 01h56 BRT — troca de fonte não é um drop
+
+**Bug reproduzido:** na rodada 46, o Bridge confirmou um
+drop quando o PCM quieto/parado deu lugar ao espectro VDJ
+constante. Os níveis pertenciam a escalas de normalização
+diferentes: incremento aparente 0,13→1,00 e +27 de energia.
+Os dois medidores não representavam uma mudança da música.
+
+**Correção Bridge 0.17.1 (protocolo 3):** cada amostra de
+energia é associada a seu domínio real (PCM, espectro,
+estimativa ou demo). Ao trocar domínio, a máquina descarta
+somente o histórico comparativo de grave/energia,
+candidatos pendentes e trecho de compasso incompleto;
+recolhe três tempos comparáveis antes de qualificar novo
+impacto reativo. Mantém relógio, serial de evento, BPM,
+cues nomeados e pulso válido já confirmado. Tendência
+reinicia só o histórico de evidência; aprendizado por
+faixa separa seus medidores e ignora barra parcial.
+Se o endpoint PCM continua sendo amostrado em silêncio e
+o nível VDJ também é quieto, mantém a evidência PCM para
+que a volta genuína do grave possa continuar sendo drop.
+Se VDJ indica sinal alto enquanto PCM não tem sinal,
+continua fallback normal sem anunciar impacto por troca
+de medidor. Seek não fica preso ao limite antigo. Campo
+diagnóstico energy_domain aditivo. Nenhuma alteração Rust,
+visual, lasers, efeitos ou modo do festival.
+
+**Validação local:** 6/6 novos testes de handoff (reprodução
+determinística, impacto legítimo na mesma escala e após
+rebase, cue nomeado/impacto já confirmado, seek e retorno
+de silêncio genuíno); 18/18 cenários Music Engine completos;
+6/6 testes de controles, 3/3 micro-ritmo. Teste PCM real
+com Bridge 0.17.1 e mock VDJ: 13 médias + 13 agudas,
+mínimo 47 ms, nada de drop; PCM→espectro→PCM sem evento
+drop_impact, incluindo 3 s de observação após retorno;
+780 consultas somente leitura. Novo CI exato e QA
+Chromium farão a mesma verificação. Não publicado;
+Windows, RTX e VirtualDJ reais ainda pendentes.
