@@ -2291,3 +2291,42 @@ de compatibilidade com todos os plugins reais.
 Arquivos: `tests/test_control_legacy_fallback.py`,
 `docs/qa/r57-legacy-control-summary.json`. Candidata e
 publicação intactas; somente branch QA.
+
+## Rodada 58 — 23/12/2026, 08h15 BRT — ciclos musicais sucessivos e proteção de impactos
+
+Três repetições dos cinco estados musicais no palco original
+completo, sem atalhos de QA. Artefato 420be1b4, manifesto 12/12.
+A prova de integridade funcional em WebGL2 software 640×360
+mantém o público e MSAA. Teste em branch isolada
+`qa/production-soak-r58`, commit 4f235311.
+
+Duas tentativas com relógio real em rasterizador CPU não
+aprovaram todos os impactos: uma completou 1 ciclo, outra 2,
+com um frame medido de 4753,6 ms; essa demora ultrapassa o
+prazo de validade de eventos (2 s). Não é medição na RTX
+nem comprova defeito do detector em tempo real. Preservados
+os guards de sincronização e descarte de eventos antigos.
+
+Separado o teste funcional com relógio controlado por leitura
+do WASM: um novo pacote avança 0,75 batida a cada leitura;
+evento timestamp na primeira entrega, não renovado em
+repetições. O modo não mede latência/performance. Resultado
+CI 51312846495: **15/15 fases, três drops exatos, zero
+drops indevidos ou duplicados**, estados validados no HUD
+real, 439 pulseiras, WebGL2/MSAA, escala 1, QA vazio.
+Contagem final dos impactos 0,0,1,1,1; 1,1,2,2,2; 2,2,3,3,3.
+Amostras de heap JS ~6,23→6,11 MB, DOM 334→339 nós; listeners
+97→497 sem coleta de lixo forçada: diagnóstico inconclusivo,
+não afirmar vazamento nem ausência dele. Não é prova de 60 FPS
+ou de sincronização real.
+
+Evidence: `docs/qa/r58-functional-soak.json`. Teste real-time
+preservado, só executar na RTX nativa quando Gabriel voltar.
+Nada publicado, nenhum código runtime alterado.
+
+Executar o teste real-time usando o script da branch acima
+(`tools/test_led_perf.cjs` daquele commit, não o gate original
+do bundle) com `--mode=prod-soak --visible --backend=webgpu
+--width=1920 --expected-new=420be1b4bd21875571e0978997c063923edbd6fe
+--manifest=qa_release_manifest.json --out=soak-rtx`.
+Não incluir --step-clock ou --software no teste real-time.

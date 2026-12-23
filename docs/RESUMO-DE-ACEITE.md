@@ -136,3 +136,4 @@ auditoria ou validação; não acrescenta recurso visual.
 | 55 | compatibilidade de áudio 44,1/48/96 kHz, mono/estéreo/8 canais | QA concluído; sem deploy |
 | 56 | 28 testes JS nos dois artefatos exatos; TikTok preservar módulos | QA concluído; sem deploy |
 | 57 | controles DJ via consultas individuais de plugin sem agrupamento | QA concluído; sem deploy |
+| 58 | 15 fases e três impactos distintos, relógio funcional; tempo real aguarda RTX | QA funcional concluído; sem deploy |

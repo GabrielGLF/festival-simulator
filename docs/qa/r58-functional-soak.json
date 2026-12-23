@@ -1,0 +1,244 @@
+{
+  "audit": {
+    "backend": "webgl2",
+    "canvas": [
+      640,
+      360
+    ],
+    "wasm": "http://127.0.0.1:35649/new/show3d_bg.wasm",
+    "hudAdapter": "ANGLE (Google, Vulkan 1.3.0 (SwiftShader Device (Subzero) (0x0000C0DE)), SwiftShader driver) Cpu",
+    "qa": "",
+    "crowd": "",
+    "profile": {
+      "quality": "unico",
+      "scale": 1,
+      "aa": "msaa",
+      "isolate": []
+    },
+    "flags": "",
+    "wristbandLogs": [
+      "%cINFO%c src/crowd.rs:845%c Audience wristbands by sector: [51, 63, 64, 64, 64, 64, 33, 36] color: whitesmoke; background: #444 color: gray; font-style: italic color: inherit"
+    ]
+  },
+  "cycles": 3,
+  "states": [
+    {
+      "label": "1-groove",
+      "state": "GROOVE",
+      "drops": 0,
+      "dropBeat": null,
+      "fixtureBeat": 4.75,
+      "camera": "Big Room · câmera diretor: frontal monumental",
+      "audio": true,
+      "control": true
+    },
+    {
+      "label": "1-false-forecast",
+      "state": "BUILDUP",
+      "drops": 0,
+      "dropBeat": null,
+      "fixtureBeat": 6.25,
+      "camera": "Big Room · câmera diretor: frontal monumental",
+      "audio": true,
+      "control": true
+    },
+    {
+      "label": "1-confirmed",
+      "state": "DROP",
+      "drops": 1,
+      "dropBeat": 8.25296688079834,
+      "fixtureBeat": 7.75,
+      "camera": "Big Room · câmera diretor: hero do palco",
+      "audio": true,
+      "control": true
+    },
+    {
+      "label": "1-high",
+      "state": "HIGH_ENERGY",
+      "drops": 1,
+      "dropBeat": 8.25296688079834,
+      "fixtureBeat": 9.25,
+      "camera": "Big Room · câmera diretor: frontal aberto",
+      "audio": true,
+      "control": true
+    },
+    {
+      "label": "1-breakdown",
+      "state": "BREAKDOWN",
+      "drops": 1,
+      "dropBeat": 8.25296688079834,
+      "fixtureBeat": 10.75,
+      "camera": "Big Room · câmera diretor: frontal aberto",
+      "audio": true,
+      "control": false
+    },
+    {
+      "label": "2-groove",
+      "state": "GROOVE",
+      "drops": 1,
+      "dropBeat": 8.25296688079834,
+      "fixtureBeat": 20.5,
+      "camera": "Big Room · câmera diretor: frontal aberto",
+      "audio": true,
+      "control": true
+    },
+    {
+      "label": "2-false-forecast",
+      "state": "BUILDUP",
+      "drops": 1,
+      "dropBeat": 8.25296688079834,
+      "fixtureBeat": 22,
+      "camera": "Big Room · câmera diretor: frontal aberto",
+      "audio": true,
+      "control": true
+    },
+    {
+      "label": "2-confirmed",
+      "state": "DROP",
+      "drops": 2,
+      "dropBeat": 24.00083351135254,
+      "fixtureBeat": 23.5,
+      "camera": "Big Room · câmera diretor: frontal aberto",
+      "audio": true,
+      "control": true
+    },
+    {
+      "label": "2-high",
+      "state": "HIGH_ENERGY",
+      "drops": 2,
+      "dropBeat": 24.00083351135254,
+      "fixtureBeat": 25,
+      "camera": "Big Room · câmera diretor: frontal aberto",
+      "audio": true,
+      "control": true
+    },
+    {
+      "label": "2-breakdown",
+      "state": "BREAKDOWN",
+      "drops": 2,
+      "dropBeat": 24.00083351135254,
+      "fixtureBeat": 26.5,
+      "camera": "Big Room · câmera diretor: frontal aberto",
+      "audio": true,
+      "control": false
+    },
+    {
+      "label": "3-groove",
+      "state": "GROOVE",
+      "drops": 2,
+      "dropBeat": 24.00083351135254,
+      "fixtureBeat": 36.25,
+      "camera": "Big Room · câmera diretor: frontal aberto",
+      "audio": true,
+      "control": true
+    },
+    {
+      "label": "3-false-forecast",
+      "state": "BUILDUP",
+      "drops": 2,
+      "dropBeat": 24.00083351135254,
+      "fixtureBeat": 37.75,
+      "camera": "Big Room · câmera diretor: frontal aberto",
+      "audio": true,
+      "control": true
+    },
+    {
+      "label": "3-confirmed",
+      "state": "DROP",
+      "drops": 3,
+      "dropBeat": 39.78333282470703,
+      "fixtureBeat": 40,
+      "camera": "Big Room · câmera diretor: frontal aberto",
+      "audio": true,
+      "control": true
+    },
+    {
+      "label": "3-high",
+      "state": "HIGH_ENERGY",
+      "drops": 3,
+      "dropBeat": 39.78333282470703,
+      "fixtureBeat": 42.25,
+      "camera": "Big Room · câmera diretor: frontal aberto",
+      "audio": true,
+      "control": true
+    },
+    {
+      "label": "3-breakdown",
+      "state": "BREAKDOWN",
+      "drops": 3,
+      "dropBeat": 39.78333282470703,
+      "fixtureBeat": 43.75,
+      "camera": "Big Room · câmera diretor: frontal aberto",
+      "audio": true,
+      "control": false
+    }
+  ],
+  "memory": [
+    {
+      "label": "warmup",
+      "heap": {
+        "usedSize": 6233244,
+        "totalSize": 8871936,
+        "embedderHeapUsedSize": 1173128,
+        "backingStorageSize": 1038304
+      },
+      "dom": {
+        "documents": 1,
+        "nodes": 334,
+        "jsEventListeners": 97
+      }
+    },
+    {
+      "label": "cycle-1",
+      "heap": {
+        "usedSize": 6028148,
+        "totalSize": 6774784,
+        "embedderHeapUsedSize": 1255000,
+        "backingStorageSize": 195746
+      },
+      "dom": {
+        "documents": 1,
+        "nodes": 325,
+        "jsEventListeners": 147
+      }
+    },
+    {
+      "label": "cycle-2",
+      "heap": {
+        "usedSize": 6041092,
+        "totalSize": 7036928,
+        "embedderHeapUsedSize": 1605168,
+        "backingStorageSize": 306646
+      },
+      "dom": {
+        "documents": 1,
+        "nodes": 332,
+        "jsEventListeners": 312
+      }
+    },
+    {
+      "label": "cycle-3",
+      "heap": {
+        "usedSize": 6111956,
+        "totalSize": 7299072,
+        "embedderHeapUsedSize": 2277408,
+        "backingStorageSize": 320239
+      },
+      "dom": {
+        "documents": 1,
+        "nodes": 339,
+        "jsEventListeners": 497
+      }
+    }
+  ],
+  "revisions": {
+    "new": "420be1b4bd21875571e0978997c063923edbd6fe",
+    "stock": null
+  },
+  "manifestChecked": {
+    "candidate": 12
+  },
+  "stepClock": true,
+  "pass": "production-soak",
+  "notes": "Software functional step-clock scene integrity; not real-time audio, FPS or leak guarantee."
+}
