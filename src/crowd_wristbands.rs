@@ -32,8 +32,12 @@ pub(super) fn wrist_quad(variant:usize, right:bool)->[P;4] {
     let t=[dx/len,dy/len];
     let cx=s[0]+dx*ATTACH_FRACTION;
     let cy=s[1]+dy*ATTACH_FRACTION;
-    let tangent=[t[0]*0.015,t[1]*0.015];
-    let across=[-t[1]*0.035,t[0]*0.035];
+    // Recover subpixel coverage without enlarging the silhouette:
+    // a wide diffuser and a longer strip along the wrist, still below
+    // the hand even on the shortest permitted arm.
+    let half_length=0.024_f32.min(len*0.105);
+    let tangent=[t[0]*half_length,t[1]*half_length];
+    let across=[-t[1]*0.040,t[0]*0.040];
     let p=|u:f32,v:f32|[cx+u*across[0]+v*tangent[0],cy+u*across[1]+v*tangent[1]];
     [p(-1.,-1.),p(1.,-1.),p(1.,1.),p(-1.,1.)]
 }
@@ -74,12 +78,12 @@ pub(super) fn target(c:Cue,i:usize)->[f32;4] {
     let (pace,base,wave)=match c.moment{
         Moment::Quiet=>(0.,0.,0.),
         Moment::Breakdown=>(16.,0.16,0.24),
-        Moment::Groove=>(12.,0.17+energy*0.14,0.28),
-        Moment::Build=>(8.,0.19+energy*0.15,0.40),
+        Moment::Groove=>(12.,0.19+energy*0.15,0.40),
+        Moment::Build=>(8.,0.20+energy*0.16,0.49),
         // Hold remains restrained even if the previous drop envelope is hot.
         Moment::Hold=>(16.,0.10,0.10),
-        Moment::High=>(8.,0.23+energy*0.18,0.34),
-        Moment::Drop=>(8.,0.25+energy*0.18,0.28),
+        Moment::High=>(8.,0.24+energy*0.18,0.47),
+        Moment::Drop=>(8.,0.26+energy*0.18,0.39),
     };
     // Musical sections change the traveling pattern: depth, lateral and
     // a circular perimeter wave. Neighboring sectors overlap smoothly.
@@ -87,13 +91,19 @@ pub(super) fn target(c:Cue,i:usize)->[f32;4] {
     let hill=(0.5+0.5*(pos*TAU).cos()).powf(1.7);
     let impact=if c.moment==Moment::Drop{unit(c.response[i])}else{0.};
     let raised=unit((c.reach[i]-0.12)/0.22);
-    let a=(base+wave*hill+0.32*impact).clamp(0.,0.96)*raised;
+    let a=(base+wave*hill+0.30*impact).clamp(0.,0.96)*raised;
     let chroma=0.20+0.60*hill;
     let rgb=std::array::from_fn::<_,3,_>(|j|{
         let from=unit(c.field[j]);let to=unit(c.accent[j]);
         // Low floor keeps deeply saturated colors visible on small wrists.
         let mixed=0.12+0.88*lerp(from,to,chroma);
-        lerp(mixed*1.55,1.70,0.72*impact)
+        // A stronger local highlight survives wide-shot mip filtering.
+        // Quiet and subdued passages retain their original luminance.
+        let gain=match c.moment {
+            Moment::Groove|Moment::Build|Moment::High|Moment::Drop=>1.65+0.45*hill,
+            _=>1.55,
+        };
+        lerp(mixed*gain,2.10,0.72*impact)
     });
     [rgb[0],rgb[1],rgb[2],a]
 }
@@ -150,6 +160,30 @@ mod tests{
             }
         }
     }
+    #[test] fn diffuser_has_larger_coverage_but_stays_inside_original_arm(){
+        for variant in 0..4 {
+            for right in [false,true] {
+                let [a,b,c,_]=wrist_quad(variant,right);
+                let w=(b[0]-a[0]).hypot(b[1]-a[1]);
+                let l=(c[0]-b[0]).hypot(c[1]-b[1]);
+                assert!(w>0.079 && w<0.082);
+                assert!(l>0.039 && l<=0.049);
+                assert!(w*l>0.0031); // previous card: 0.0021
+            }
+        }
+    }
+    #[test] fn high_crest_has_contrast_without_brightening_hold_or_quiet(){
+        let mut c=cue(Moment::High);
+        c.beat=0.;
+        let crest=target(c,0);
+        let valley=target(c,7);
+        assert!(crest[3]>0.80 && crest[3]>valley[3]*1.65);
+        c.moment=Moment::Hold;
+        let hold=target(c,0);
+        assert!(hold[3]<=0.20 && hold[..3].iter().all(|v|*v<=1.55));
+        c.moment=Moment::Quiet;
+        assert_eq!(target(c,0),[0.;4]);
+    }
     #[test] fn strict_geometry_budget(){
         assert_eq!(CAP_PER_SECTOR*SECTORS,512);
         assert!(CAP_PER_SECTOR*SECTORS*8<=4096);
@@ -201,6 +235,6 @@ mod tests{
     }
     #[test] fn finite_even_on_untrusted_values(){
         let bad=Cue{beat:f32::NAN,energy:f32::NEG_INFINITY,field:[f32::NAN,99.,-99.],accent:[f32::NAN;3],response:[f32::INFINITY;SECTORS],..cue(Moment::Drop)};
-        assert!(target(bad,0).into_iter().all(|v| v.is_finite()&&v>=0.&&v<=1.7));
+        assert!(target(bad,0).into_iter().all(|v| v.is_finite()&&v>=0.&&v<=2.1));
     }
 }

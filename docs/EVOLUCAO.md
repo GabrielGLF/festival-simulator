@@ -1433,3 +1433,95 @@ Controle de referência integrado: 28/28 PPM dos programas originais
 forçados, byte-idênticos à candidata anterior. Mesma carga CPU
 0,240 ms/quadro baseline contra 0,255 ms/quadro integrado
 (painter + expansão somente; variação de host, não FPS).
+
+## Rodada 41 — 22/12/2026, 23h45 BRT — smoke visual do artefato real
+
+**Motivação:** os cinco diferenciais e as 31 artes passaram nos
+modelos, painter CPU e compilação, mas a RTX está desligada.
+Antes de publicar, buscar evidência adicional executando o
+WASM real em Chromium com renderização por software numa
+validação GitHub isolada, sem usar o PC/Bridge de Gabriel.
+**Mudanças:** teste com duas matrizes de backend, WebGPU e
+WebGL2, baixando o artefato exato do CI 51227426954
+(revisão 40f6a382…) sem recompilar. Três temas 3D forçados,
+HUD DROP, canvas 960×540 exclusivo para QA software,
+imagem não vazia, cores variadas, TikTok presente e
+Aftermovie ausente. Evidência PNG, JSON e erros guardados.
+Se candidato falhar, tenta controle anterior (revisão
+2303c2dc…, CI 51224223152) no mesmo backend. Não confunde
+falha do ambiente software com regressão automaticamente.
+Nenhum arquivo de produção alterado nem perfil gráfico do
+usuário reduzido. Artefato ainda candidato e sem medição RTX.
+**Arquivos:** tools/test_software_scene_smoke.py e
+.github/workflows/qa-five-software.yml; QA independente
+na branch qa/five-features-software.
+
+### Evidência da primeira matriz — 22/12, 23h47 BRT
+
+CI 51231117732 usou o WASM exato compilado. WebGL2 em Chromium
+software passou nos três temas: 28, 29, 30, 960×540, HUD DROP,
+câmera aérea, zero page errors; fração de pixels luminosos na
+área útil 34,4%, 34,6%, 34,0%, respectivamente; imagens reais
+inspecionadas, temas centrados, palco, crowd, LEDs e lasers
+visíveis, nenhuma interface de Aftermovie. Artefato de PNG/JSON
+17620496311 (SHA256 96ba017eda06e8a942364a8140c79cf40a03ff43bcd43e871c182d01f1325924).
+WebGPU forçado com adapter CPU retornou HUD mas canvas preto
+tanto na candidata quanto no controle anterior (programa 13),
+sem page error; não se atribui a nova versão nem se afirma
+validação WebGPU/RTX. Evidência 17619054526.
+Segunda matriz amplia teste: seleção automática de backend
+(no mesmo ambiente CPU), comparação crowd frontal/lateral
+em HIGH e quatro estéticas musicais com QA forçado; não é
+teste de performance, IA de gênero ou VirtualDJ real.
+
+### Evidência estendida — 22/12, 23h55 BRT
+
+CI 51231899840: **3/3 empregos aprovados**. O bootstrap sem
+forçar backend escolheu WebGL2 automaticamente no ambiente
+CPU e renderizou Saturno 3D (artefato 17619649143).
+Quatro estéticas QA forçadas renderizaram a cena real, HUD
+confirmou hipnótica/industrial/melódica/monumental com telas
+distintas, mesma câmera e beat fixo (artefato 17621465011,
+SHA256 3a6d8a0f73b0d5a72bc68b9c9f055ab1f8809fa05a5acb75e907b1e20b720edf).
+Comparativo HIGH frontal/lateral da candidata e controle
+anterior, quatro capturas renderizadas (artefato
+17620383017, SHA256 0ba929d9c8baac421682af6f5f36b2e087791c3bd36b0ebabda0ba02e90b9e73).
+Platéia e palco permanecem estáveis, mas pulseiras ainda
+discretas nas tomadas amplas de 960×540; não afirmar que a
+onda visual foi validada. Refinar legibilidade em tomada
+próxima e avaliar envelope depois de tempo para animação
+se estabilizar. O mapeamento foi validado no painter mas
+a extensão de padrões nas alas ainda merece ajuste visual.
+Estéticas têm telas distintas porém as cores do palco ainda
+ficam próximas no mesmo capítulo; é oportunidade de
+refino artístico. Software WebGL2 é evidência de render,
+não medição RTX, controle de VirtualDJ real nem garantia
+de qualidade visual final. Nenhuma revisão de produção
+alterada/publicada neste check.
+
+## Rodada 42 — 23/12/2026, 00h15 BRT — pulseiras legíveis à distância
+
+**Motivação:** as capturas reais da rodada 41 mostraram que
+as pulseiras de LED estavam discretas demais em plano aberto.
+A área do difusor foi ampliada dentro da própria silhueta do
+braço (0,0031–0,0039 UV² vs. 0,0021 UV², sem deslocar a mão).
+O núcleo maior e a cobertura alfa preservada nos mips ajudam
+a não perder o brilho em pixels pequenos. A onda de groove,
+build, high e drop tem crista mais luminosa e vales definidos;
+breakdown e hold mantêm os mesmos envelopes/luminância, e
+silêncio/resume continuam apagando imediatamente. White crest
+de impacto depende da confirmação anterior, não de previsão.
+
+**Orçamento:** os mesmos 8 lotes, teto 512 bandas, duas faces
+por banda, 4096 vértices/2048 triângulos, mesma textura/atlas e
+cadência de materiais. Nenhum objeto, luz ou passagem de render
+novo. Não altera o corpo, braços, celulares, lasers ou tela.
+
+**Validação:** dois novos testes de geometria e contraste,
+junto às oito verificações existentes. Para saber se é de fato
+visível, QA isolado permite comparação da própria revisão
+com/sem pulseiras (`qa=1,wristbands=off`, apenas ferramenta de
+teste, não opção do festival). O script de Chromium espera por
+HUDs reais distintos para maturar a animação mesmo em software,
+em vez de depender só de um segundo de relógio. CI e comparação
+visual em andamento; publicação depende de teste na RTX e VDJ.

@@ -314,9 +314,9 @@ fn atlas_image() -> Image {
                 // Existing spare atlas tile: rounded LED diffuser with a
                 // narrow bezel. The band remains rectangular, not a flare.
                 let q = (p - Vec2::splat(0.5)).abs();
-                let d = (q - Vec2::new(0.37, 0.34)).max(Vec2::ZERO).length() - 0.095;
+                let d = (q - Vec2::new(0.40, 0.40)).max(Vec2::ZERO).length() - 0.075;
                 alpha = ((0.015 - d) / 0.03).clamp(0.0, 1.0);
-                shade = if q.x < 0.40 && q.y < 0.37 { 0.96 } else { 0.30 };
+                shade = if q.x < 0.43 && q.y < 0.43 { 0.99 } else { 0.44 };
             }
             if eclipse && (row == 0 || col < 4 || col == 5) {
                 shade = (shade * 1.65 + 0.14).min(1.);
@@ -356,6 +356,10 @@ fn atlas_image() -> Image {
                 let (col, row) = (px / cell_w, py / cell_h);
                 let a_out = if row == 0 || col == 5 {
                     a_avg.powf(0.72)
+                } else if col == 7 && row == 1 {
+                    // Preserve the very small LED diffuser in distant
+                    // mip levels; the geometry still lies on the wrist.
+                    a_avg.powf(0.84)
                 } else {
                     a_avg
                 };
@@ -648,6 +652,8 @@ fn spawn_crowd(
     let mut band_meshes: [Builder; PHASES] = std::array::from_fn(|_| Builder::default());
     let mut band_counts = [0usize; PHASES];
     let mut band_rng = Rng(0x5752_4953_544C_4544);
+    // Isolated A/B in real renderer QA, never a production quality mode.
+    let bands_enabled = crate::qa_value("wristbands").as_deref()!=Some("off");
     let mut phone_rng = Rng(0x5048_4F4E_4553_2026);
     let mut phone_counts = [0usize; 3];
     let mut placed = 0usize;
@@ -729,7 +735,7 @@ fn spawn_crowd(
                     at,
                     [0.08, 0.70, 0.92, 1.0],
                 );
-                if band_rng.f32() < 0.66 && band_counts[phase] < wristbands::CAP_PER_SECTOR {
+                if bands_enabled && band_rng.f32() < 0.66 && band_counts[phase] < wristbands::CAP_PER_SECTOR {
                     add_wristband(&mut band_meshes[phase],c,w,h,av,band_rng.f32()<0.5);
                     band_counts[phase] += 1;
                 }
