@@ -1,0 +1,87 @@
+name: R61 exact beam dialogue artistic comparison (no deploy)
+on:
+  push:
+    branches: [qa/beam-dialogue-r61-v2]
+permissions:
+  contents: read
+  actions: read
+env:
+  EXPERIMENT: b7fef91ddda29f77d5ed77703d2ff9da1c1b5691
+  BASELINE: 420be1b4bd21875571e0978997c063923edbd6fe
+jobs:
+  visual:
+    runs-on: ubuntu-latest
+    timeout-minutes: 18
+    strategy:
+      fail-fast: false
+      matrix:
+        include:
+          - id: kick
+            state: high
+            beat: 22.15
+            kick: 1
+            bass: 1
+            snare: 0
+          - id: snare
+            state: high
+            beat: 22.15
+            kick: 0
+            bass: 0
+            snare: 1
+          - id: reverse
+            state: high
+            beat: 54.15
+            kick: 1
+            bass: 1
+            snare: 0
+          - id: neutral-slot
+            state: high
+            beat: 6.15
+            kick: 1
+            bass: 1
+            snare: 0
+          - id: protected-drop
+            state: drop
+            beat: 22.15
+            kick: 1
+            bass: 1
+            snare: 0
+    steps:
+      - uses: actions/checkout@v4
+      - name: Restore both exact builds
+        env:
+          GH_TOKEN: ${{ github.token }}
+        run: |
+          gh run download 51372749200 --name festival-beam-dialogue-r61 --dir candidate
+          gh run download 51264537971 --name festival-camera-editor-candidate --dir baseline
+          test "$(cat candidate/revision.txt)" = "$EXPERIMENT"
+          test "$(cat baseline/revision.txt)" = "$BASELINE"
+      - name: Isolated Chrome
+        run: |
+          python3 -m venv "$RUNNER_TEMP/smoke-env"
+          source "$RUNNER_TEMP/smoke-env/bin/activate"
+          python3 -m pip install --only-binary=:all: playwright==1.66.1 pillow
+      - name: Same musical input on both scene builds
+        run: |
+          source "$RUNNER_TEMP/smoke-env/bin/activate"
+          browser="$(command -v google-chrome || command -v chromium)"
+          test -n "$browser"
+          for version in baseline candidate; do
+            sha="$BASELINE"; expected=none
+            if [[ "$version" == "candidate" ]]; then
+              sha="$EXPERIMENT"
+              case "${{ matrix.id }}" in
+                kick) expected=positive ;;
+                snare|reverse) expected=negative ;;
+                neutral-slot) expected=neutral ;;
+                protected-drop) expected=protected ;;
+              esac
+            fi
+            python3 tools/test_beam_dialogue_trace.py --site "$version" --revision "$sha" --executable "$browser" --backend webgl2 --camera 0 --state ${{ matrix.state }} --beat ${{ matrix.beat }} --kick ${{ matrix.kick }} --bass ${{ matrix.bass }} --snare ${{ matrix.snare }} --hat 0 --mature-updates 4 --expected-dialogue "$expected" --programs 11 --out "evidence/$version"
+          done
+      - uses: actions/upload-artifact@v4
+        if: always()
+        with:
+          name: r61-v2-visual-${{ matrix.id }}
+          path: evidence/
+          retention-days: 7
