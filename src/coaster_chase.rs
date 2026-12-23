@@ -18,7 +18,10 @@ pub fn levels(s: f32, length: f32, energy: f32) -> [u8; SECTORS] {
 }
 pub fn color(level: u8) -> [f32; 3] {
     let k = level.min(STEPS) as f32 / STEPS as f32;
-    [0.045 + 0.58 * k, 1.05 + 2.1 * k, 1.25 + 2.25 * k]
+    // Keep the approved R63 ice-blue base. The train creates a
+    // distinct warm champagne trail, not a dimmer track outside its wake.
+    let k = (k * 1.22).clamp(0.0, 1.0);
+    [0.06 + 3.44 * k, 2.10 + 0.55 * k, 2.42 - 1.75 * k]
 }
 #[cfg(test)]
 mod tests {
@@ -48,6 +51,8 @@ mod tests {
         let loud=levels(30.0,360.0,20.0);
         assert!(quiet[0]<loud[0]); assert_eq!(loud[0],STEPS);
         assert_eq!(color(255),color(STEPS));
+        assert_eq!(color(0),[0.06,2.10,2.42]);
+        let hot=color(STEPS); assert!(hot[0]>hot[1] && hot[1]>hot[2]);
     }
     #[test] fn trailing_zone_is_longer_than_leading_zone() {
         let x=levels(90.0,360.0,1.0);
