@@ -1746,3 +1746,34 @@ Isso verifica a cadeia e o fallback da integração em
 ambiente isolado; não é captura WASAPI, plugin Windows,
 classificação de música real nem benchmark RTX. Nenhuma
 alteração de código de produção ou publicação.
+
+## Rodada 46 — 23/12/2026, 01h50 BRT — PCM estéreo até os efeitos
+
+**Motivação:** confirmar a solicitação de microbatidas e
+sintetizadores rápidos no caminho real, não apenas um
+JSON inventado. A versão candidata continua a mesma.
+
+**QA:** endpoint PyAudio falso exclusivo do teste fornece
+PCM estéreo 16-bit/48 kHz em blocos de 1024, sem dispositivo
+de áudio real. Executa o `_audio_capture_loop` original,
+com FFT, bandas, MicroRhythm, fusão, Bridge, SSE e navegador
+reais. Testa graves/altos distribuídos entre canais,
+sequência acelerada de 13 notas médias e 13 agudas (sem
+bater nova batida grave), silêncio digital, captura parada
+e retomada. No transporte, deduplica sequências reais
+recebidas e exige >=10 ataques de cada grupo, intervalo
+mínimo <75 ms e nenhum drop no trecho. No WASM exato,
+busca telemetrias ao vivo e contador de micro-feixes reais
+(`qa=1,lights=1`), ausência em silêncio/fonte antiga e
+retorno do áudio. Nenhum hardware, arquivos de música,
+credenciais, alteração de produção ou publicação.
+
+**Evidência local:** PCM sintético atravessou o loop real e
+`/music`: graves/altos simultâneos 0,9512/0,8036 nas
+bandas corretas, 13/13 notas médias e 13/13 agudas, mínimo
+47,0 ms observado, nenhum drop nos dois trechos; zero PCM
+apagou os envelopes e os microataques, captura parada
+expirou o campo mantendo o relógio VDJ; retorno recuperou
+os canais. 579 requisições à fonte simulada. Navegador
+e WASM ainda serão validados no CI isolado. Sem alegar
+captura WASAPI Windows ou FPS do Gabriel.

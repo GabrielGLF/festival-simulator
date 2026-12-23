@@ -2,7 +2,8 @@
 
 All VirtualDJ responses come from a read-only localhost fixture. Never use
 a real plugin, sound card, user PC, credentials, or live VirtualDJ: the
-Bridge is explicitly run with NO_AUDIO, NO_UPDATE, NO_PIP. The test refuses
+Bridge is explicitly run with NO_AUDIO, NO_UPDATE, NO_PIP. Audio modes
+replace only the capture endpoint with a generated stereo PCM stream. The test refuses
 to start if its required localhost port is already occupied.
 """
 import argparse
@@ -26,13 +27,16 @@ p.add_argument("--site", type=Path, required=True)
 p.add_argument("--revision", required=True)
 p.add_argument("--bridge", type=Path, required=True)
 p.add_argument("--executable", required=True)
-p.add_argument("--mode", choices=["transport", "wasm"], required=True)
+p.add_argument("--mode", choices=["transport", "wasm", "audio-transport", "audio-wasm"], required=True)
 p.add_argument("--out", type=Path, required=True)
 a = p.parse_args()
+is_audio = a.mode.startswith("audio-")
+is_wasm = a.mode.endswith("wasm")
 assert (a.site / "revision.txt").read_text().strip() == a.revision
 a.out.mkdir(parents=True, exist_ok=True)
 a.out = a.out.resolve()
 a.bridge = a.bridge.resolve()
+audio_mode_file = a.out / "audio-mode.txt"
 a.site = a.site.resolve()
 PORT = 5001
 # Refuse to commandeer an existing Bridge before starting anything.
@@ -112,7 +116,7 @@ class MockVirtualDJ(BaseHTTPRequestHandler):
 class Site(SimpleHTTPRequestHandler):
     def log_message(self, *_): pass
     def do_GET(self):
-        if a.mode == "transport" and urlparse(self.path).path == "/":
+        if not is_wasm and urlparse(self.path).path == "/":
             # Use the actual compiled site's JS, excluding ONLY its Bevy
             # module loader to isolate transport as in the existing tests.
             html = re.sub(r'<script type="module">[\s\S]*?</script>', "",
@@ -139,9 +143,15 @@ def start_bridge(plugin_port):
         VDJ_PASSWORD="", FESTIVAL_BRIDGE_PORT=str(PORT), FESTIVAL_FORCE_DEMO="0",
         FESTIVAL_NO_AUDIO="1", FESTIVAL_NO_UPDATE="1", FESTIVAL_NO_PIP="1",
         FESTIVAL_DIAG_LOG=str(a.out / "bridge-diagnostics.jsonl"))
+    # Audio QA substitutes ONLY a fake PyAudio endpoint, with an explicit
+    # guard against any real sound-card capture from the Bridge.
+    cmd=[sys.executable, str(a.bridge)]
+    if is_audio:
+        env["FESTIVAL_QA_AUDIO_MODE"]=str(audio_mode_file)
+        cmd=[sys.executable, str(Path(__file__).with_name("run_synthetic_audio_bridge.py").resolve()),str(a.bridge)]
     # Use a log file rather than a pipe: no blocked child on verbose output.
     with (a.out / "bridge-process.log").open("ab") as log:
-        proc = subprocess.Popen([sys.executable, str(a.bridge)], env=env,
+        proc = subprocess.Popen(cmd, env=env,
             cwd=a.out, stdout=log, stderr=subprocess.STDOUT)
     processes.append(proc)
     end = time.monotonic() + 10
@@ -184,7 +194,7 @@ def wait_packet(tab, label, predicate, live=None):
         } catch(e) {}
         return false;
     }"""
-    timeout = 150_000 if a.mode == "wasm" else 12_000
+    timeout = 150_000 if is_wasm else 12_000
     obs = tab.wait_for_function(script, polling=100, timeout=timeout).json_value()
     packet = obs["packet"]
     detail = packet.get("control_detail")
@@ -206,6 +216,107 @@ ACTIVE = "p.deck===1 && d?.deck===1 && d.filter_active===true && d.filter_positi
 NEUTRAL = "p.deck===1 && d?.deck===1 && d.filter_active===false && d.loop_active===false && d.effects_active===false && d.loop_beats===undefined && d.mix_overlap===0.6"
 SWITCHED = "p.deck===2 && d?.deck===2 && d.filter_active===true && d.filter_position===0.16 && d.loop_active===true && d.loop_beats===2 && d.effects_active===false && d.mix_overlap===undefined"
 UNSUPPORTED = "p.deck===2 && d===null"
+
+def set_audio(mode):
+    tmp=audio_mode_file.with_suffix(".new")
+    tmp.write_text(mode)
+    tmp.replace(audio_mode_file)
+    print("PCM fixture:",mode,flush=True)
+
+def save_audio(obs):
+    observations.append(obs)
+    print(json.dumps(obs,ensure_ascii=False),flush=True)
+    (a.out/"observations.json").write_text(json.dumps(observations,indent=2,ensure_ascii=False))
+
+def wait_audio(tab,label,predicate,live=None,lights=None):
+    if live is not None: tab.evaluate("window.__e2eAudioMatchedHud=undefined")
+    script="""() => {
+        const p=JSON.parse(window.__readFestivalJson?.()||'null');
+        const d=p?.audio_detail,h=window.__festivalLastHud,l=window.__festivalLighting;
+        if(!p || p.protocol_version!==3 || p.bridge_version!=='0.17.0'
+          || !p.playing || !p.source.startsWith('virtualdj') || !("""+predicate+""")) return false;
+        """+(f"""
+        if(!h) return false;
+        if(window.__e2eAudioMatchedHud===undefined){{
+            window.__e2eAudioMatchedHud=h;return false;
+        }}
+        if(h===window.__e2eAudioMatchedHud || !h.source.startsWith('virtualdj')
+           || h.audio_detail_live!=={str(live).lower()})return false;
+        """ if live is not None else "")+(f"if(!l || !(l.micro {lights}))return false;" if lights else "")+"""
+        return {seq:window.__readFestivalSeq(),source:p.source,quality:p.signal_quality,
+            playing:p.playing,beat:p.beat_number,drop:p.drop_detected,detail:d,hud:h||null,lights:l||null};
+    }"""
+    obs=tab.wait_for_function(script,polling=100,timeout=150_000 if is_wasm else 12_000).json_value()
+    obs["label"]=label
+    if obs["detail"] is not None:
+        d=obs["detail"]
+        assert 0<=d["sample_age_ms"]<=250 and len(d["bands"])==8 and len(d["wave"])==16
+        assert len(d["transients"])==8
+    save_audio(obs)
+    return obs
+
+def collect_phrase(tab,mode,band):
+    set_audio(mode)
+    # Sample the real latest EventSource packet, retaining sequence IDs
+    # rather than counting a held onset repeatedly.
+    result=tab.evaluate("""async band=>{
+        let seen=new Map(), packets=0, lastSeq=-1, dropPackets=0;
+        const t=performance.now();
+        return await new Promise(resolve=>{
+            const tick=setInterval(()=>{
+                const ms=performance.now()-t;
+                try{
+                    const p=JSON.parse(window.__readFestivalJson?.()||'null');
+                    const seq=window.__readFestivalSeq?.();
+                    if(ms>350 && p?.audio_detail && seq!==lastSeq){
+                        lastSeq=seq;packets++;
+                        if(p.drop_detected)dropPackets++;
+                        for(const h of p.audio_detail.micro||[]){
+                            if(h.band===band && !seen.has(h.seq)){
+                                seen.set(h.seq, {...h,packetAge:p.audio_detail.sample_age_ms,arrival:ms});
+                            }
+                        }
+                    }
+                }catch(e){}
+                if(ms>=3800){clearInterval(tick);resolve({packets,dropPackets,hits:[...seen.values()]})}
+            },10);
+        });
+    }""",band)
+    # Real time scheduling and 30 Hz SSE may miss individual captures, but
+    # the rapid final notes must still make it to the browser.
+    good=[h for h in result["hits"] if .0<=h["packetAge"]<=250]
+    assert len(good)>=10,(mode,result)
+    assert min(h["gap_ms"] for h in good if h["gap_ms"]>0)<75,(mode,result)
+    assert result["dropPackets"]==0,(mode,result)
+    # No structural drop is required for a high/mid transient to arrive.
+    record=dict(label=mode+"_accelerating",band=band,**result)
+    save_audio(record)
+
+def run_audio(tab):
+    live=True if is_wasm else None
+    panned="p.source==='virtualdj+audio' && d && !d.silence && d.bands[1]>.9 && d.bands[6]>.8"
+    wait_audio(tab,"stereo_panned_bass_and_high",panned,live)
+    for mode,band in (("mid",1),("high",2)):
+        if not is_wasm:
+            collect_phrase(tab,mode,band)
+        else:
+            set_audio(mode)
+            # Actual batch telemetry: a physical micro lane is enabled,
+            # with the matching spectral group in the same real SSE data.
+            wait_audio(tab,mode+"_micro_laser_lane",
+                f"p.source==='virtualdj+audio' && d && d.micro.some(x=>x.band==={band} && x.strength>.25)",
+                True,">0")
+    set_audio("quiet")
+    wait_audio(tab,"true_zero_pcm",
+        "d && d.silence && d.level===0 && d.wave.every(x=>x===0) && d.micro.length===0",
+        live,"===0" if is_wasm else None)
+    set_audio("stall")
+    wait_audio(tab,"capture_stale_beat_alive","d===null && p.source==='virtualdj'",
+        False if is_wasm else None,"===0" if is_wasm else None)
+    set_audio("panned")
+    wait_audio(tab,"capture_recovers",panned,live)
+
+if is_audio: set_audio("panned")
 
 with ThreadingHTTPServer(("127.0.0.1", 0), MockVirtualDJ) as plugin, \
      ThreadingHTTPServer(("127.0.0.1", 0), partial(Site, directory=a.site)) as site:
@@ -229,35 +340,40 @@ with ThreadingHTTPServer(("127.0.0.1", 0), MockVirtualDJ) as plugin, \
                 tab.on("console", lambda m: console.append(m.text[:1000]) if m.type in ("error","warning") else None)
                 # Never force state=...; that would replace actual music with
                 # a demo and clear control_detail in the Rust consumer.
-                suffix = "/?backend=webgl2&qa=1,cam=5,program=3&crowd=off" if a.mode=="wasm" else "/"
+                suffix = "/?backend=webgl2&qa=1,cam=5,program=3&crowd=off" if is_wasm else "/"
+                if is_audio and is_wasm:
+                    suffix="/?backend=webgl2&qa=1,cam=5,program=17,lights=1&crowd=off"
                 tab.goto(origin+suffix, wait_until="domcontentloaded", timeout=35_000)
-                if a.mode=="wasm":
+                if is_wasm:
                     tab.wait_for_function("window.__festivalLastHud && !document.querySelector('#loading')", timeout=150_000)
-                live = True if a.mode=="wasm" else None
-                first = wait_packet(tab, "active_filter_loop_fx_overlap", ACTIVE, live)
-                if a.mode=="transport":
-                    set_mode("neutral")
-                    wait_packet(tab, "controls_explicitly_off", NEUTRAL)
-                set_mode("switched")
-                wait_packet(tab, "deck2_new_controls_no_overlap", SWITCHED, live)
-                set_mode("unsupported")
-                unavailable = wait_packet(tab, "optional_controls_unavailable_beat_alive", UNSUPPORTED,
-                            False if a.mode=="wasm" else None)
-                if a.mode=="wasm":
-                    assert unavailable["hud"]["drops"] == first["hud"]["drops"], observations
-                # A new real Bridge process (same port and actual endpoint)
-                # proves the existing browser EventSource reconnect path.
-                prev = observations[-1]["seq"]
-                stop_bridge(proc)
-                set_mode("recovered")
-                time.sleep(.65)
-                proc = start_bridge(plugin.server_port)
-                recovered = wait_packet(tab, "actual_bridge_restart_recovers_controls", SWITCHED, live)
-                assert recovered["seq"] > prev, (prev, recovered)
+                if is_audio:
+                    run_audio(tab)
+                else:
+                    live = True if is_wasm else None
+                    first = wait_packet(tab, "active_filter_loop_fx_overlap", ACTIVE, live)
+                    if a.mode=="transport":
+                        set_mode("neutral")
+                        wait_packet(tab, "controls_explicitly_off", NEUTRAL)
+                    set_mode("switched")
+                    wait_packet(tab, "deck2_new_controls_no_overlap", SWITCHED, live)
+                    set_mode("unsupported")
+                    unavailable = wait_packet(tab, "optional_controls_unavailable_beat_alive", UNSUPPORTED,
+                                False if is_wasm else None)
+                    if is_wasm:
+                        assert unavailable["hud"]["drops"] == first["hud"]["drops"], observations
+                    # A new real Bridge process (same port and actual endpoint)
+                    # proves the existing browser EventSource reconnect path.
+                    prev = observations[-1]["seq"]
+                    stop_bridge(proc)
+                    set_mode("recovered")
+                    time.sleep(.65)
+                    proc = start_bridge(plugin.server_port)
+                    recovered = wait_packet(tab, "actual_bridge_restart_recovers_controls", SWITCHED, live)
+                    assert recovered["seq"] > prev, (prev, recovered)
                 assert all(method=="GET" and path=="/query" for method,path,_ in calls)
-                assert any("FESTCTRL1|" in script for _,_,script in calls)
+                if not is_audio: assert any("FESTCTRL1|" in script for _,_,script in calls)
                 assert not errors, errors
-                if a.mode=="wasm":
+                if is_wasm:
                     assert tab.evaluate("window.__festivalBackend")=="webgl2"
                     # Diagnostic only: prove the game, not just its HUD, is
                     # on screen. QA crowd off/640x360, not production quality.

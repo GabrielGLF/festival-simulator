@@ -1,4 +1,4 @@
-name: Festival Bridge control end-to-end (no deploy)
+name: Festival real Bridge and synthetic PCM end-to-end (no deploy)
 on:
   push:
     branches: [qa/five-features-software]
@@ -12,7 +12,7 @@ jobs:
     strategy:
       fail-fast: false
       matrix:
-        mode: [transport, wasm]
+        mode: [transport, wasm, audio-transport, audio-wasm]
     steps:
       - uses: actions/checkout@v4
       - name: Restore exact prebuilt candidate and matching Bridge
@@ -29,7 +29,7 @@ jobs:
         run: |
           python3 -m venv "$RUNNER_TEMP/e2e-env"
           source "$RUNNER_TEMP/e2e-env/bin/activate"
-          python3 -m pip install --only-binary=:all: playwright==1.66.1 pillow
+          python3 -m pip install --only-binary=:all: playwright==1.66.1 pillow numpy==2.3.5
       - name: Actual Bridge and Chromium with synthetic plugin (read-only)
         timeout-minutes: 15
         run: |
