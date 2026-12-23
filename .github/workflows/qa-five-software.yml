@@ -1,10 +1,12 @@
-name: Festival clear screen sightlines R50 (no deploy)
+name: Festival R51 mapping isolation and production smoke (no deploy)
 on:
   push:
     branches: [qa/five-features-software]
 permissions:
   contents: read
   actions: read
+env:
+  CANDIDATE_SHA: 420be1b4bd21875571e0978997c063923edbd6fe
 jobs:
   screen-layout:
     runs-on: ubuntu-latest
@@ -15,32 +17,68 @@ jobs:
         include:
           - group: 00-01
             programs: "0,1"
+            camera: 0
+            crop: "--screen-crop"
           - group: 28-30
             programs: "28,29,30"
+            camera: 0
+            crop: "--screen-crop"
+          - group: side-28
+            programs: "28"
+            camera: 1
+            crop: ""
     steps:
       - uses: actions/checkout@v4
       - name: Restore exact compiled candidate
         env:
           GH_TOKEN: ${{ github.token }}
         run: |
-          gh run download 51258495149 --name festival-camera-editor-candidate --dir candidate
-          test "$(cat candidate/revision.txt)" = 699e0778471f0c203e76248ee141d922f8ee245e
+          gh run download 51264537971 --name festival-camera-editor-candidate --dir candidate
+          test "$(cat candidate/revision.txt)" = "$CANDIDATE_SHA"
+          node candidate/qa/test_led_perf.cjs candidate --verify-only --expected-new="$CANDIDATE_SHA" --manifest=tools/qa_release_manifest.json
       - name: Isolated Chrome dependencies
         run: |
           python3 -m venv "$RUNNER_TEMP/smoke-env"
           source "$RUNNER_TEMP/smoke-env/bin/activate"
           python3 -m pip install --only-binary=:all: playwright==1.66.1 pillow
-      - name: Inspect each actual main screen program at fixed angle
+      - name: Inspect actual screen and celestial materials
         timeout-minutes: 14
         run: |
           source "$RUNNER_TEMP/smoke-env/bin/activate"
           browser="$(command -v google-chrome || command -v chromium)"
           test -n "$browser"
-          python3 tools/test_software_scene_smoke.py --site candidate --revision 699e0778471f0c203e76248ee141d922f8ee245e --executable "$browser" --backend webgl2 --camera 0 --state high --beat 100.15 --mature-updates 2 --programs "${{ matrix.programs }}" --screen-crop --continue-on-error --out evidence
+          python3 tools/test_software_scene_smoke.py --site candidate --revision "$CANDIDATE_SHA" --executable "$browser" --backend webgl2 --camera ${{ matrix.camera }} --state high --beat 100.15 --mature-updates 2 --programs "${{ matrix.programs }}" ${{ matrix.crop }} --continue-on-error --out evidence
       - uses: actions/upload-artifact@v4
         if: always()
         with:
-          name: festival-r50-sightline-${{ matrix.group }}
+          name: festival-r51-layout-${{ matrix.group }}
+          path: evidence/
+          if-no-files-found: warn
+          retention-days: 7
+  production-route:
+    runs-on: ubuntu-latest
+    timeout-minutes: 15
+    steps:
+      - uses: actions/checkout@v4
+      - uses: actions/setup-node@v4
+        with:
+          node-version: 22
+      - name: Restore exact compiled candidate
+        env:
+          GH_TOKEN: ${{ github.token }}
+        run: |
+          gh run download 51264537971 --name festival-camera-editor-candidate --dir candidate
+          test "$(cat candidate/revision.txt)" = "$CANDIDATE_SHA"
+          node candidate/qa/test_led_perf.cjs candidate --verify-only --expected-new="$CANDIDATE_SHA" --manifest=tools/qa_release_manifest.json
+      - name: Full normal route (not an FPS benchmark)
+        run: |
+          browser="$(command -v google-chrome || command -v chromium)"
+          test -n "$browser"
+          node candidate/qa/test_led_perf.cjs candidate --mode=prod-smoke --software --backend=webgl2 --width=640 --chrome="$browser" --expected-new="$CANDIDATE_SHA" --manifest=tools/qa_release_manifest.json --out=evidence
+      - uses: actions/upload-artifact@v4
+        if: always()
+        with:
+          name: festival-r51-production-route
           path: evidence/
           if-no-files-found: warn
           retention-days: 7
