@@ -396,7 +396,8 @@ async function clean(){
    // Exact production route, no QA shortcuts; unique impact each cycle.
    // Software is only a stability diagnostic, not a throughput benchmark.
    A(expectedNew && manifestPath,"soak requires revision-verified artifact");
-   const stepClock=argv.includes("--step-clock");
+   const stepClock=argv.includes("--step-clock"), collectGc=argv.includes("--collect-gc");
+   A(!collectGc||soft,"GC diagnostic only in software QA");
    A(!stepClock||soft,"step clock is software functional QA only");
    A(soft||(visible&&width===1920&&backend==="webgpu"),"real-time hardware soak requires visible native 1080p WebGPU");
    await stage("new",{production:true},async(w,audit)=>{
@@ -434,7 +435,16 @@ async function clean(){
     const inspect=async(label)=>{
      const heap=await w.call("Runtime.getHeapUsage",{},60000);
      const dom=await w.call("Memory.getDOMCounters",{},60000);
-     memory.push({label,heap,dom});
+     const entry={label,heap,dom};
+     if(collectGc){
+      // Only diagnostic: renderer can retain uncollected wrappers in the
+      // DOM counter. Compare before vs two explicit full collections.
+      await w.call("HeapProfiler.enable",{},60000);
+      await w.call("HeapProfiler.collectGarbage",{},60000);
+      await w.call("HeapProfiler.collectGarbage",{},60000);
+      entry.postGc={heap:await w.call("Runtime.getHeapUsage",{},60000),dom:await w.call("Memory.getDOMCounters",{},60000)};
+     }
+     memory.push(entry);
     };
     await ev(w,"setTestScene("+JSON.stringify({label:"warmup",state:"GROOVE",...baseSignal,energy:68})+")",false,60000);
     await until(()=>ev(w,"window.__festivalLastHud?.state==='GROOVE' && window.__festivalLastHud?.source==='virtualdj'",false,60000),120000,"initial musical state");
@@ -456,7 +466,7 @@ async function clean(){
      const after=await hudState();A.equal(after.drops,drops,"breakdown dwell invented a drop");
     }
     const result={audit,cycles,states,memory,revisions,manifestChecked,stepClock,
-        pass:"production-soak",notes:stepClock?"Software functional step-clock scene integrity; not real-time audio, FPS or leak guarantee.":"Real-time synthetic musical cycles; heap/DOM diagnostic, not live VirtualDJ or GPU-memory leak guarantee."};
+        pass:"production-soak",collectGc,notes:stepClock?"Software functional step-clock scene integrity; not real-time audio, FPS or leak guarantee.":"Real-time synthetic musical cycles; heap/DOM diagnostic, not live VirtualDJ or GPU-memory leak guarantee."};
     FS.writeFileSync(P.join(out,"soak-result.json"),JSON.stringify(result,null,2));
     console.log(JSON.stringify(result));
    });
