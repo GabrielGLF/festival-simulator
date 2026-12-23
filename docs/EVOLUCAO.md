@@ -1473,3 +1473,28 @@ Segunda matriz amplia teste: seleção automática de backend
 (no mesmo ambiente CPU), comparação crowd frontal/lateral
 em HIGH e quatro estéticas musicais com QA forçado; não é
 teste de performance, IA de gênero ou VirtualDJ real.
+
+### Evidência estendida — 22/12, 23h55 BRT
+
+CI 51231899840: **3/3 empregos aprovados**. O bootstrap sem
+forçar backend escolheu WebGL2 automaticamente no ambiente
+CPU e renderizou Saturno 3D (artefato 17619649143).
+Quatro estéticas QA forçadas renderizaram a cena real, HUD
+confirmou hipnótica/industrial/melódica/monumental com telas
+distintas, mesma câmera e beat fixo (artefato 17621465011,
+SHA256 3a6d8a0f73b0d5a72bc68b9c9f055ab1f8809fa05a5acb75e907b1e20b720edf).
+Comparativo HIGH frontal/lateral da candidata e controle
+anterior, quatro capturas renderizadas (artefato
+17620383017, SHA256 0ba929d9c8baac421682af6f5f36b2e087791c3bd36b0ebabda0ba02e90b9e73).
+Platéia e palco permanecem estáveis, mas pulseiras ainda
+discretas nas tomadas amplas de 960×540; não afirmar que a
+onda visual foi validada. Refinar legibilidade em tomada
+próxima e avaliar envelope depois de tempo para animação
+se estabilizar. O mapeamento foi validado no painter mas
+a extensão de padrões nas alas ainda merece ajuste visual.
+Estéticas têm telas distintas porém as cores do palco ainda
+ficam próximas no mesmo capítulo; é oportunidade de
+refino artístico. Software WebGL2 é evidência de render,
+não medição RTX, controle de VirtualDJ real nem garantia
+de qualidade visual final. Nenhuma revisão de produção
+alterada/publicada neste check.
