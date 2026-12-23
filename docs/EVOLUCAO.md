@@ -2025,3 +2025,102 @@ do painter: a posição é idêntica entre os 31 PNGs.
 Próxima rodada: recuar somente esse par de suportes,
 preservar geometria, proporção, materiais e restante do
 palco original; recapturar para comprovar. Não publicado.
+
+## Rodada 50 — 23/12/2026, 02h41 BRT — retirar a obstrução do LED
+
+Alterado somente o plano Z dos dois suportes de
+`sculpture_detail` (x=±22,6), de stage_z−0,6 para
+stage_z−5,6. A face do painel está em stage_z−1,63;
+o suporte mais largo tem profundidade 3,95 m, portanto
+a frente dele agora está no máximo em stage_z−3,625
+(atrás do próprio painel e da sua estrutura imediata).
+Todos os vértices, alturas, materiais, malhas e objetos
+continuam iguais; não se altera nenhuma luz, programa
+LED, posição da câmera ou coreografia. Recuo físico,
+não furo, máscara, nem redução gráfica. Compilação
+WebGL2/WebGPU e comparação antes/depois pendentes.
+O PR continua rascunho e não será publicado antes da RTX.
+
+## Rodada 51 — 23/12/2026, 02h45 BRT — preservar o céu cenográfico dentro do mapeamento
+
+A auditoria do novo mapeamento encontrou uma colisão de
+classificação: o tipo 1 anteriormente também iluminava
+a coroa, os planetas, as torres nebulosas, a esfera
+armilar e os cristais do palco. Não são as quatro asas
+de vídeo. O ganho neutro, UV fixo e proteção específica
+do atlas acabavam aplicados nesses materiais.
+
+Separação explícita: somente o construtor físico de
+wing_mat usa MAPPED_WING_KIND=3; os demais mantêm seu
+tipo original. Para tipo 1 foram restaurados a animação
+UV, a mistura de cor, os ganhos e a guarda emissiva
+exatamente como em main 8ca2f7bc. As quatro asas mantêm
+o atlas, o ganho neutro, microtransientes e UV fixo.
+O banco micro musical é remapeado apenas para o novo
+tipo, conservando as quatro pistas originais.
+
+Validação estática local: ramo tipo 1 e guarda emissiva
+iguais byte a byte à produção; o único local que atribui
+o tipo novo é o construtor das asas; os cinco locais
+cenográficos não mudam. Novo teste Rust do contrato de
+tipos e micro-bancos preparado. Sem novas entidades,
+materiais ou passes. O compilador não está disponível
+neste ambiente; build e capturas ainda pendentes, para
+depois da comprovação visual da rodada 50. Não publicado.
+
+### Fechamento da rodada 50 — 23/12, 03h18 BRT
+
+CI 51258495149: testes e compilação de ambos os
+renderizadores com sucesso. Artefato 17632550393,
+SHA256 b8d232e5e7c0c5ec83515f24462ee6fff717839c9755d8b8ea0b018d01821e24
+conferido, revisão 699e0778471f0c203e76248ee141d922f8ee245e.
+12 arquivos: somente WASM de ambos os renderizadores,
+revisão e script QA atualizado mudaram em relação a
+c9cc1ea1. HTML, módulos TikTok e JS de ambos os
+renderizadores permaneceram idênticos.
+
+CI de captura 51263868075, 2/2 jobs e 5/5 programas
+(0, 1, 28, 29, 30) no palco real, mesma câmera frontal,
+beat100.15, HIGH, 960×540, WebGL2 software. Artefatos
+17633247892 e 17632249598, hashes conferidos.
+Inspeção do antes/depois: a dupla coluna desapareceu
+dos cinco temas e as antigas formas, moldura, torres,
+lasers e público permanecem. Novo teste
+`tools/compare_sightlines.py`: nos seis recortes
+fixos das barras no programa 28, assinatura de bronze
+passou de 490 para **zero pixels**; 6/6 livres.
+Controle negativo antes/antes falhou corretamente.
+O teste analisa uma assinatura localizada, não mede
+FPS; as cinco capturas foram também revisadas à vista.
+A correção 51 pode agora seguir para compilação. Não
+houve publicação nem medição na RTX/VirtualDJ reais.
+
+## Rodada 52 — 23/12/2026, 03h46 BRT — validar o Bridge real sem interferir na mixagem
+
+Ferramenta de aceitação separada, `tools/check_live_bridge.py`,
+para quando o computador do Gabriel estiver disponível.
+Somente GET /health e /events em 127.0.0.1, sem comandos
+VirtualDJ, alteração de roteamento, microfone, gravação
+de áudio, atualização automática ou modificação de
+processos. Biblioteca padrão do Python, versão 0.17.1
+e protocolo 3 exigidos, amostra limitada a 10–180 s.
+Relatório agregado: presença de pacotes do VirtualDJ
+declarados pelo Bridge, ritmo do SSE, disponibilidade
+de PCM e idade, notas micro por banda sem contar
+retransmissões, estados observados dos controles.
+Não guarda artistas, títulos, PCM ou nome do dispositivo.
+Controles não acionados são inconclusivos, não falhas;
+resumo de transporte não substitui observar VirtualDJ
+real nem medir a sincronização visual/FPS.
+
+Validação local: autoteste sintético passou; servidor
+SSE local simulado de 10,02 s entregou 331 pacotes,
+331 detalhes válidos, 166 notas agudas únicas
+(deduplicadas), mudança de filtro identificada,
+campos não acionados permanecem não observados,
+zero campos inválidos. Nome fictício da faixa não
+constou no relatório. Não é teste de VirtualDJ real.
+Com o DJ tocando uma faixa de teste na RTX e Bridge
+candidato confirmado, rodar `python check_live_bridge.py
+--seconds=60 --out=bridge-aceite.json`. Não modifica
+o jogo nem requer recompilar; salvo em branch QA.
