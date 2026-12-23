@@ -1689,3 +1689,36 @@ Aftermovie, TikTok presente em todos. Artefatos:
 - manual 17625423461, 13451a9df104f567277aed9161d7d0dc57ac89e4e82c5826a2c4d5c054b24f13
 - neutro 17625148912, 2d7c1403ef5220c220fefd04ce13cd0eb922d37d0d835a7c29f6f09d90ad3c11
 Candidata ainda não publicada. RTX e VirtualDJ real pendentes.
+
+## Rodada 45 — 23/12/2026, 01h45 BRT — Bridge até o navegador real
+
+**Motivação:** a nova telemetria de controles já tinha
+testes do parser, processo Bridge e modelos Rust isolados,
+mas faltava provar o percurso inteiro por EventSource com
+uma fonte de VirtualDJ simulada. Antes de mexer em novos
+efeitos, ampliar a qualidade dos testes da candidata.
+
+**QA somente:** teste `tests/test_bridge_control_e2e.py` e
+workflow isolado, com artefato WASM exato do CI 51245205388
+(revisão b0454f3…) e Bridge 0.17.0 do mesmo commit, não
+recompilados. A fixture imita exclusivamente GET /query
+do plugin em localhost, sem tocar em arquivos/áudio/PC do
+Gabriel, sem auto-update/pip. O Bridge é um processo real;
+o EventSource é o navegador real (não injeção de JSON).
+Cenários: filtro 84%, loop 1/4, FX ligado e overlap 60%;
+controles explicitamente desligados; passagem ao deck 2
+com filtro 16%, loop 2 e sem overlap antigo; verbos
+opcionais indisponíveis mas batida viva; reinício do Bridge
+e reconexão no mesmo navegador. Nenhum drop inventado no
+fixture estável. Teste de WASM usa a mesma compilação, mas
+configuração de QA software 640×360 sem crowd, não é
+qualidade/FPS de produção; exige HUD de controle válido,
+indisponível e recuperado em atualizações reais distintas.
+Nenhum código de produção alterado.
+
+**Evidência local inicial:** 6/6 testes Python existentes;
+artefato exato baixado e digest confirmado. Fixture e Bridge
+reais por /music passaram nas 5 fases em ambiente cloud
+(165 GET /query, todos somente leitura, GROOVE nos 5;
+controle válido, off, troca, null e retorno). Ainda não
+afirmar navegador/WASM até o CI concluir. Sem publicação.

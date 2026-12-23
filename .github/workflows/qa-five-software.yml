@@ -1,4 +1,4 @@
-name: Festival software musical palette comparison (no deploy)
+name: Festival Bridge control end-to-end (no deploy)
 on:
   push:
     branches: [qa/five-features-software]
@@ -6,57 +6,44 @@ permissions:
   contents: read
   actions: read
 jobs:
-  palette:
+  control-e2e:
     runs-on: ubuntu-latest
-    timeout-minutes: 25
+    timeout-minutes: 19
     strategy:
       fail-fast: false
       matrix:
-        style: [psytrance, techno, progressive, bigroom, manual, neutral]
+        mode: [transport, wasm]
     steps:
       - uses: actions/checkout@v4
-      - name: Restore exact compiled candidate and previous control
+      - name: Restore exact prebuilt candidate and matching Bridge
         env:
           GH_TOKEN: ${{ github.token }}
         run: |
-          for n in $(seq 1 56); do
-            status="$(gh run view 51245205388 --json status --jq .status)"
-            if [ "$status" = completed ]; then break; fi
-            sleep 15
-          done
-          test "$(gh run view 51245205388 --json conclusion --jq .conclusion)" = success
           gh run download 51245205388 --name festival-camera-editor-candidate --dir candidate
           test "$(cat candidate/revision.txt)" = b0454f3246b6218f73d77aeb998aec44fe05e053
-          gh run download 51240619275 --name festival-camera-editor-candidate --dir baseline
-          test "$(cat baseline/revision.txt)" = 6fd8245e92ba05f81498e1602f8443f1919d4a03
+          git fetch --depth 1 origin b0454f3246b6218f73d77aeb998aec44fe05e053
+          test "$(git rev-parse FETCH_HEAD)" = b0454f3246b6218f73d77aeb998aec44fe05e053
+          git show FETCH_HEAD:bridge/festival_bridge.py > "$RUNNER_TEMP/exact-festival-bridge.py"
+          test "$(git hash-object "$RUNNER_TEMP/exact-festival-bridge.py")" = "$(git rev-parse FETCH_HEAD:bridge/festival_bridge.py)"
       - name: Isolated Chrome dependencies
         run: |
-          python3 -m venv "$RUNNER_TEMP/smoke-env"
-          source "$RUNNER_TEMP/smoke-env/bin/activate"
+          python3 -m venv "$RUNNER_TEMP/e2e-env"
+          source "$RUNNER_TEMP/e2e-env/bin/activate"
           python3 -m pip install --only-binary=:all: playwright==1.66.1 pillow
-      - name: Same program and beat, different authored characters
-        timeout-minutes: 9
+      - name: Actual Bridge and Chromium with synthetic plugin (read-only)
+        timeout-minutes: 15
         run: |
-          source "$RUNNER_TEMP/smoke-env/bin/activate"
+          source "$RUNNER_TEMP/e2e-env/bin/activate"
           browser="$(command -v google-chrome || command -v chromium)"
           test -n "$browser"
-          mkdir -p evidence
-          style="${{ matrix.style }}"
-          extra=()
-          case "$style" in
-            manual) extra+=(--character psytrance --preset 1);;
-            neutral) ;;
-            *) extra+=(--character "$style");;
-          esac
-          qa() {
-            python3 tools/test_software_scene_smoke.py --executable "$browser" --backend webgl2 --state groove --programs 3 --camera 5 --beat 100.15 --mature-updates 3 "${extra[@]}" "$@"
-          }
-          qa --site baseline --revision 6fd8245e92ba05f81498e1602f8443f1919d4a03 --out evidence/before
-          qa --site candidate --revision b0454f3246b6218f73d77aeb998aec44fe05e053 --out evidence/after
+          python3 tests/test_bridge_control_e2e.py --site candidate \
+            --revision b0454f3246b6218f73d77aeb998aec44fe05e053 \
+            --bridge "$RUNNER_TEMP/exact-festival-bridge.py" --executable "$browser" \
+            --mode "${{ matrix.mode }}" --out evidence
       - uses: actions/upload-artifact@v4
         if: always()
         with:
-          name: festival-character-${{ matrix.style }}
+          name: festival-control-e2e-${{ matrix.mode }}
           path: evidence/
           if-no-files-found: warn
           retention-days: 7
