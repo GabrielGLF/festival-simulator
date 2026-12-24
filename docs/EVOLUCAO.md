@@ -2984,7 +2984,7 @@ Evidência `docs/qa/r77-firework-visibility.json`. Sem deploy.
 
 ## Rodada 78 — 24/12/2026, 07h45 BRT — peônia de joias luminosas
 
-**Status:** refinamento implementado em branch isolada, compilação em andamento.
+**Status:** compilação e testes concluídos; comparação visual em andamento.
 A peônia colorida deve parecer uma coroa esférica de brasas brilhantes,
 não uma versão apagada do crisântemo. Aumentamos o ponto luminoso
 do sprite, suavizamos sua saturação interna e prolongamos a fase em
@@ -2992,7 +2992,17 @@ que a cor é legível, terminando em pequenas brasas quentes. Mantidos
 caminhos virtuais, malha, número de elementos e outros cinco estilos;
 sem geometria/material/textura adicional. Teste de modelo verifica
 legibilidade do alpha em duas fases, índices únicos dentro da malha
-e extinção final. Ainda precisa compilar e passar comparação visual
+e extinção final. Ainda precisa passar comparação visual
 do artefato real; a alteração não foi aprovada nem publicada.
 Branch `experiment/peony-beads-r78`, revisão `56b22f2d9b60f019931b462b3ad1225090ff147e`,
 CI 51568406579. A R65 prioritária permanece congelada.
+
+CI 51568406579 concluída com sucesso, incluindo modelos, regressões
+JS, Chromium SSE/HTTP e builds WebGL2 e WebGPU. Artefato 17760144478,
+SHA256 `4a2374c7dc8ccffebb180478eeeba209d0f3f594d80626950ab520c22ab44558`,
+18.821.891 bytes, 12 arquivos conferidos. HTML e cinco módulos TikTok
+idênticos à R72. Comparação isolada CI 51573325400, revisão QA
+`bb1911c0792a82d28cdbf556f80679819e05ab35`: dois builds exatos,
+duas câmeras, três fases da peônia, extinção final e cometa de
+controle. São 20 capturas reais em software WebGL2, 960×540.
+Sem alegação de FPS nativo, sem deploy.
