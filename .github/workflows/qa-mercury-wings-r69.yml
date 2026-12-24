@@ -6,7 +6,7 @@ permissions:
   contents: read
   actions: read
 env:
-  CANDIDATE_SHA: 506087b0f5a64a5e0b6226d98b582c2c85099533
+  CANDIDATE_SHA: 704dd67f962da05e8ce4f4ee782009eb329d2ab1
   BASELINE_SHA: 5860208c36d7cc2ff59e80cfc42b901b05588884
 jobs:
   painter-comparison:
@@ -30,13 +30,13 @@ jobs:
           assert set(candidate)-set(baseline)=={'32-asas-de-mercurio.ppm'}
           changed=[n for n,p in baseline.items() if p.read_bytes()!=candidate[n].read_bytes()]
           assert not changed, changed
-          data={'baseline':'5860208c36d7cc2ff59e80cfc42b901b05588884','candidate':'506087b0f5a64a5e0b6226d98b582c2c85099533','legacy_byte_identical':len(baseline),'new':list(set(candidate)-set(baseline)),'new_sha256':hashlib.sha256(candidate['32-asas-de-mercurio.ppm'].read_bytes()).hexdigest()}
+          data={'baseline':'5860208c36d7cc2ff59e80cfc42b901b05588884','candidate':'704dd67f962da05e8ce4f4ee782009eb329d2ab1','legacy_byte_identical':len(baseline),'new':list(set(candidate)-set(baseline)),'new_sha256':hashlib.sha256(candidate['32-asas-de-mercurio.ppm'].read_bytes()).hexdigest()}
           Path('comparison.json').write_text(json.dumps(data,indent=2))
           print(data)
           PY
       - uses: actions/upload-artifact@v4
         with:
-          name: r69-v2-painter-comparison
+          name: r69-v3-painter-comparison
           path: |
             comparison.json
             baseline.log
@@ -77,7 +77,7 @@ jobs:
         env:
           GH_TOKEN: ${{ github.token }}
         run: |
-          gh run download 51498717804 --name festival-mercury-wings-r69 --dir candidate
+          gh run download 51507365801 --name festival-mercury-wings-r69 --dir candidate
           test "$(cat candidate/revision.txt)" = "$CANDIDATE_SHA"
       - name: Prepare isolated software Chrome
         run: |
@@ -93,7 +93,7 @@ jobs:
       - uses: actions/upload-artifact@v4
         if: always()
         with:
-          name: r69-v2-scene-${{ matrix.id }}
+          name: r69-v3-scene-${{ matrix.id }}
           path: evidence/
           if-no-files-found: warn
           retention-days: 7
