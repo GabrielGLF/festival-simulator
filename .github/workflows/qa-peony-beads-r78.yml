@@ -1,0 +1,61 @@
+name: R78 compare peony visual refinement (no deploy)
+on:
+  push:
+    branches: [qa/peony-beads-r78]
+permissions:
+  contents: read
+  actions: read
+jobs:
+  sky:
+    runs-on: ubuntu-latest
+    timeout-minutes: 32
+    strategy:
+      fail-fast: false
+      matrix:
+        include:
+          - id: r72-front
+            cam: 12
+            revision: f1328085d8e3889ae516352797365faf87ee7f39
+            build: 51534162414
+            artifact: festival-integrated-light-r72
+          - id: r72-aerial
+            cam: 5
+            revision: f1328085d8e3889ae516352797365faf87ee7f39
+            build: 51534162414
+            artifact: festival-integrated-light-r72
+          - id: r78-front
+            cam: 12
+            revision: 56b22f2d9b60f019931b462b3ad1225090ff147e
+            build: 51568406579
+            artifact: festival-peony-beads-r78
+          - id: r78-aerial
+            cam: 5
+            revision: 56b22f2d9b60f019931b462b3ad1225090ff147e
+            build: 51568406579
+            artifact: festival-peony-beads-r78
+    env:
+      CANDIDATE_SHA: ${{ matrix.revision }}
+    steps:
+      - uses: actions/checkout@v4
+      - uses: actions/setup-node@v4
+        with:
+          node-version: 22
+      - name: Restore and hash-check exact version
+        env:
+          GH_TOKEN: ${{ github.token }}
+        run: |
+          gh run download ${{ matrix.build }} --name ${{ matrix.artifact }} --dir candidate
+          test "$(cat candidate/revision.txt)" = "$CANDIDATE_SHA"
+          node tools/test_integrated_soak_r74.cjs candidate --verify-only --expected-new="$CANDIDATE_SHA" --manifest=tools/qa_release_manifest_r78.json
+      - name: Compare three visible peony phases, fade-out and unchanged comet
+        run: |
+          browser="$(command -v google-chrome || command -v chromium)"
+          test -n "$browser"
+          node tools/test_peony_beads_r78.cjs candidate --mode=sky --sky-cam=${{ matrix.cam }} --software --backend=webgl2 --width=960 --chrome="$browser" --expected-new="$CANDIDATE_SHA" --manifest=tools/qa_release_manifest_r78.json --out=evidence
+      - uses: actions/upload-artifact@v4
+        if: always()
+        with:
+          name: r78-fireworks-${{ matrix.id }}
+          path: evidence/
+          if-no-files-found: warn
+          retention-days: 7
