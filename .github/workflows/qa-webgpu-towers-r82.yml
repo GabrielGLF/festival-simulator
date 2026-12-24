@@ -1,0 +1,43 @@
+name: R82 actual WebGPU micro tower regression (no deploy)
+on:
+  push:
+    branches: [qa/webgpu-towers-r82]
+permissions:
+  contents: read
+  actions: read
+jobs:
+  tower:
+    runs-on: ubuntu-latest
+    timeout-minutes: 40
+    strategy:
+      fail-fast: false
+      matrix:
+        include:
+          - {id: r65-front, cam: 0, revision: 5a5961fefa5b8d0f34d13d2855ce5a8d0e4abcae, build: 51449441419, artifact: festival-festival-first-camera-r65}
+          - {id: r81-front, cam: 0, revision: 8183dc4cd25accafd2138b2b3890713d56848ea6, build: 51597680754, artifact: festival-micro-tower-rails-r81}
+    env:
+      CANDIDATE_SHA: ${{ matrix.revision }}
+    steps:
+      - uses: actions/checkout@v4
+      - uses: actions/setup-node@v4
+        with:
+          node-version: 22
+      - name: Restore and hash-check exact version
+        env:
+          GH_TOKEN: ${{ github.token }}
+        run: |
+          gh run download ${{ matrix.build }} --name ${{ matrix.artifact }} --dir candidate
+          test "$(cat candidate/revision.txt)" = "$CANDIDATE_SHA"
+          node tools/test_integrated_soak_r74.cjs candidate --verify-only --expected-new="$CANDIDATE_SHA" --manifest=tools/qa_release_manifest_r81.json
+      - name: Verify micro slot and optical rail counts in actual renderer
+        run: |
+          browser="$(command -v google-chrome || command -v chromium)"
+          test -n "$browser"
+          node tools/test_micro_tower_rails_r81.cjs candidate --mode=micro-tower-visual --micro-cam=${{ matrix.cam }} --software --backend=webgpu --width=640 --chrome="$browser" --expected-new="$CANDIDATE_SHA" --manifest=tools/qa_release_manifest_r81.json --out=evidence
+      - uses: actions/upload-artifact@v4
+        if: always()
+        with:
+          name: r82-webgpu-tower-${{ matrix.id }}
+          path: evidence/
+          if-no-files-found: warn
+          retention-days: 7
