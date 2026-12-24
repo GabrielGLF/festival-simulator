@@ -3100,7 +3100,7 @@ aceite RTX ou publicação.
 
 ## Rodada 81 — 24/12/2026, 10h45 BRT — microacentos ópticos nas torres
 
-**Status:** compilação e testes aprovados; QA de render em andamento.
+**Status:** compilação e QA de render 4/4 aprovados em software.
 As microbatidas de médios/agudos já ocupam quatro slots das torres,
 mas o perfil de feixe suave perde definição longe da câmera.
 Para os ataques rápidos em passagens ordinárias, a geometria
@@ -3128,3 +3128,28 @@ curva, perfil rail somente nos casos rápidos de médios/agudos
 da R81, nenhum drop falso e um único impacto final. Capturas
 reais do render software 960×540; temporização funcional.
 Sem RTX/latência real, sem publicação.
+
+CI 51602548023 concluída 4/4. Quatro ZIPs verificados e 28
+capturas revisadas. R80/R81 registram três micro-raios em todos
+os casos ativos (médios/agudos rápidos, graves rápidos e agudos
+lentos), nenhum no neutro, áudio vencido ou impacto protegido.
+Somente R81 apresenta três raios com perfil rail para médios e
+agudos rápidos nas duas câmeras; zero nos demais casos. Curvas
+zero e exatamente um drop confirmado, nenhum falso. Nas imagens
+os raios violeta e azul agora ficam perceptivelmente mais
+definidos à distância, sem aumentar a contagem de emissores
+nem cobrir o telão. A assinatura do drop permanece intacta.
+Evidência `docs/qa/r81-micro-tower-visual.json`. Aprovação
+de software, sem teste RTX ou publicação.
+
+## Rodada 82 — 24/12/2026, 11h45 BRT — confirmação no backend WebGPU
+
+**Status:** QA em andamento, sem alteração de runtime.
+A R81 foi aprovada no WebGL2, mas o caminho prioritário da RTX
+é WebGPU. Antes de ampliar a cena, repetir a contagem dos
+micro-raios, validade do áudio e drop protegido com os artefatos
+exatos R65 e R81, backend WebGPU software do Chromium em 640×360,
+câmera frontal. Os sete casos são os mesmos da R81; não se
+trata de teste de FPS, GPU NVIDIA nem de áudio ao vivo.
+QA `afd55ddd1f3ea3c59cd52eee76537bb3e83f6c14`, CI 51607623118.
+R65 permanece prioritária; sem deploy.

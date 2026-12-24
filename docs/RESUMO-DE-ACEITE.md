@@ -225,4 +225,6 @@ auditoria ou validação; não acrescenta recurso visual.
 
 | 80 | trilhas laterais para microbatidas rápidas de médios e agudos | Grid e QA de palco 4/4 aprovados; detalhe sutil; sem deploy |
 
-| 81 | microacentos rápidos nas quatro torres com perfil óptico mais definido | Compilação e testes aprovados; QA de render em andamento; sem deploy |
+| 81 | microacentos rápidos nas quatro torres com perfil óptico mais definido | QA 4/4 aprovado; raios rápidos mais legíveis, nenhum drop falso; sem deploy |
+
+| 82 | regressão da iluminação no backend WebGPU | QA software em andamento; sem deploy |
