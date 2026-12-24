@@ -3202,3 +3202,27 @@ Integridade e conteúdo verificados e salvo na biblioteca privada.
 Não contém música, áudio, telemetria real ou credenciais; não
 instala/roda nada. O pacote R73 continua a base de aceite; R81
 não substitui candidato R65. Nenhuma publicação.
+
+## Rodada 84 — 24/12/2026, 13h45 BRT — panorâmica do recinto
+
+**Status:** experimento implementado, compilação/QA pendentes.
+A câmera contemplativa 11 anterior cortava parte da roda ORBIT,
+a estação do trem e o limite frontal da multidão em 16:9.
+A referência é o panorama de Tomorrowland visto da Home of Amare
+(https://press.belgium.tomorrowland.com/the-world-flies-to-tomorrowland-with-brussels-airlines)
+e os pontos de vista amplos da EDC
+(https://www.insomniac.com/magazine/magic-moments-of-edc-las-vegas/).
+Reenquadramento apenas da tomada aérea já existente: deslocamento
+de (18,54,116) para (8,50,110), alvo (0,14,-22). A perspectiva
+de 56 graus, índice, duração, drift e seleção musical permanecem.
+O palco ainda ocupa mais de 32% da largura prevista; projeção
+matemática prévia mostrou palco, plateia, roda, estação, trilho
+e foguete em quadro, com margem. Teste Rust verifica 202 poses
+ao longo do movimento (inclui drift), a margem e o recorte anterior.
+Nenhuma câmera adicional, recurso gráfico, modo ou mudança em
+FPV, drop, fogos, telão ou Bridge. Arquivos src/light.rs,
+src/camera_panorama.rs, tests/test_show_models.sh e workflow isolado.
+Branch `experiment/festival-panorama-r84`, revisão
+`0cb69bfa459b82fdde82d3bb76b60fba8684cd4f`, derivada da R81.
+Só se aprova depois de render real comparativo; desempenho na
+RTX e publicação continuam pendentes. R65 prioritária intacta.

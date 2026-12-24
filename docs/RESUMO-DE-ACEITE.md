@@ -230,3 +230,5 @@ auditoria ou validação; não acrescenta recurso visual.
 | 82 | regressão da iluminação no backend WebGPU | Diagnóstico concluído: SwiftShader travou em ambos; sem aceite WebGPU |
 
 | 83 | checkpoint portátil da prévia R81, suplemento R73 | Verificado e salvo; aguardando hardware; sem deploy |
+
+| 84 | reenquadramento da aérea contemplativa, palco e recinto completos | Implementado em prévia; compilação e QA visual pendentes; sem deploy |
