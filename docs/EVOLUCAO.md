@@ -2769,7 +2769,7 @@ validação nativa. Nenhuma publicação.
 
 ## Rodada 70 — 24/12/2026, 02h17 BRT — prévia integrada dos emblemas e recuperação
 
-**Status:** candidata experimental compilada; teste funcional integrado em andamento, não substitui R65.
+**Status:** QA funcional e visual integrado aprovado, não substitui R65.
 As melhorias independentes R60 (Mosaico Cinético), R69 V3 (Asas de
 Mercúrio) e R66 (aviso WebGPU que some após recuperação) passam a
 coexistir em uma prévia separada com a direção R65 e os cinco recursos
@@ -2784,9 +2784,17 @@ CI 51516188112 aprovada: ambos os backends, testes Rust, JS, Bridge,
 watchdog (travamento, recuperação e rearmamento), SSE e HTTP.
 Artefato 17740272301, SHA256 `4c6afb14e496d7166931674ee85f36b46d01d196330f1396474b817d5edb94c8`.
 No CI, o painter do novo tema custou 0,283 ms/quadro e os ciclos em
-média 0,265 ms/quadro (CPU, não FPS nativo). Gate funcional iniciado
-na CI 51520292185: comparar os 31 temas originais da R65 e os 33
-temas revisados da R69, repetir os dois testes do diretor e cinco
-capturas (geral, aérea, cabine) no artefato exato R70.
+média 0,265 ms/quadro (CPU, não FPS nativo). Gate funcional
+CI 51520292185 aprovado 6/6: os 31 temas originais da R65 e os 33
+revisados na R69 produziram PPMs idênticos byte a byte. Cinco capturas
+no artefato integrado, frontal e aérea dos temas novos e close da
+cabine, foram revisadas; HUD confirmou render, TikTok e ausência de
+Aftermovie. O diretor real no Chromium software, 480×270, repetiu
+o buildup (8 cortes, 4 gerais, close de 8 batidas, próximo close após
+48 batidas, amostra encerrou antes de sua saída; zero drops) e o caso
+misto (7 cortes, 3 gerais, close de 8 batidas retornou para aérea,
+um drop confirmado e cinco estados). Em 960×540 as cenas exibiram
+as mesmas artes revisadas sem perder enquadramento. Não é FPS RTX.
+Arquivos e SHA256 em `docs/qa/r70-integrated-evidence.json`.
 Evidência de escopo em `docs/qa/R70-INTEGRATED-PREVIEW.md` na prévia.
 Não foi publicado.
