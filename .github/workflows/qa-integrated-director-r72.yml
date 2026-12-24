@@ -1,0 +1,39 @@
+name: R72 integrated camera director stress (no deploy)
+on:
+  push:
+    branches: [qa/integrated-light-r72]
+permissions:
+  contents: read
+  actions: read
+jobs:
+  qa:
+    runs-on: ubuntu-latest
+    timeout-minutes: 23
+    strategy:
+      fail-fast: false
+      matrix:
+        scenario: [buildup, mixed]
+    steps:
+      - uses: actions/checkout@v4
+      - uses: actions/setup-node@v4
+        with:
+          node-version: '22'
+      - name: Restore exact R72 build
+        env:
+          GH_TOKEN: ${{ github.token }}
+        run: |
+          gh run download 51534162414 --name festival-integrated-light-r72 --dir candidate
+          test "$(cat candidate/revision.txt)" = "f1328085d8e3889ae516352797365faf87ee7f39"
+      - name: Verify and run actual director with synthetic music states
+        run: |
+          browser="$(command -v google-chrome || command -v chromium)"
+          test -n "$browser"
+          node --check tools/test_camera_stress_r68.cjs
+          node tools/test_camera_stress_r68.cjs --self-test
+          node tools/test_camera_stress_r68.cjs candidate --expected-new=f1328085d8e3889ae516352797365faf87ee7f39 --mode=director --variant=new --director-case=${{ matrix.scenario }} --software --backend=webgl2 --width=480 --chrome="$browser" --out=evidence
+      - uses: actions/upload-artifact@v4
+        if: always()
+        with:
+          name: r72-director-${{ matrix.scenario }}
+          path: evidence/
+          retention-days: 7
