@@ -66,7 +66,10 @@ fn star(style:Style,i:usize,seed:u32,scale:f32,accent:V3)->Star {
     let d=sphere(i,STARS,seed);
     let mut v=d;
     let (speed,life,drag,fall,trail,width,size,glitter,tint)=match style {
-        Style::Peony => (20.5,1.65,0.72,1.3,0.10,0.052,0.105,0.20,if i%5==0{WHITE}else{accent}),
+        // A luminous jewel-like bead with a tinted edge, not another golden trail.
+        // Keep the same geometry budget and radial path; only the visual
+        // fade, saturation and sprite footprint are adjusted.
+        Style::Peony => (20.5,2.05,0.72,1.3,0.10,0.052,0.145,0.13,if i%5==0{WHITE}else{mix(accent,WHITE,0.27)}),
         Style::Chrysanthemum => (23.0,2.45,0.53,1.6,0.65,0.057,0.105,0.28,if i%5==0{WHITE}else{mix(GOLD,accent,0.20)}),
         Style::Willow => {v[1]=d[1]*0.63+0.12; (17.8,3.60,0.43,2.1,1.08,0.050,0.084,0.44,GOLD)},
         Style::Palm => {
@@ -190,10 +193,18 @@ impl Display {
             for (j,p) in s.stars.iter().enumerate(){
                 if age>=p.life{continue;}
                 let f=(age/p.life).clamp(0.0,1.0);
-                let fade=(1.0-ease((f-0.15)/0.85)).max(0.0);
+                let fade=if s.style==Style::Peony{
+                    (1.0-ease((f-0.27)/0.73)).max(0.0)
+                }else{(1.0-ease((f-0.15)/0.85)).max(0.0)};
                 let flicker=(age*(19.0+p.phase*1.3)+p.phase).sin();
                 let twinkle=1.0-p.glitter*(0.5-0.5*flicker);
-                let head=mul(mix(p.tint,EMBER,ease((f-0.62)/0.38)),8.8*(0.72+0.28*(1.0-f)));
+                let head=if s.style==Style::Peony{
+                    // Retain the colored shell while it is readable, then
+                    // gently warm the fading beads into small embers.
+                    mul(mix(p.tint,EMBER,ease((f-0.73)/0.27)),10.1*(0.78+0.22*(1.0-f)))
+                }else{
+                    mul(mix(p.tint,EMBER,ease((f-0.62)/0.38)),8.8*(0.72+0.28*(1.0-f)))
+                };
                 let tail=mul(mix(GOLD,p.tint,if s.style==Style::Peony{0.76}else{0.36}),7.0);
                 let path=core::array::from_fn(|k| p.position(s.target,(age-p.trail*(3-k)as f32/3.0).max(0.0)));
                 let al=fade*twinkle;
@@ -213,6 +224,15 @@ mod tests{
  #[test] fn fake_or_cancelled_rise_cannot_burst(){let mut d=Display::default();d.start(0.5,None);d.seek(0.3);d.cancel_unstarted();d.seek(2.0);let mut n=0;d.visit(|_,_|n+=1);assert_eq!(n,0);}
  #[test] fn all_six_styles_are_visually_distinct_and_finite(){let mut paths=vec![];for s in STYLES{let mut d=Display::default();d.start(0.5,Some(s));d.seek(2.3);let mut pts=vec![]; d.visit(|id,p|{assert!(id<SLOTS);assert!(p.path.iter().flatten().all(|v|v.is_finite()));pts.push((p.path,p.width));});assert!(pts.len()>0);paths.push(pts);}for i in 0..paths.len(){for j in i+1..paths.len(){assert_ne!(paths[i],paths[j]);}}}
  #[test] fn comet_fan_starts_at_stage_instead_of_materializing_in_sky(){let mut d=Display::default();d.start(0.5,Some(Style::Comet));d.seek(0.1);let mut n=0;d.visit(|_,s|{n+=1;assert!(s.path[3][1]<13.0);});assert!(n>0);}
+ #[test] fn peony_beads_remain_readable_then_extinguish_without_new_slots(){
+   let mut d=Display::default();d.start(0.49,Some(Style::Peony));
+   for age in [1.7,2.2]{
+    d.seek(age);let mut bright=0;let mut slots=std::collections::HashSet::new();
+    d.visit(|id,s|{assert!(id<SLOTS);assert!(slots.insert(id));if id%(STARS+3)>=3 && s.head_alpha>0.22 && s.head_size>0.15{bright+=1}});
+    assert!(bright>=STARS,"too few readable beads at {age}: {bright}");
+   }
+   d.seek(4.3);let mut stars=0;d.visit(|id,_|if id%(STARS+3)>=3{stars+=1});assert_eq!(stars,0);
+ }
  #[test] fn successive_chapters_cycle_styles(){let mut d=Display::default();for s in STYLES{d.start(0.5,None);assert_eq!(d.shells[0].style,s);}}
  #[test] fn golden_strokes_keep_a_tail_as_the_head_falls(){let p=star(Style::Willow,0,42,1.0,GOLD);assert!(p.trail>0.5);assert!(p.position([0.;3],3.0)[1]<p.position([0.;3],2.0)[1]);}
 }
