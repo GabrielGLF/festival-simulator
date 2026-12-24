@@ -8,6 +8,8 @@ use bevy::asset::RenderAssetUsages;
 use bevy::prelude::*;
 use bevy::render::render_resource::{Extent3d, TextureDimension, TextureFormat};
 use std::f32::consts::{PI, TAU};
+#[path = "ferris_trim.rs"]
+mod ferris_trim;
 
 fn marquee() -> Image {
     const W: u32 = 384;
@@ -65,8 +67,8 @@ pub(super) fn spawn(
     });
     let glass = materials.add(StandardMaterial {
         // Opaque baked glazing: soft interior light without transparent overdraw.
-        base_color: Color::srgb(0.18, 0.38, 0.48),
-        emissive: LinearRgba::rgb(0.16, 0.36, 0.45),
+        base_color: Color::srgb(0.23, 0.32, 0.35),
+        emissive: LinearRgba::rgb(0.46, 0.33, 0.20),
         metallic: 0.31,
         perceptual_roughness: 0.25,
         ..default()
@@ -74,7 +76,7 @@ pub(super) fn spawn(
     // Give the ride a readable safety-light outline even in dark phrases.
     // Low-output opaque emissive strips, not additional real lights.
     let rim_cyan = materials.add(StandardMaterial {
-        base_color: Color::linear_rgb(0.15, 0.74, 0.96),
+        base_color: Color::linear_rgb(0.30, 1.02, 1.28),
         unlit: true,
         ..default()
     });
@@ -169,13 +171,15 @@ pub(super) fn spawn(
     let flat = Quat::from_rotation_x(PI * 0.5);
     let tube = meshes.add(Torus { major_radius: FERRIS_R, minor_radius: 0.24 }
         .mesh().major_resolution(64).minor_resolution(6));
-    let inner = meshes.add(Torus { major_radius: FERRIS_R - 1.65, minor_radius: 0.12 }
+    let inner = meshes.add(Torus { major_radius: FERRIS_R - 1.65, minor_radius: 0.22 }
         .mesh().major_resolution(64).minor_resolution(5));
     let hub_ring = meshes.add(Torus { major_radius: 2.15, minor_radius: 0.10 }
         .mesh().major_resolution(32).minor_resolution(5));
     for z in [-1.10, 1.10] {
         rim.push(&tube, &paint, tr(Vec3::new(0.0, 0.0, z), Vec3::ONE, flat));
-        rim.push(&inner, &mats.steel, tr(Vec3::new(0.0, 0.0, z), Vec3::ONE, flat));
+        // A continuous inner race traces the circular silhouette. Reuse
+        // the same torus and existing champagne material bucket.
+        rim.push(&inner, &mats.warm, tr(Vec3::new(0.0, 0.0, z), Vec3::ONE, flat));
         rim.push(&hub_ring, &mats.warm, tr(Vec3::new(0.0, 0.0, 2.25*z), Vec3::ONE, flat));
         for i in 0..FERRIS_CABINS {
             let a = TAU * i as f32 / FERRIS_CABINS as f32;
@@ -186,17 +190,19 @@ pub(super) fn spawn(
             seg(&mut rim, kit, &mats.steel, p(a, 7.0, z), p(b, FERRIS_R-1.65, z), 0.075);
             put(&mut rim, &kit.cube, &brass, axle, Vec3::new(0.62, 0.35, 0.22),
                 Quat::from_rotation_z(a));
-            for j in 0..6 {
-                let a = a + (j as f32 + 0.35) * TAU / (FERRIS_CABINS * 6) as f32;
-                let mat = if j == 5 { &mats.warm }
-                    else if (i+j) % 6 == 0 { &mats.accent_led }
-                    else if j % 2 == 0 { &rim_cyan }
-                    else { &mats.field_led };
-                put(&mut rim, &kit.cube, mat, p(a, FERRIS_R, z*1.23),
-                    Vec3::new(0.11, 0.82, 0.055), Quat::from_rotation_z(a));
+            for j in 0..ferris_trim::SEGMENTS {
+                let (angle,length,finish)=ferris_trim::strip(i,j,FERRIS_CABINS,FERRIS_R);
+                let mat=match finish{
+                    ferris_trim::Finish::Ice=>&rim_cyan,
+                    ferris_trim::Finish::Champagne=>&mats.warm,
+                    ferris_trim::Finish::Accent=>&mats.accent_led,
+                    ferris_trim::Finish::Field=>&mats.field_led,
+                };
+                put(&mut rim, &kit.cube, mat, p(angle, FERRIS_R+0.12, z*1.48),
+                    Vec3::new(ferris_trim::WIDTH, length, 0.09), Quat::from_rotation_z(angle));
             }
-            put(&mut rim, &kit.cube, &mats.field_led, p(a, 12.3, z*1.16),
-                Vec3::new(8.5, 0.065, 0.047), Quat::from_rotation_z(a));
+            put(&mut rim, &kit.cube, &mats.field_led, p(a, 12.3, z*1.48),
+                Vec3::new(8.5, ferris_trim::SPOKE_WIDTH, 0.055), Quat::from_rotation_z(a));
         }
     }
     rim.push(&kit.cyl, &paint, tr(Vec3::ZERO, Vec3::new(2.05, 4.7, 2.05), flat));

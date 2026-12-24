@@ -78,6 +78,7 @@ struct Art {
     enamel: Handle<StandardMaterial>,
     teal: Handle<StandardMaterial>,
     sign: Handle<StandardMaterial>,
+    sectors: [Handle<StandardMaterial>; coaster_chase::SECTORS],
 }
 
 fn art(materials: &mut Assets<StandardMaterial>, images: &mut Assets<Image>) -> Art {
@@ -89,7 +90,8 @@ fn art(materials: &mut Assets<StandardMaterial>, images: &mut Assets<Image>) -> 
             perceptual_roughness: 0.32,
             ..default()
         }),
-        teal: materials.add(unlit([0.04, 0.78, 0.82])),
+        teal: materials.add(unlit([0.06, 2.10, 2.42])),
+        sectors: std::array::from_fn(|_| materials.add(unlit(coaster_chase::color(0)))),
         sign: materials.add(StandardMaterial {
             base_color_texture: Some(images.add(sign_image())),
             unlit: true,
@@ -107,9 +109,24 @@ fn track_dressing(batch: &mut Batch, kit: &Kit, mats: &ParkMats, art: &Art, trac
         }
         if i % 4 == 0 {
             let bank = i / 4;
-            let led = if bank % 9 < 2 { &mats.warm } else { &art.teal };
-            for x in [-0.67, 0.67] {
-                put(batch, &kit.cube, led, p + side * x - up * 0.20, Vec3::new(0.09, 0.075, 0.32), q);
+            let sector = i * coaster_chase::SECTORS / track.len();
+            let led = if bank % 9 < 2 { &mats.warm } else { &art.sectors[sector] };
+            // Track-mounted lamps are a continuous-looking architectural trim,
+            // not tiny floating dots. Follow the transported track frame on
+            // both ends, including the loop and the wrap at the station.
+            let n = track.len();
+            let (pa, qa) = track[(i + n - 2) % n];
+            let (pb, qb) = track[(i + 2) % n];
+            for x in [-0.89, 0.89] {
+                let local = Vec3::new(x, -0.34, 0.0);
+                let a = pa + qa * local;
+                let b = pb + qb * local;
+                let chord = b - a;
+                if let Some(dir) = chord.try_normalize() {
+                    let rot = Quat::from_rotation_arc(q * Vec3::Z, dir) * q;
+                    put(batch, &kit.cube, led, (a + b) * 0.5,
+                        Vec3::new(0.23, 0.20, chord.length() * 0.82), rot);
+                }
             }
         }
         if i % 18 != 0 || p.y <= 3.0 || (p.x + 66.0).abs() < 3.0 && (-46.0..-34.0).contains(&p.z) {
@@ -161,7 +178,7 @@ fn station(batch: &mut Batch, kit: &Kit, mats: &ParkMats, art: &Art, meshes: &mu
             let x = sx * 5.68;
             box_at(batch, &mats.structure, Vec3::new(x, 2.2, z), Vec3::new(1.15, 4.4, 1.15));
             seg(batch, kit, &mats.hull, STATION + Vec3::new(x, 4.4, z), STATION + Vec3::new(x * 0.82, 9.78, z), 0.31);
-            seg(batch, kit, &art.teal, STATION + Vec3::new(x + 0.24, 5.18, z + 0.28), STATION + Vec3::new(x * 0.82 + 0.24, 9.52, z + 0.28), 0.027);
+            seg(batch, kit, &art.teal, STATION + Vec3::new(x + 0.24, 5.18, z + 0.28), STATION + Vec3::new(x * 0.82 + 0.24, 9.52, z + 0.28), 0.075);
         }
         for z in [-3.15, 3.15] {
             put(batch, &kit.cube, &art.enamel, STATION + Vec3::new(sx * 3.24, 10.46, z),
@@ -172,10 +189,10 @@ fn station(batch: &mut Batch, kit: &Kit, mats: &ParkMats, art: &Art, meshes: &mu
     box_at(batch, &mats.hull, Vec3::new(0., 11.06, 0.), Vec3::new(0.54, 0.30, 13.0));
     box_at(batch, &mats.structure, Vec3::new(0., 9.79, 6.25), Vec3::new(11.8, 1.54, 0.55));
     box_at(batch, &mats.hull, Vec3::new(0., 10.50, 6.58), Vec3::new(12.4, 0.13, 0.44));
-    box_at(batch, &art.teal, Vec3::new(0., 9.01, 6.59), Vec3::new(12.3, 0.09, 0.10));
+    box_at(batch, &art.teal, Vec3::new(0., 9.01, 6.59), Vec3::new(12.3, 0.20, 0.20));
     for i in 0..18 {
         let x = -5.57 + i as f32 * 0.66;
-        box_at(batch, &mats.warm, Vec3::new(x, 9.12, 6.60), Vec3::new(0.30, 0.11, 0.16));
+        box_at(batch, &mats.warm, Vec3::new(x, 9.12, 6.60), Vec3::new(0.46, 0.17, 0.20));
     }
     let panel = meshes.add(Rectangle::new(1.0, 1.0));
     put(batch, &panel, &art.sign, STATION + Vec3::new(0.0, 9.78, 6.56), Vec3::new(7.6, 1.37, 1.0), ip);
@@ -234,9 +251,9 @@ fn trains(commands: &mut Commands, kit: &Kit, mats: &ParkMats, art: &Art, meshes
     }
     let interior = merged(meshes, &interior);
     let strips = merged(meshes, &[
-        (&kit.cube, tr(Vec3::new(-0.79, 0.34, -0.04), Vec3::new(0.032, 0.094, 1.86), id)),
-        (&kit.cube, tr(Vec3::new(0.79, 0.34, -0.04), Vec3::new(0.032, 0.094, 1.86), id)),
-        (&kit.cube, tr(Vec3::new(0.0, 0.34, -1.43), Vec3::new(0.69, 0.085, 0.04), id)),
+        (&kit.cube, tr(Vec3::new(-0.84, 0.34, -0.04), Vec3::new(0.10, 0.17, 2.08), id)),
+        (&kit.cube, tr(Vec3::new(0.84, 0.34, -0.04), Vec3::new(0.10, 0.17, 2.08), id)),
+        (&kit.cube, tr(Vec3::new(0.0, 0.34, -1.43), Vec3::new(0.82, 0.14, 0.08), id)),
     ]);
     let lamps = merged(meshes, &[
         (&kit.cube, tr(Vec3::new(-0.33, 0.31, 2.02), Vec3::new(0.21, 0.082, 0.046), id)),
@@ -254,6 +271,36 @@ fn trains(commands: &mut Commands, kit: &Kit, mats: &ParkMats, art: &Art, meshes
     }
 }
 
+#[derive(Resource)]
+pub(super) struct Chase {
+    handles: [Handle<StandardMaterial>; coaster_chase::SECTORS],
+    last: [u8; coaster_chase::SECTORS],
+    next: f32,
+}
+pub(super) fn animate_chase(
+    time: Res<Time>, music: Res<Music>, park: Res<ParkState>,
+    mut chase: ResMut<Chase>, mut materials: ResMut<Assets<StandardMaterial>>,
+) {
+    let now = time.elapsed_secs();
+    if now < chase.next { return; }
+    // Six static batches, at most ten sampled uniform updates per second.
+    // Quantization elides unchanged material writes between samples.
+    chase.next = now + 0.10;
+    let levels = coaster_chase::levels(park.train_s, park.track_len,
+        if music.silence {0.0} else {(music.festival_energy/100.0).clamp(0.0,1.0)});
+    for (i, &level) in levels.iter().enumerate() {
+        if chase.last[i] == level { continue; }
+        let c = coaster_chase::color(level);
+        if let Some(m) = crate::material_stream::animated_uniform_extra_mut(&mut materials, &chase.handles[i]) {
+            m.base_color = Color::linear_rgb(c[0],c[1],c[2]);
+            chase.last[i] = level;
+        }
+    }
+    if crate::qa_value("coastertrace").as_deref() == Some("1") {
+        info!("Coaster chase pose={:.4} length={:.4} levels={:?}",
+            park.train_s, park.track_len, chase.last);
+    }
+}
 pub(super) fn spawn(
     commands: &mut Commands,
     batch: &mut Batch,
@@ -269,4 +316,5 @@ pub(super) fn spawn(
     track_dressing(batch, kit, mats, &art, track);
     station(batch, kit, mats, &art, meshes);
     trains(commands, kit, mats, &art, meshes);
+    commands.insert_resource(Chase { handles: art.sectors, last: [0; coaster_chase::SECTORS], next: 0.0 });
 }
