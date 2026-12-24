@@ -1,12 +1,27 @@
 //! Curved, anchored water streams instead of the former floating cone.
 use super::{Batch, ParkMats, meshkit};
 use bevy::prelude::*;
+use bevy::asset::RenderAssetUsages;
+use bevy::render::render_resource::{Extent3d, TextureDimension, TextureFormat};
 use crate::music::Music;
 use std::f32::consts::TAU;
 
 #[path = "../fountain_motion.rs"]
 mod fountain_motion;
 use fountain_motion as motion;
+
+// One shared atlas, baked once. No transparent full-surface water layer.
+pub(super) fn water_material(images: &mut Assets<Image>) -> StandardMaterial {
+    let mut bytes = Vec::with_capacity((motion::WATER_RES * motion::WATER_RES * 4) as usize);
+    for y in 0..motion::WATER_RES { for x in 0..motion::WATER_RES {
+        bytes.extend_from_slice(&motion::water_pixel(x,y));
+    }}
+    let texture = images.add(Image::new(
+        Extent3d { width: motion::WATER_RES, height: motion::WATER_RES, depth_or_array_layers: 1 },
+        TextureDimension::D2, bytes, TextureFormat::Rgba8UnormSrgb, RenderAssetUsages::default()
+    ));
+    StandardMaterial { base_color_texture: Some(texture), unlit: true, ..default() }
+}
 
 #[derive(Component)]
 pub(super) struct FountainCrown;
@@ -41,6 +56,12 @@ pub(super) fn spawn_water(
     commands: &mut Commands, batch: &mut Batch, meshes: &mut Assets<Mesh>,
     mats: &ParkMats, center: Vec3,
 ) {
+    let water = meshes.add(Circle::new(1.0));
+    let flat = Quat::from_rotation_x(-std::f32::consts::FRAC_PI_2);
+    for (y, r) in [(motion::BASIN_Y + 0.006, 4.12), (motion::BOWL_Y + 0.006, 1.97)] {
+        batch.push(&water, &mats.water_surface, Transform::from_translation(center + Vec3::Y*y)
+            .with_rotation(flat).with_scale(Vec3::new(r,r,1.0)));
+    }
     let outer = meshes.add(streams(motion::OUTER_COUNT, false));
     batch.push(&outer, &mats.fountain, Transform::from_translation(center));
     let crown = meshes.add(streams(motion::INNER_COUNT, true));
