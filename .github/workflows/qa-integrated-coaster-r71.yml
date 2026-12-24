@@ -1,0 +1,60 @@
+name: R71 integrated train-follow lighting comparison (no deploy)
+on:
+  push:
+    branches: [qa/integrated-midway-r71]
+permissions:
+  contents: read
+  actions: read
+env:
+  EXPERIMENT: 46bb30d2a804ceadf1703598d66eff7aa550de1e
+  BASELINE: a1c91611fa8f2e45c286956948cb0a827d17e6f3
+jobs:
+  visual:
+    runs-on: ubuntu-latest
+    timeout-minutes: 18
+    strategy:
+      fail-fast: false
+      matrix:
+        include:
+          - id: close
+            camera: 5
+            state: high
+            beat: 100.15
+            parkview: coaster
+            park: none
+          - id: loop
+            camera: 5
+            state: high
+            beat: 100.15
+            parkview: coaster
+            park: loop
+    steps:
+      - uses: actions/checkout@v4
+      - name: Restore both exact builds
+        env:
+          GH_TOKEN: ${{ github.token }}
+        run: |
+          gh run download 51525022462 --name festival-integrated-midway-r71 --dir candidate
+          gh run download 51516188112 --name festival-integrated-preview-r70 --dir baseline
+          test "$(cat candidate/revision.txt)" = "$EXPERIMENT"
+          test "$(cat baseline/revision.txt)" = "$BASELINE"
+      - name: Isolated software Chrome
+        run: |
+          python3 -m venv "$RUNNER_TEMP/smoke-env"
+          source "$RUNNER_TEMP/smoke-env/bin/activate"
+          python3 -m pip install --only-binary=:all: playwright==1.66.1 pillow
+      - name: Render before and after from identical camera and music
+        run: |
+          source "$RUNNER_TEMP/smoke-env/bin/activate"
+          browser="$(command -v google-chrome || command -v chromium)"
+          test -n "$browser"
+          for version in baseline candidate; do
+            sha="$BASELINE"; trace=(); if [[ "$version" == "candidate" ]]; then sha="$EXPERIMENT"; trace=(--chase-trace); fi
+            python3 tools/test_coaster_chase_trace.py --site "$version" --revision "$sha" --executable "$browser" --backend webgl2 --camera ${{ matrix.camera }} --state ${{ matrix.state }} --beat ${{ matrix.beat }} --mature-updates 6 --programs 11 "${trace[@]}" --parkview ${{ matrix.parkview }} --park ${{ matrix.park }} --out "evidence/$version"
+          done
+      - uses: actions/upload-artifact@v4
+        if: always()
+        with:
+          name: r71-chase-${{ matrix.id }}
+          path: evidence/
+          retention-days: 7
