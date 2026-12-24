@@ -2672,3 +2672,23 @@ palco como foco, sem estourar o brilho. V3 escolhida para eventual
 integração, apenas experimento independente; não mede FPS nativo.
 Evidência: `docs/qa/r67-fountain-evidence.json`.
 Sem medição RTX ou publicação.
+
+## Rodada 68 — 23/12/2026, 22h47 BRT — estresse de câmera em mudanças musicais
+
+**Status:** QA independente em andamento, sem alteração da candidata R65.
+O pedido de Gabriel para que a câmera mostre o festival, em vez de
+permanecer na cabine, exige testar além do groove constante da rodada 65.
+Duas cenas sintéticas alimentam o WASM exato: buildup prolongado com
+metadados alternando a cada oito batidas, e sequência breakdown → buildup
+→ drop confirmado → high energy → groove. O teste exige variedade de
+planos, intervalo de 48 batidas entre closes, ausência de cabine nos três
+cortes anteriores, retorno amplo no buildup e limite de duração.
+Também verifica nenhuma confirmação falsa no primeiro caso e uma única
+confirmação na sequência mista. Captura trace real do diretor e HUD, a
+480×270 em WebGL2 software, relógio funcional acelerado; não é medição
+RTX nem áudio real, e nenhum material musical protegido é necessário.
+Verificação local `node --check` e seis casos do gate passaram. O teste
+do renderer foi iniciado; resultados ainda pendentes. Arquivos
+`tools/test_camera_stress_r68.cjs` e workflow de QA. Candidata testada
+`5a5961fefa5b8d0f34d13d2855ce5a8d0e4abcae`, revisão QA
+`02016394899b70dc2ced720fce09093f35d145f2`.

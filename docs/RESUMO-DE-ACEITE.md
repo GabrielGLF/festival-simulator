@@ -1,6 +1,6 @@
 # Festival Simulator — resumo da evolução e aceite
 
-**Atualizado:** 23/12/2026, 22h45 (Brasília).
+**Atualizado:** 23/12/2026, 22h47 (Brasília).
 
 Este resumo separa o que já está no site do que está preparado para
 ser testado. O [diário técnico](EVOLUCAO.md) contém todas as mudanças,
@@ -206,3 +206,4 @@ auditoria ou validação; não acrescenta recurso visual.
 | 65 | diretor favorece palco e plateia, limita closes do DJ | QA funcional aprovado; RTX pendente, não publicado |
 | 66 | aviso WebGPU desaparece após recuperação e volta a vigiar | Experimento QA de navegador aprovado; não publicado |
 | 67 | chafarizes curvos e coroa com resposta à energia musical | V3 aprovada em QA visual; experimento sem deploy |
+| 68 | estresse do diretor com buildup e mudança de estado musical | QA independente em andamento; sem deploy |
