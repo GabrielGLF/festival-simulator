@@ -3261,3 +3261,25 @@ Apenas constantes/contrato de projeção em src/camera_panorama.rs;
 mesma câmera 11 e proteção das demais. Revisão
 `5d8bb19828cbfd08bc0da293ecdaf551f048a9ca`, CI 51637229755.
 Aguardar compilação e nova comparação visual; sem deploy.
+
+## Complemento da rodada 65 — 24/12/2026, 15h00 BRT — aceite nativo da direção
+
+Gabriel voltou ao PC e autorizou retomar a validação. Artefato
+R65 exato `5a5961fefa5b8d0f34d13d2855ce5a8d0e4abcae` e baseline
+`8ca2f7bc4e7ebfd33cb1404cb171a0ca4b82796e`: manifestos
+12/12 e 10/10. Chrome isolado, WebGPU NVIDIA Blackwell sem fallback,
+dispositivo RTX 5060 confirmado, 1920×1080 nativo, MSAA,
+plateia cheia, rota normal sem QA. Janela visível e focada
+durante todo o teste. Reprodução local de 30 segundos de
+telemetria anteriormente observada no Bridge, sem reproduzir
+música nem transferir os pacotes do PC. 1.800 frames, 59,9992
+FPS, p95/p99 16,8 ms, zero intervalos >50 ms; engine 508
+amostras, 59,155 FPS, p95 18,3 ms, p99 20,1 ms, nenhum watchdog
+ou tarefa longa. Todas as 508 amostras com PCM e controle
+válidos na reprodução; DROP/GROOVE/BREAKDOWN. Seis entradas
+de câmera: frontal monumental, cabine ombro, aérea ampla,
+pista de celulares, pista de celulares com estética melódica
+e frontal aberto. Aceite do teste nativo de direção/replay
+aprovado; não equivale a música ao vivo nesta sessão.
+VirtualDJ e Bridge estavam fechados; solicitado abrir e
+tocar música para terminar validação ao vivo. Sem deploy.
