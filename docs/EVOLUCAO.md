@@ -2766,3 +2766,22 @@ em recursos ou passes. Teste em Chromium software, não FPS RTX.
 Evidência das três versões em `docs/qa/r69-mercury-evidence.json`.
 A revisão artística está concluída. Faltam integração futura e
 validação nativa. Nenhuma publicação.
+
+## Rodada 70 — 24/12/2026, 02h17 BRT — prévia integrada dos emblemas e recuperação
+
+**Status:** candidata experimental em compilação, não substitui R65.
+As melhorias independentes R60 (Mosaico Cinético), R69 V3 (Asas de
+Mercúrio) e R66 (aviso WebGPU que some após recuperação) passam a
+coexistir em uma prévia separada com a direção R65 e os cinco recursos
+aprovados. Comparação de três arquivos que poderiam conflitar mostrou
+que src/main.rs, tests/test_show_models.sh e tools/qa_led_layout.py
+eram idênticos entre R51 e R66; o conjunto aprovado de temas foi
+aplicado sem sobrescrever câmera, luzes ou watchdog. Não há Aftermovie,
+Floating Sky, alteração de resolução ou mudança da captura de áudio.
+A R65 permanece congelada para o aceite RTX prioritário. A prévia
+`a1c91611fa8f2e45c286956948cb0a827d17e6f3` usa R66 como base,
+CI 51516188112 compila os dois backends, roda testes Rust, JS, Bridge,
+watchdog, SSE e HTTP. Próximo gate: comparar todos os 33 temas com os
+empreendidos isoladamente e validar direção/cenas no artefato integrado.
+Evidência de escopo em `docs/qa/R70-INTEGRATED-PREVIEW.md` na prévia.
+Não foi publicado.
