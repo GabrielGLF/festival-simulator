@@ -20,9 +20,9 @@ pub(crate) fn paint(out:&mut[Rgb],cols:usize,rows:usize,x0:usize,y0:usize,x1:usi
     let b=if f.beat.is_finite(){f.beat.rem_euclid(64.)}else{0.};
     let k=unit(f.kick);let mid=unit(f.mid);let high=unit(f.high);let e=unit(f.energy);
     let hat=unit(f.hat);let vocal=unit(f.vocal);
-    let steel=mix([0.65,0.79,0.87],f.primary.map(unit),0.25);
-    let cyan=mix([0.11,0.71,0.88],f.primary.map(unit),0.24);
-    let warm=mix([0.98,0.73,0.37],f.accent.map(unit),0.26);
+    let steel=mix([0.28,0.47,0.64],f.primary.map(unit),0.18);
+    let cyan=mix([0.025,0.25,0.50],f.primary.map(unit),0.15);
+    let warm=mix([0.73,0.38,0.115],f.accent.map(unit),0.18);
     let w=(x1-x0)as f32;let h=(y1-y0)as f32;
     let fold=(b*std::f32::consts::TAU/16.).sin();
     let breath=0.5+0.5*(b*std::f32::consts::TAU/8.).cos();
@@ -39,7 +39,7 @@ pub(crate) fn paint(out:&mut[Rgb],cols:usize,rows:usize,x0:usize,y0:usize,x1:usi
             center:[arc,inner],
             width:[(0.12+0.05*mid+0.03*k)*tips,(0.075+0.035*mid+0.026*k)*tips],
             glint:-0.42+0.72*sweep,
-            edge:0.23+0.27*high+0.18*hat,
+            edge:0.12+0.19*high+0.12*hat,
             fade:tips,
         };
         for y in y0..y1 {
@@ -54,10 +54,12 @@ pub(crate) fn paint(out:&mut[Rgb],cols:usize,rows:usize,x0:usize,y0:usize,x1:usi
                 // Wide silver facets and moving specular ridge establish relief
                 // even in a low-resolution distant shot. Negative space between
                 // the two wings stays black; treble lights the edge, not all LEDs.
-                let face=(0.27+0.34*bump(q-0.30,0.92)+0.16*breath+0.19*e)*body;
+                // Broad recessed blue fold and silver bevel, not a solid white fill.
+                let recess=1.-0.72*bump(q+0.29,0.43);
+                let face=(0.12+0.45*bump(q-0.30,0.73)+0.045*breath+0.07*e)*body*recess;
                 add(&mut c,steel,face*vignette*wf.fade);
-                add(&mut c,cyan,bump(q+0.31,0.65)*body*0.24*vignette*wf.fade);
-                add(&mut c,[0.94,0.98,1.0],bump(q-wf.glint,0.38)*body*(0.22+0.15*k)*vignette*wf.fade);
+                add(&mut c,cyan,bump(q+0.31,0.65)*body*0.18*vignette*wf.fade);
+                add(&mut c,[0.94,0.98,1.0],bump(q-wf.glint,0.24)*body*(0.15+0.10*k)*vignette*wf.fade);
                 add(&mut c,warm,bump(q.abs()-0.93,0.31)*body*wf.edge*vignette*wf.fade);
             }
             // A single faceted central gem joins the wings, rather than a
@@ -65,9 +67,10 @@ pub(crate) fn paint(out:&mut[Rgb],cols:usize,rows:usize,x0:usize,y0:usize,x1:usi
             let gem_radius=ax/0.14+ay/(0.35+0.06*k);
             if gem_radius<1.13 {
                 let fill=smooth((1.07-gem_radius)*8.);
-                let facet=0.37+0.42*smooth(1.-(ax/0.14-ay/0.38).abs())+0.13*mid;
-                c=mix(c,mix(cyan,steel,facet),fill*(0.77+0.18*k));
-                add(&mut c,warm,bump(gem_radius-0.96,0.18)*(0.22+0.25*high));
+                let facet=smooth((ax/0.14-ay/0.38+0.12)*3.);
+                let stone=mix([0.018,0.055,0.12],mix(cyan,steel,0.72),facet*(0.70+0.20*mid));
+                c=mix(c,stone,fill*(0.77+0.18*k));
+                add(&mut c,warm,bump(gem_radius-0.96,0.18)*(0.14+0.17*high));
             }
             out[y*cols+x]=c.map(|v|v.clamp(0.,0.98));
         }
