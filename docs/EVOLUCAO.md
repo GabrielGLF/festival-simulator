@@ -2701,3 +2701,28 @@ dos artefatos. Evidência: `docs/qa/r68-camera-stress-evidence.json`. Arquivos
 `tools/test_camera_stress_r68.cjs` e workflow de QA. Candidata testada
 `5a5961fefa5b8d0f34d13d2855ce5a8d0e4abcae`, revisão QA
 `02016394899b70dc2ced720fce09093f35d145f2`.
+
+## Rodada 69 — 23/12/2026, 23h17 BRT — Asas de Mercúrio no telão
+
+**Status:** visual experimental em compilação, separado da candidata R65.
+Baseado na R60 aprovada (32 temas), acrescenta o programa 32,
+33º no total. Referências: [Anyma Sphere, Oscar Gonzalez Diez](https://oscargonzalezdiez.com/project/anymasphere)
+e [Alok Alive, André Mattos](https://ma77os.com/project/alok-alive), pela
+concepção de escultura digital, movimento propagado e iluminação da arte;
+não reproduz personagens, animações ou áudio desses espetáculos.
+O emblema é uma peça simétrica de metal dobrado, com quatro fitas por
+lado, ápice central facetado e espaço negativo. A abertura segue a frase;
+grave respira as lâminas, médios e vocal modulam a abertura, agudos e
+hat realçam a borda. Reflexos prateados e ciano com acentos quentes,
+sem preencher todo o telão. Cálculo por coluna reutiliza o grid e o
+painel existentes, sem material, textura, malha ou passe de GPU novo.
+Selecionado apenas no caráter melódico, em high/groove e 1 a cada 5
+slots; não força visual no drop, silêncio ou mudança de faixa.
+Modelo de referência em Python estimou 40,6–42,4% de cobertura nos sete
+instantes; três testes Rust e 250 casos do diretor de telão previstos.
+Arquivos src/led_mercury.rs, src/main.rs, tools/qa_led_layout.py,
+tests/test_show_models.sh e workflow experimental. Revisão
+`cc000cbde508c3d5414c3847c8b12c8aa01e6fab` sobre R60
+`5860208c36d7cc2ff59e80cfc42b901b05588884`.
+Faltam compilação, igualdade dos 32 temas anteriores, captura visual,
+validação nativa e eventual integração. Nenhuma publicação.
