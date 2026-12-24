@@ -127,6 +127,15 @@
     "sha": "704dd67f962da05e8ce4f4ee782009eb329d2ab1",
     "tree": "4599cd0b16212e3351230251f8fa0315d95937ca",
     "ci": 51507365801,
-    "status": "compiling; multiply colors of this theme by 1.38 only"
+    "status": "build passed; visual review queued",
+    "artifact": {
+      "id": 17736870263,
+      "digest": "sha256:a1f636b461c18d15c8536e94388170bc50aa2e57a15f8d8cd29727044f279803",
+      "size": 18803712
+    },
+    "painterMs": 0.187,
+    "cycleMeanMs": 0.167,
+    "qaRevision": "6b5b21f7941092a9f3aacc5167a6a3664f2bceaf",
+    "qaRun": 51511553474
   }
 }

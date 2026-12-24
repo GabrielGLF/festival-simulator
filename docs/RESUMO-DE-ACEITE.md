@@ -211,4 +211,4 @@ auditoria ou validação; não acrescenta recurso visual.
 | 66 | aviso WebGPU desaparece após recuperação e volta a vigiar | Experimento QA de navegador aprovado; não publicado |
 | 67 | chafarizes curvos e coroa com resposta à energia musical | V3 aprovada em QA visual; experimento sem deploy |
 | 68 | estresse do diretor com buildup e mudança de estado musical | QA funcional 2/2 aprovado, RTX pendente; sem deploy |
-| 69 | Asas de Mercúrio, 33º visual no experimento R60 | V2 revisada, V3 em ajuste de luminosidade; sem publicação |
+| 69 | Asas de Mercúrio, 33º visual no experimento R60 | V2 revisada, V3 compilada e em revisão visual; sem publicação |

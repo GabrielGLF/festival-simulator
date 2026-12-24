@@ -2704,7 +2704,7 @@ dos artefatos. Evidência: `docs/qa/r68-camera-stress-evidence.json`. Arquivos
 
 ## Rodada 69 — 23/12/2026, 23h17 BRT — Asas de Mercúrio no telão
 
-**Status:** V2 revisada em cinco capturas; V3 em compilação para equilibrar a leitura nas câmeras amplas. Experimento separado da candidata R65.
+**Status:** V2 revisada em cinco capturas; V3 compilada para equilibrar a leitura nas câmeras amplas. Experimento separado da candidata R65.
 Baseado na R60 aprovada (32 temas), acrescenta o programa 32,
 33º no total. Referências: [Anyma Sphere, Oscar Gonzalez Diez](https://oscargonzalezdiez.com/project/anymasphere)
 e [Alok Alive, André Mattos](https://ma77os.com/project/alok-alive), pela
@@ -2750,7 +2750,11 @@ descritiva da região da asa esquerda, nas capturas redimensionadas:
 frontal, cromaticidade mediana 11→31 e pixels quase brancos 273→2;
 aérea, 14→34 e 83→0. V3 aumenta apenas os valores do novo tema em
 38%, sem alterar o restante do palco, para um meio-termo entre as
-versões, revisão `704dd67f962da05e8ce4f4ee782009eb329d2ab1`; CI 51507365801 em andamento.
+versões, revisão `704dd67f962da05e8ce4f4ee782009eb329d2ab1`; CI 51507365801 aprovada, testes e ambos backends WebGL2/WebGPU;
+0,187 ms/quadro no novo tema e 0,167 ms/quadro nos ciclos musicais
+(CPU do CI, sujeito a variação, não desempenho RTX). Artefato
+17736870263 SHA256 `a1f636b461c18d15c8536e94388170bc50aa2e57a15f8d8cd29727044f279803`.
+QA visual V3 iniciada na CI 51511553474.
 Evidência V1 e V2 em `docs/qa/r69-mercury-evidence.json`.
 Faltam nova revisão visual, validação nativa e eventual integração.
 Nenhuma publicação.
