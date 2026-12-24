@@ -41,7 +41,7 @@ if(argv.includes("--self-test")){
 const roots=argv.filter(s=>!s.startsWith("--")).map(p=>FS.realpathSync(P.resolve(p)));
 A(roots.length>0&&roots.length<=2,"Specify candidate directory and optional baseline directory");
 const mode=opt("mode","all"),seconds=Number(opt("seconds","20")),out=P.resolve(opt("out","festival-signal-qa"));
-A(["all","fit","fit-all","sky","crowd","crowd-contrast","wristbands","dj","dj-control","beam","director","seek-camera","perf","prod-perf","prod-smoke","prod-soak"].includes(mode));A(seconds>=10&&seconds<=90);
+A(["all","fit","fit-all","sky","crowd","crowd-contrast","wristbands","dj","dj-control","beam","director","seek-camera","perf","prod-perf","prod-smoke","prod-soak","micro-led-visual"].includes(mode));A(seconds>=10&&seconds<=90);
 const soft=argv.includes("--software"), strict=argv.includes("--strict"),visible=argv.includes("--visible");
 const backend=opt("backend","webgpu");
 A(["webgpu","webgl2"].includes(backend) && (backend==="webgpu"||soft&&!strict),"WebGL2 allowed only in software diagnostics");
