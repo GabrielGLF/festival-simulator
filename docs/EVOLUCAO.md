@@ -2612,7 +2612,7 @@ permanecem congelados até o aceite nativo.
 
 ## Rodada 67 — 23/12/2026, 21h15 BRT — chafarizes cenográficos
 
-**Status:** experimento em teste, separado da candidata R65; sem deploy.
+**Status:** experimento aprovado em QA visual e compilação, separado da candidata R65; sem deploy.
 Referências: [Tomorrowland Consciencia](https://www.tomorrowland.com/article/tomorrowland-belgium-2026-mainstage-reveal/),
 [WET, Fountains of Bellagio](https://prod.wetdesign.com/creations/the-fountains-of-bellagio).
 Dois chafarizes no entorno do festival tinham cone translúcido grande,
@@ -2661,5 +2661,14 @@ mas a mediana ainda foi zero. ROI medida depois da inspeção, não gate.
 tonemapping escuro. Mantém ondulações, malhas, entidades, materiais e
 animação iguais à v2; base azul de 0,14 → 0,245 com limite testado,
 mais legível sem transformar a piscina em área branca. Revisão
-`040578ac01ab3c38053a2558b57adcfaede09931`, CI 51480636390 e dois pares
-visuais em andamento. Sem medição RTX ou publicação.
+`040578ac01ab3c38053a2558b57adcfaede09931`, CI 51480636390 aprovada,
+artefato 17724922594, SHA256
+`f7f3ca39ae93baa7c1ebce4c7ce22378e6c58811dbe59763e9efa39e23455bfa`.
+CI visual 51480694883: 2/2 pares (close e amplo), quatro capturas,
+arquivos verificados. A mesma ROI no par v2/v3 mostrou mediana de azul
+0→59, p90 26→79, contagem >12 de 494→2689/2693, pico 170→174.
+A superfície azul-petróleo e a leitura das ondulações preservaram o
+palco como foco, sem estourar o brilho. V3 escolhida para eventual
+integração, apenas experimento independente; não mede FPS nativo.
+Evidência: `docs/qa/r67-fountain-evidence.json`.
+Sem medição RTX ou publicação.

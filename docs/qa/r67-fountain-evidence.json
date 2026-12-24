@@ -71,8 +71,56 @@
     "v3": {
       "revision": "040578ac01ab3c38053a2558b57adcfaede09931",
       "build": 51480636390,
-      "status": "pending"
+      "status": "passed software builds and visual review",
+      "visual": 51480694883,
+      "build_artifact": {
+        "id": 17724922594,
+        "sha256": "f7f3ca39ae93baa7c1ebce4c7ce22378e6c58811dbe59763e9efa39e23455bfa"
+      },
+      "visual_artifacts": [
+        {
+          "id": 17726435238,
+          "name": "r67-v3-water-wide",
+          "sha256": "sha256:6cd6ff54b7dd61503723aed544b1ca1fa780253e82812ae05b790ad84ea878ab"
+        },
+        {
+          "id": 17725208334,
+          "name": "r67-v3-water-close-high",
+          "sha256": "sha256:53d368224b3eaf08c5bff3ff8308631a47ccacbd391763c6078a7ff1617bcbf2"
+        }
+      ],
+      "wide_pool_roi": {
+        "center": [
+          615,
+          426
+        ],
+        "radii": [
+          48,
+          18
+        ],
+        "crop": [
+          565,
+          405,
+          666,
+          445
+        ],
+        "pixels": 2693,
+        "blue_threshold": 12,
+        "v2": {
+          "count_above": 494,
+          "p90": 26,
+          "median": 0,
+          "peak": 170
+        },
+        "v3": {
+          "count_above": 2689,
+          "p90": 79,
+          "median": 59,
+          "peak": 174
+        },
+        "note": "same descriptive ROI, new software capture pair; no FPS inference"
+      }
     }
   },
-  "status": "unpublished; v3 needs visual QA; no RTX test"
+  "status": "v3 selected by visual review; isolated experiment; no native acceptance or deploy"
 }
