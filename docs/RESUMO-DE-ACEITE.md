@@ -4,7 +4,9 @@
 
 Este é o panorama consolidado da versão final. O [diário técnico completo](EVOLUCAO.md) contém a motivação, referências, alterações de código, iterações, evidências e resultados históricos de cada rodada. A numeração inclui experimentos, testes, documentação e a rodada cancelada, não 85 recursos novos.
 
-## Versão final
+## Versão final — publicada e verificada
+
+[Confirmação da entrega](ENTREGA-FINAL.md): deploy 51643988878 bem-sucedido, revisão pública `efdf06b263e04b5c7e702ca422472cb7702b7842`, nove ativos idênticos ao artefato aprovado. 
 
 - [Site oficial do festival](https://gabrielglf.github.io/festival-simulator/).
 - Código integrado: `5d8bb19828cbfd08bc0da293ecdaf551f048a9ca` (R84 V2), descendente direto da revisão pública anterior, integra todas as melhorias aprovadas dos experimentos e os cinco diferenciais solicitados.

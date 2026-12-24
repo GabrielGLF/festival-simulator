@@ -3358,3 +3358,15 @@ da composição final. Os 12 arquivos da release e SHA do
 ZIP estão em `docs/qa/r84-final-artifact.json`. O deploy principal
 reutiliza esses módulos exatos; nenhuma modificação de cena
 após essa validação.
+
+## Publicação final — 24/12/2026, 15h30 BRT
+
+GitHub Actions 51643988878: build/deploy concluídos com sucesso.
+O site público respondeu HTTP 200 com a revisão
+`efdf06b263e04b5c7e702ca422472cb7702b7842`, e os quatro módulos JS/WASM mais os cinco
+módulos TikTok foram conferidos por SHA256 (9/9), idênticos aos
+do artefato final R84 V2. Aftermovie ausente do HTML público.
+O Bridge 0.17.1 está no repositório; reinício completo do
+Bridge normal permite receber a atualização automática.
+A [entrega final](ENTREGA-FINAL.md) documenta a verificação
+e os limites de medição. Nenhuma mudança de runtime esta entrada.
