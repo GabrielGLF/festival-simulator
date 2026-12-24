@@ -3153,3 +3153,16 @@ câmera frontal. Os sete casos são os mesmos da R81; não se
 trata de teste de FPS, GPU NVIDIA nem de áudio ao vivo.
 QA `afd55ddd1f3ea3c59cd52eee76537bb3e83f6c14`, CI 51607623118.
 R65 permanece prioritária; sem deploy.
+
+CI 51607623118: os dois manifestos passaram e o Chromium informou
+WebGPU por SwiftShader; ambos atingiram o primeiro HUD. Entretanto,
+R65 e R81 excederam o prazo de 120 s para o primeiro HUD musical
+neutro e diagnóstico de luz atualizado. Não há captura ou trace
+suficiente para concluir se a limitação está no software GPU,
+na atualização musical ou no script. Não é uma regressão
+específica da R81 demonstrada. Novo teste reduz apenas a resolução
+de diagnóstico de 640×360 para 480×270 e grava auditoria inicial
+e estado do HUD, iluminação, contador de pacotes e visibilidade
+se houver timeout, sem alterar os critérios de aceite.
+Revisão QA `e10d0aab9f17863048ec459c2c443f8603a59d87`,
+CI 51612510227. Nenhuma alteração no runtime ou publicação.
