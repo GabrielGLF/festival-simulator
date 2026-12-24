@@ -1,0 +1,54 @@
+name: R67 v3 pool readability refinement (no deploy)
+on:
+  push:
+    branches: [qa/fountains-r67-v3]
+permissions:
+  contents: read
+  actions: read
+env:
+  EXPERIMENT: 040578ac01ab3c38053a2558b57adcfaede09931
+  BASELINE: 0858c3ba3e25e9d1ec455efb1c19b4469215441a
+jobs:
+  visual:
+    runs-on: ubuntu-latest
+    timeout-minutes: 25
+    strategy:
+      fail-fast: false
+      matrix:
+        include:
+          - id: close-high
+            camera: 5
+            state: high
+            parkview: fountain
+          - id: wide
+            camera: 5
+            state: high
+            parkview: fountain-wide
+    steps:
+      - uses: actions/checkout@v4
+      - name: Restore exact experiment
+        env:
+          GH_TOKEN: ${{ github.token }}
+        run: |
+          gh run watch 51480636390 --exit-status --interval 10
+          gh run download 51476017220 --name festival-ornamental-fountains-r67 --dir baseline
+          gh run download 51480636390 --name festival-ornamental-fountains-r67 --dir candidate
+          test "$(cat candidate/revision.txt)" = "$EXPERIMENT"
+          test "$(cat baseline/revision.txt)" = "$BASELINE"
+      - name: Render paired actual software Chromium
+        run: |
+          python3 -m venv "$RUNNER_TEMP/smoke-env"
+          source "$RUNNER_TEMP/smoke-env/bin/activate"
+          python3 -m pip install --only-binary=:all: playwright==1.66.1 pillow
+          browser="$(command -v google-chrome || command -v chromium)"
+          test -n "$browser"
+          for variant in baseline candidate; do
+            rev="$BASELINE"; if [[ "$variant" == candidate ]]; then rev="$EXPERIMENT"; fi
+            python3 tools/test_fountain_visual.py --site "$variant" --revision "$rev" --executable "$browser" --backend webgl2 --camera ${{ matrix.camera }} --state ${{ matrix.state }} --beat 100.15 --mature-updates 12 --programs 11 --parkview ${{ matrix.parkview }} --out "evidence/$variant"
+          done
+      - uses: actions/upload-artifact@v4
+        if: always()
+        with:
+          name: r67-v3-water-${{ matrix.id }}
+          path: evidence/
+          retention-days: 7
