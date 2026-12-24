@@ -1,0 +1,78 @@
+{
+  "round": 67,
+  "versions": {
+    "v1": {
+      "revision": "fa2010e05e4eb979ea43d434c1019de5f41e4edd",
+      "build": 51471390579,
+      "visual": 51471634104
+    },
+    "v2": {
+      "revision": "0858c3ba3e25e9d1ec455efb1c19b4469215441a",
+      "build": 51476017220,
+      "visual": 51476098914,
+      "artifacts": [
+        {
+          "id": 17724082033,
+          "name": "r67-v2-water-close-high",
+          "sha256": "sha256:d79e915235f6aa7caa41b36895ad33e44eceb9d9efe2621cd106a5fab36df8ee"
+        },
+        {
+          "id": 17722972418,
+          "name": "r67-v2-water-aerial",
+          "sha256": "sha256:08680fad1f96e61c5b29801b8bae7b22eaf9526128b833edf8ecd51380ca9c8e"
+        },
+        {
+          "id": 17722524422,
+          "name": "r67-v2-water-wide",
+          "sha256": "sha256:680fc3ab67a5f1256a26cecd50a73fa20ea6c0256a6ef5418a91282f54c01352"
+        },
+        {
+          "id": 17722469477,
+          "name": "r67-v2-water-close-quiet",
+          "sha256": "sha256:d19de2750405a1c4edfe824069ce1b5c08dfae4d0d6c2966a1210746f559d3b9"
+        }
+      ],
+      "build_artifact": [
+        {
+          "id": 17722179656,
+          "sha256": "sha256:0897051cacfff7bb3da8f3e2a8b933a22642657f790339e9025d0bdd0ab5456a"
+        }
+      ],
+      "wide_pool_roi": {
+        "center": [
+          615,
+          426
+        ],
+        "radii": [
+          48,
+          18
+        ],
+        "crop": [
+          565,
+          405,
+          666,
+          445
+        ],
+        "pixels": 2693,
+        "blue_threshold": 12,
+        "v1": {
+          "count_above": 164,
+          "p90": 0,
+          "median": 0
+        },
+        "v2": {
+          "count_above": 493,
+          "p90": 26,
+          "median": 0
+        },
+        "note": "descriptive ROI selected after visual review; software captures; no FPS inference"
+      }
+    },
+    "v3": {
+      "revision": "040578ac01ab3c38053a2558b57adcfaede09931",
+      "build": 51480636390,
+      "status": "pending"
+    }
+  },
+  "status": "unpublished; v3 needs visual QA; no RTX test"
+}

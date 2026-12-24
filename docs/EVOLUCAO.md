@@ -2646,6 +2646,20 @@ sutis e brilhos perto da área de queda dos jatos, sobre os dois níveis
 existentes de cada fonte. Uma textura e um grupo estático opaco extras;
 sem iluminação dinâmica ou passes de quadro adicionais. Jatos com tom
 mais suave e menos saturação branca. Modelo de referência: canal azul
-36–80 (variação 44), seis testes Rust e captura comparativa ainda em curso.
-Revisão `0858c3ba3e25e9d1ec455efb1c19b4469215441a`, CI 51476017220.
-Sem medição RTX, sem aceite visual final da v2 e sem publicação.
+36–80 (variação 44). Seis testes Rust, regressões e builds dual passaram
+na CI 51476017220; artefato 17722179656, SHA256
+`0897051cacfff7bb3da8f3e2a8b933a22642657f790339e9025d0bdd0ab5456a`.
+Revisão `0858c3ba3e25e9d1ec455efb1c19b4469215441a`.
+CI 51476098914, quatro pares v1/v2 aprovados em smoke visual. As oito
+capturas foram revisadas: a água agora possui ondulação visível e o plano
+aéreo permanece legível. A piscina ainda ficou escura demais no plano
+amplo. Em uma ROI descritiva elíptica (2693 pixels, centro 615/426),
+pixels com azul >12 passaram de 164 para 493; p90 de 0 para 26,
+mas a mediana ainda foi zero. ROI medida depois da inspeção, não gate.
+
+**V3 (22h15 BRT):** ajuste somente nos valores da textura para vencer o
+tonemapping escuro. Mantém ondulações, malhas, entidades, materiais e
+animação iguais à v2; base azul de 0,14 → 0,245 com limite testado,
+mais legível sem transformar a piscina em área branca. Revisão
+`040578ac01ab3c38053a2558b57adcfaede09931`, CI 51480636390 e dois pares
+visuais em andamento. Sem medição RTX ou publicação.

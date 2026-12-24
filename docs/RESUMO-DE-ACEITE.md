@@ -1,6 +1,6 @@
 # Festival Simulator — resumo da evolução e aceite
 
-**Atualizado:** 23/12/2026, 21h45 (Brasília).
+**Atualizado:** 23/12/2026, 22h15 (Brasília).
 
 Este resumo separa o que já está no site do que está preparado para
 ser testado. O [diário técnico](EVOLUCAO.md) contém todas as mudanças,
@@ -88,7 +88,8 @@ sem teste de GPU real ou publicação.
 Rodada 67, chafarizes cenográficos: curvas de água com origem e destino
 nos reservatórios, coroa suavemente modulada pela música. V1 passou
 quatro pares renderizados; revisão visual pediu água legível e jatos
-mais suaves. V2 em teste, sem publicação.
+mais suaves. V2 compilou e renderizou quatro pares; a piscina
+segue escura em câmera ampla. V3 de contraste em teste, sem publicação.
 
 **Aceite atual na RTX e VirtualDJ:** [evidência parcial R51](qa/r51-rtx-live-replay-evidence.json).
 Teste controlado: mesmo trecho real normalizado, frontal
@@ -203,4 +204,4 @@ auditoria ou validação; não acrescenta recurso visual.
 | 64 | rastro champanhe ligado à posição do trem ORBITAL | Experimento aprovado em QA; não publicado |
 | 65 | diretor favorece palco e plateia, limita closes do DJ | QA funcional aprovado; RTX pendente, não publicado |
 | 66 | aviso WebGPU desaparece após recuperação e volta a vigiar | Experimento QA de navegador aprovado; não publicado |
-| 67 | chafarizes curvos e coroa com resposta à energia musical | V1 compilada e renderizada; V2 em teste, sem deploy |
+| 67 | chafarizes curvos e coroa com resposta à energia musical | V1/V2 renderizadas; V3 de contraste em teste, sem deploy |
