@@ -1,0 +1,132 @@
+{
+  "round": 82,
+  "run": 51617547190,
+  "qaRevision": "f25ad29c0d9cac303351bfe26d64dc55eb217b36",
+  "artifacts": [
+    {
+      "id": 17781341564,
+      "name": "r82-webgpu-tower-r81-front",
+      "digest": "sha256:8fb6fe686b3a82c43578b912ea6f71f8b7863921b4e66ddf823723260cb442cf",
+      "size_in_bytes": 2079
+    },
+    {
+      "id": 17780677541,
+      "name": "r82-webgpu-tower-r65-front",
+      "digest": "sha256:c2660edcebe702b2092362d9a947f62d9aa45e689cb6c0ce3025e511245a4f67",
+      "size_in_bytes": 2061
+    }
+  ],
+  "diagnostic": {
+    "r65-initial": {
+      "backend": "webgpu",
+      "vendor": "google",
+      "architecture": "swiftshader",
+      "fallback": true,
+      "canvas": [
+        640,
+        360
+      ],
+      "hudAdapter": " Cpu",
+      "qa": "1,lights=1,program=28,cam=0",
+      "seq": 1,
+      "beat": 4,
+      "source": "demo interno",
+      "lighting": {
+        "base": 4,
+        "sync": 0,
+        "washes": 2,
+        "vertical": 0,
+        "curve": 0,
+        "micro": 0
+      },
+      "visibility": "visible",
+      "focus": true,
+      "body": "HUD\nTikTok LIVE",
+      "frameMs": 586.7000122070312
+    },
+    "r65-neutral": {
+      "backend": "webgpu",
+      "vendor": "google",
+      "architecture": "swiftshader",
+      "fallback": true,
+      "canvas": [
+        640,
+        360
+      ],
+      "hudAdapter": " Cpu",
+      "qa": "1,lights=1,program=28,cam=0",
+      "seq": 1,
+      "beat": 4,
+      "source": "demo interno",
+      "lighting": {
+        "base": 4,
+        "sync": 0,
+        "washes": 2,
+        "vertical": 0,
+        "curve": 0,
+        "micro": 0
+      },
+      "visibility": "visible",
+      "focus": true,
+      "body": "HUD\nTikTok LIVE\nWebGPU parou. Abrir com WebGL2",
+      "frameMs": 586.7000122070312
+    },
+    "r81-initial": {
+      "backend": "webgpu",
+      "vendor": "google",
+      "architecture": "swiftshader",
+      "fallback": true,
+      "canvas": [
+        640,
+        360
+      ],
+      "hudAdapter": " Cpu",
+      "qa": "1,lights=1,program=28,cam=0",
+      "seq": 1,
+      "beat": 4,
+      "source": "demo interno",
+      "lighting": {
+        "base": 4,
+        "sync": 0,
+        "washes": 2,
+        "vertical": 0,
+        "curve": 0,
+        "micro": 0,
+        "microRails": 0
+      },
+      "visibility": "visible",
+      "focus": true,
+      "body": "HUD\nTikTok LIVE",
+      "frameMs": 686.2000122070312
+    },
+    "r81-neutral": {
+      "backend": "webgpu",
+      "vendor": "google",
+      "architecture": "swiftshader",
+      "fallback": true,
+      "canvas": [
+        640,
+        360
+      ],
+      "hudAdapter": " Cpu",
+      "qa": "1,lights=1,program=28,cam=0",
+      "seq": 1,
+      "beat": 4,
+      "source": "demo interno",
+      "lighting": {
+        "base": 4,
+        "sync": 0,
+        "washes": 2,
+        "vertical": 0,
+        "curve": 0,
+        "micro": 0,
+        "microRails": 0
+      },
+      "visibility": "visible",
+      "focus": true,
+      "body": "HUD\nTikTok LIVE\nWebGPU parou de responder. Abrir com WebGL2",
+      "frameMs": 686.2000122070312
+    }
+  },
+  "verdict": "Shared SwiftShader CPU render stall: initial HUD and lights unchanged, seq1 beat4 in visible focused window, watchdog displayed. Seven-phase WebGPU gate not completed. No evidence of R81-specific regression; no actual RTX result."
+}

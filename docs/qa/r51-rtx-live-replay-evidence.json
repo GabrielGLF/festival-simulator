@@ -1,0 +1,159 @@
+{
+  "status": "partial acceptance, not deployed",
+  "candidate": "420be1b4bd21875571e0978997c063923edbd6fe",
+  "baseline": "8ca2f7bc4e7ebfd33cb1404cb171a0ca4b82796e",
+  "date": "2026-12-23",
+  "hardware": {
+    "gpu": "NVIDIA GeForce RTX 5060",
+    "driver": "32.0.16.2147",
+    "chrome": "159.0.8154.113",
+    "webgpu_actual_device": {
+      "vendor": "nvidia",
+      "architecture": "blackwell",
+      "fallback": false,
+      "resolved": true
+    },
+    "resolution": [
+      1920,
+      1080
+    ],
+    "scale": 1,
+    "aa": "msaa",
+    "manifest": {
+      "candidate": 12,
+      "baseline": 10
+    }
+  },
+  "synthetic": {
+    "audit_note": "Bevy HUD adapter name was Other; instrumented actual GPUAdapter.requestDevice before initialization and verified independent unique RTX 5060 CDP device. FPS thresholds unchanged.",
+    "full_run": {
+      "stock_wide": 59.9994,
+      "candidate_wide": 59.9996,
+      "stock_fpv": 59.9537,
+      "candidate_fpv": 55.4352,
+      "candidate_close": 59.9996,
+      "candidate_director": 59.9992,
+      "p95_ms": 16.8,
+      "candidate_fpv_stall_ms": 1716.7,
+      "result": "fail on first FPV; other phases pass"
+    },
+    "retest_1": "stock FPV 59.9992, candidate timeout before synthetic data",
+    "retest_2": {
+      "stock": 59.9997,
+      "candidate": 59.8179,
+      "p95_ms": 16.8,
+      "gap_over50": 0,
+      "result": "pass target FPV"
+    }
+  },
+  "live_bridge": {
+    "version": "0.17.1",
+    "protocol": 3,
+    "actual_vdj_process_port": 8080,
+    "first_60s": {
+      "packets": 1760,
+      "pcm_valid": 1760,
+      "micro": [
+        146,
+        41,
+        73
+      ]
+    },
+    "next_120s": {
+      "packets": 3535,
+      "pcm_valid": 3535,
+      "micro": [
+        262,
+        268,
+        343
+      ],
+      "filter_positions": 58,
+      "filter_range": [
+        0,
+        0.83
+      ],
+      "loop_active_changed": true,
+      "loop_beats": 2,
+      "mix_overlap_range": [
+        0.42,
+        1
+      ],
+      "effects_active_observed_change": false,
+      "invalid_fields": 0,
+      "pcm_age_p95_ms": 31,
+      "packet_gap_p95_ms": 47,
+      "control_age_p95_ms": 461.8
+    },
+    "notes": "Effect state steady, not proof of FX operation. Audio ages are not end-to-end latency."
+  },
+  "actual_browser": {
+    "headless": {
+      "real": 147,
+      "pcm": 147,
+      "watchdog": true,
+      "result": "transport verified, headless throttled; not FPS acceptance"
+    },
+    "foreground": {
+      "real": 148,
+      "pcm": 148,
+      "control_live": 148,
+      "watchdog": false,
+      "raf_fps": 51.7668,
+      "p95_ms": 33.4,
+      "over50": 15,
+      "result": "live FPS failed"
+    },
+    "stock_foreground": {
+      "real": 118,
+      "pcm": 118,
+      "raf_fps": 59.4661,
+      "p95": 16.8,
+      "over50": 0
+    },
+    "candidate_repeat": "CDP closed / runtime evaluation timeout; no result"
+  },
+  "real_telemetry_replay": {
+    "capture_packets": 1030,
+    "capture_duration_s": 35.016,
+    "music_metadata": false,
+    "raw_audio": false,
+    "local_only": true,
+    "playback_camera": "manual aérea ampla",
+    "time_s": 30,
+    "stock": {
+      "fps": 59.9994,
+      "p95": 16.8,
+      "engine_fps": 58.8017,
+      "real_hud": 508,
+      "pcm": 508,
+      "packets": 971,
+      "skipped": 6,
+      "over50": 0
+    },
+    "candidate": {
+      "fps": 59.6323,
+      "p95": 16.8,
+      "engine_fps": 58.4856,
+      "real_hud": 506,
+      "pcm": 506,
+      "control_live": 506,
+      "packets": 971,
+      "skipped": 16,
+      "over50": 0
+    },
+    "relative_fps": 0.993882,
+    "result": "same real-derived input at same camera confirms comparable native performance; not live uncontrolled set"
+  },
+  "evidence_local_report_sha256": {
+    "aceite-rtx-hardware-audit/production-acceptance.json": "f36a1f361ca78e76d8137ac22592fc15a9b71b0882ebef3652b851b8c56a8922",
+    "aceite-fpv-recheck-2/production-acceptance.json": "3b13c3167e4b3813827c973997d45f54786e4c36382ae7d7ff9bfb5597bed460",
+    "bridge-aceite-1.json": "e3fc4f96d3eaba058f5390ebffc252981bf41d8aa94491340d7be022bd335af9",
+    "bridge-aceite-2.json": "34494f107b79b2b214a24e21732aff6aa5eec3de0d80100b82db3a96f2d7d995",
+    "aceite-live-route/live-route.json": "aa4ed80d123d03ccdb408338f6664101721c4b37b286019f3f928b98952f31b2",
+    "aceite-live-foreground/live-route.json": "1dab54f756b4d87d8ca54ac0bb183e363c2688dab255402de4c46012ec4b37b1",
+    "aceite-live-compare/stock-0.json": "955dd7b812a760594181bfa5fda68970126e4179117bf89c4adcef7a4cd6b8f7",
+    "aceite-replay-stock/stock-replay.json": "74f50ed152359a4ec465cce56b8c0260b891310c6415151bae51a4438b23967c",
+    "aceite-replay-new/new-replay.json": "db3f7fcfd929f0fd592a4c0b98c52bf0a6f81a67223edd00423e5aec66c02bbc"
+  },
+  "limitations": "Actual live variable performance and FX gesture still not fully accepted; no publish. Current R65 is new camera fix not included in these results. No raw audio, track names, program paths, or user telemetry exported."
+}

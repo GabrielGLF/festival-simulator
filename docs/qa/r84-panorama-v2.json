@@ -1,0 +1,97 @@
+{
+  "schema": 1,
+  "revision": "5d8bb19828cbfd08bc0da293ecdaf551f048a9ca",
+  "ci": 51643479042,
+  "artifact": {
+    "id": 17791351942,
+    "sha256": "22a3d13e4b125414c968797bbf14d775c333b82e63f00571750a553146abf3fc"
+  },
+  "traces": [
+    {
+      "name": "panorama-breakdown",
+      "cam": 11,
+      "state": "breakdown",
+      "hud": "Big Room · câmera manual: aéreo contemplativo",
+      "drops": 0,
+      "hash": "2712c4a40e5c6636371cde5df78850b6d912ab79af7918ce7c460cf12ba1fb5e",
+      "audit": {
+        "backend": "webgl2",
+        "canvas": [
+          960,
+          540
+        ],
+        "hudAdapter": "ANGLE (Google, Vulkan 1.3.0 (SwiftShader Device (Subzero) (0x0000C0DE)), SwiftShader driver) Cpu",
+        "qa": "1,state=breakdown,beat=100.15,program=28,vocal=0.95,cam=11",
+        "crowd": "",
+        "profile": {
+          "quality": "unico",
+          "scale": 1,
+          "aa": "msaa",
+          "isolate": []
+        },
+        "flags": "",
+        "wristbandLogs": [
+          "%cINFO%c src/crowd.rs:845%c Audience wristbands by sector: [31, 46, 64, 64, 53, 62, 24, 27] color: whitesmoke; background: #444 color: gray; font-style: italic color: inherit"
+        ]
+      }
+    },
+    {
+      "name": "panorama-groove",
+      "cam": 11,
+      "state": "groove",
+      "hud": "Big Room · câmera manual: aéreo contemplativo",
+      "drops": 0,
+      "hash": "0cf162a7f4a50ee99014a41aab5961d73396ce00c9a9264d6d69ca5931dc605e",
+      "audit": {
+        "backend": "webgl2",
+        "canvas": [
+          960,
+          540
+        ],
+        "hudAdapter": "ANGLE (Google, Vulkan 1.3.0 (SwiftShader Device (Subzero) (0x0000C0DE)), SwiftShader driver) Cpu",
+        "qa": "1,state=groove,beat=64.15,program=28,vocal=0,cam=11",
+        "crowd": "",
+        "profile": {
+          "quality": "unico",
+          "scale": 1,
+          "aa": "msaa",
+          "isolate": []
+        },
+        "flags": "",
+        "wristbandLogs": [
+          "%cINFO%c src/crowd.rs:845%c Audience wristbands by sector: [31, 46, 64, 64, 53, 62, 24, 27] color: whitesmoke; background: #444 color: gray; font-style: italic color: inherit"
+        ]
+      }
+    },
+    {
+      "name": "control-frontal",
+      "cam": 0,
+      "state": "breakdown",
+      "hud": "Big Room · câmera manual: frontal monumental",
+      "drops": 0,
+      "hash": "7170d2530868e31f9de49d8dbb236bffa76464c0967123bf3108a7bf432584af",
+      "audit": {
+        "backend": "webgl2",
+        "canvas": [
+          960,
+          540
+        ],
+        "hudAdapter": "ANGLE (Google, Vulkan 1.3.0 (SwiftShader Device (Subzero) (0x0000C0DE)), SwiftShader driver) Cpu",
+        "qa": "1,state=breakdown,beat=100.15,program=28,vocal=0.95,cam=0",
+        "crowd": "",
+        "profile": {
+          "quality": "unico",
+          "scale": 1,
+          "aa": "msaa",
+          "isolate": []
+        },
+        "flags": "",
+        "wristbandLogs": [
+          "%cINFO%c src/crowd.rs:845%c Audience wristbands by sector: [31, 46, 64, 64, 53, 62, 24, 27] color: whitesmoke; background: #444 color: gray; font-style: italic color: inherit"
+        ]
+      }
+    }
+  ],
+  "notes": "Paired fixed state render fixtures; no live audio, latency or native FPS claim.",
+  "decision": "V2 approved visually in software: complete celestial silhouette, both attractions and stage in frame; frontal control unchanged in source. Native final integrated FPS not measured."
+}

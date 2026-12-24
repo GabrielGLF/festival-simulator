@@ -1,0 +1,504 @@
+{
+  "round": 81,
+  "run": 51602548023,
+  "qaRevision": "49a14fe330fa801fd0c86489d7a5b1e1915b4c54",
+  "artifacts": [
+    {
+      "id": 17775352499,
+      "name": "r81-tower-visual-r80-front",
+      "digest": "sha256:fcd52028970be76c0fd6252bfe8beddb80cd8034cdc80423e45076829d81cf33",
+      "size_in_bytes": 1440111
+    },
+    {
+      "id": 17775242984,
+      "name": "r81-tower-visual-r80-wide",
+      "digest": "sha256:015f05c1cbefc0bc7045ed4ef5995285a9038f243b65e5fb18d55e4b55e1115a",
+      "size_in_bytes": 1231975
+    },
+    {
+      "id": 17775143551,
+      "name": "r81-tower-visual-r81-front",
+      "digest": "sha256:e851b20bcdeae7a8df3e2432203e25ea773875d117f0cfa6a0a238fcac493f3c",
+      "size_in_bytes": 1444735
+    },
+    {
+      "id": 17773439645,
+      "name": "r81-tower-visual-r81-wide",
+      "digest": "sha256:9362c6af197ce97de7ca9f6134fc387a0c6c332ca9e6971bd40e83b90ef77227",
+      "size_in_bytes": 1230746
+    }
+  ],
+  "results": {
+    "r80-front": [
+      {
+        "label": "neutral",
+        "cam": 0,
+        "program": 28,
+        "live": true,
+        "drops": 0,
+        "light": {
+          "base": 8,
+          "sync": 2,
+          "washes": 2,
+          "vertical": 0,
+          "curve": 0,
+          "micro": 0
+        },
+        "hash": "39c736c34178307f191c977042cfbe4110aac8788b4a1459418adba1bec16b3e"
+      },
+      {
+        "label": "mid-fast",
+        "cam": 0,
+        "program": 28,
+        "live": true,
+        "drops": 0,
+        "light": {
+          "base": 8,
+          "sync": 0,
+          "washes": 2,
+          "vertical": 0,
+          "curve": 0,
+          "micro": 3
+        },
+        "hash": "402d5dd49b528defba3b63753f15a90c62ea4219648877e131103360ad99b5cc"
+      },
+      {
+        "label": "treble-fast",
+        "cam": 0,
+        "program": 28,
+        "live": true,
+        "drops": 0,
+        "light": {
+          "base": 8,
+          "sync": 2,
+          "washes": 4,
+          "vertical": 0,
+          "curve": 0,
+          "micro": 3
+        },
+        "hash": "ee0b6520636a68a6dcfb1668edcb864508f10c7de4c004a0c55a0b5a55d17b37"
+      },
+      {
+        "label": "bass-fast",
+        "cam": 0,
+        "program": 28,
+        "live": true,
+        "drops": 0,
+        "light": {
+          "base": 6,
+          "sync": 0,
+          "washes": 2,
+          "vertical": 0,
+          "curve": 0,
+          "micro": 3
+        },
+        "hash": "d1d1b7d31b51af08470fad418f5de8441f3ec1dda68aa2d3a0a2531e49317ac1"
+      },
+      {
+        "label": "treble-slow",
+        "cam": 0,
+        "program": 28,
+        "live": true,
+        "drops": 0,
+        "light": {
+          "base": 8,
+          "sync": 2,
+          "washes": 4,
+          "vertical": 0,
+          "curve": 0,
+          "micro": 3
+        },
+        "hash": "0c930b9a6a7526c30973b79eb4e470049ae09d738927b4a95fed2ed152b26a91"
+      },
+      {
+        "label": "expired",
+        "cam": 0,
+        "program": 28,
+        "live": false,
+        "drops": 0,
+        "light": {
+          "base": 6,
+          "sync": 2,
+          "washes": 2,
+          "vertical": 0,
+          "curve": 0,
+          "micro": 0
+        },
+        "hash": "d548ec65d8d553dd6ceb7164e45b70aea042cf489c9b6030aa20bf92f289c0f5"
+      },
+      {
+        "label": "confirmed-drop",
+        "cam": 0,
+        "program": 28,
+        "live": true,
+        "drops": 1,
+        "light": {
+          "base": 8,
+          "sync": 16,
+          "washes": 4,
+          "vertical": 0,
+          "curve": 0,
+          "micro": 0
+        },
+        "hash": "ef2078ebb3558e307bdfcf52b7d078c2e903bbcf653dac56101bdb6f766477a5"
+      }
+    ],
+    "r81-front": [
+      {
+        "label": "neutral",
+        "cam": 0,
+        "program": 28,
+        "live": true,
+        "drops": 0,
+        "light": {
+          "base": 8,
+          "sync": 2,
+          "washes": 2,
+          "vertical": 0,
+          "curve": 0,
+          "micro": 0,
+          "microRails": 0
+        },
+        "hash": "3e6ff4ca3b6bf7ea293492ea6ffe127da1c5826f36301ee8278a1102d0f0ccb2"
+      },
+      {
+        "label": "mid-fast",
+        "cam": 0,
+        "program": 28,
+        "live": true,
+        "drops": 0,
+        "light": {
+          "base": 12,
+          "sync": 0,
+          "washes": 2,
+          "vertical": 0,
+          "curve": 0,
+          "micro": 3,
+          "microRails": 3
+        },
+        "hash": "aef253b77ba1de5f6981a82d3dde57689463ff0170cf2beeb924e8377a8b71fd"
+      },
+      {
+        "label": "treble-fast",
+        "cam": 0,
+        "program": 28,
+        "live": true,
+        "drops": 0,
+        "light": {
+          "base": 8,
+          "sync": 2,
+          "washes": 2,
+          "vertical": 0,
+          "curve": 0,
+          "micro": 3,
+          "microRails": 3
+        },
+        "hash": "c79ae3f8309515d16ab64e4287b5076c089c7329ca1af6ee87d6231595ab6b0e"
+      },
+      {
+        "label": "bass-fast",
+        "cam": 0,
+        "program": 28,
+        "live": true,
+        "drops": 0,
+        "light": {
+          "base": 6,
+          "sync": 2,
+          "washes": 4,
+          "vertical": 0,
+          "curve": 0,
+          "micro": 3,
+          "microRails": 0
+        },
+        "hash": "f3ff27c4fde3819a97b78bfe20798c89a448e5e5a5dd1ec7f364877d86538a8b"
+      },
+      {
+        "label": "treble-slow",
+        "cam": 0,
+        "program": 28,
+        "live": true,
+        "drops": 0,
+        "light": {
+          "base": 6,
+          "sync": 0,
+          "washes": 2,
+          "vertical": 0,
+          "curve": 0,
+          "micro": 3,
+          "microRails": 0
+        },
+        "hash": "decab99fea68f94f16959fbb43c9fd5a342e3a16eaa3f6febe41d706cfed4dc5"
+      },
+      {
+        "label": "expired",
+        "cam": 0,
+        "program": 28,
+        "live": false,
+        "drops": 0,
+        "light": {
+          "base": 6,
+          "sync": 2,
+          "washes": 2,
+          "vertical": 0,
+          "curve": 0,
+          "micro": 0,
+          "microRails": 0
+        },
+        "hash": "9f092390a496bb0a642d35ce3280d71e9ac529f405c8057559a9a09786aa15fd"
+      },
+      {
+        "label": "confirmed-drop",
+        "cam": 0,
+        "program": 28,
+        "live": true,
+        "drops": 1,
+        "light": {
+          "base": 8,
+          "sync": 16,
+          "washes": 4,
+          "vertical": 0,
+          "curve": 0,
+          "micro": 0,
+          "microRails": 0
+        },
+        "hash": "6490870f81b79b255f1c2f88842f6c9f692d82802f3774e77adc30464f830b1c"
+      }
+    ],
+    "r80-wide": [
+      {
+        "label": "neutral",
+        "cam": 12,
+        "program": 28,
+        "live": true,
+        "drops": 0,
+        "light": {
+          "base": 8,
+          "sync": 2,
+          "washes": 2,
+          "vertical": 0,
+          "curve": 0,
+          "micro": 0
+        },
+        "hash": "ac2cb20b2600adcb769e923b51b7fc9d8b55793c80d663dae68d1da764155538"
+      },
+      {
+        "label": "mid-fast",
+        "cam": 12,
+        "program": 28,
+        "live": true,
+        "drops": 0,
+        "light": {
+          "base": 8,
+          "sync": 0,
+          "washes": 2,
+          "vertical": 0,
+          "curve": 0,
+          "micro": 3
+        },
+        "hash": "33fb3035a40232b9fcb1fba8bc2fae7356cdac4efa27d8f8615686b64b9b0024"
+      },
+      {
+        "label": "treble-fast",
+        "cam": 12,
+        "program": 28,
+        "live": true,
+        "drops": 0,
+        "light": {
+          "base": 8,
+          "sync": 2,
+          "washes": 2,
+          "vertical": 0,
+          "curve": 0,
+          "micro": 3
+        },
+        "hash": "bfc72af3900deb362ed3d7ba813fef29fa228d74a30710a47301f9b7df64c940"
+      },
+      {
+        "label": "bass-fast",
+        "cam": 12,
+        "program": 28,
+        "live": true,
+        "drops": 0,
+        "light": {
+          "base": 6,
+          "sync": 0,
+          "washes": 4,
+          "vertical": 0,
+          "curve": 0,
+          "micro": 3
+        },
+        "hash": "b63304380240c2165762e734a85e2a4dfae91a8d5ed682509906a6cea1ac7309"
+      },
+      {
+        "label": "treble-slow",
+        "cam": 12,
+        "program": 28,
+        "live": true,
+        "drops": 0,
+        "light": {
+          "base": 6,
+          "sync": 2,
+          "washes": 2,
+          "vertical": 0,
+          "curve": 0,
+          "micro": 3
+        },
+        "hash": "335cd78c589249e01a248f8b29a7a20aa5b750b3cafbe2e468b3ce392505c015"
+      },
+      {
+        "label": "expired",
+        "cam": 12,
+        "program": 28,
+        "live": false,
+        "drops": 0,
+        "light": {
+          "base": 6,
+          "sync": 0,
+          "washes": 2,
+          "vertical": 0,
+          "curve": 0,
+          "micro": 0
+        },
+        "hash": "21717c863e424dc9c77b27db5b7beecf42aa3547d5de08e37efb2e0b796ae226"
+      },
+      {
+        "label": "confirmed-drop",
+        "cam": 12,
+        "program": 28,
+        "live": true,
+        "drops": 1,
+        "light": {
+          "base": 8,
+          "sync": 16,
+          "washes": 4,
+          "vertical": 0,
+          "curve": 0,
+          "micro": 0
+        },
+        "hash": "b8d011f70a0d28b4db4485665860e217659f51608d18afa138361bbbbe4816ee"
+      }
+    ],
+    "r81-wide": [
+      {
+        "label": "neutral",
+        "cam": 12,
+        "program": 28,
+        "live": true,
+        "drops": 0,
+        "light": {
+          "base": 8,
+          "sync": 2,
+          "washes": 2,
+          "vertical": 0,
+          "curve": 0,
+          "micro": 0,
+          "microRails": 0
+        },
+        "hash": "3e2296c4fa4f92c1abd5ee574e3e188c00ba52881e1b265b59b75c7d9d8e9e4e"
+      },
+      {
+        "label": "mid-fast",
+        "cam": 12,
+        "program": 28,
+        "live": true,
+        "drops": 0,
+        "light": {
+          "base": 8,
+          "sync": 0,
+          "washes": 2,
+          "vertical": 0,
+          "curve": 0,
+          "micro": 3,
+          "microRails": 3
+        },
+        "hash": "5d66dab4a24bdc6e355605f274ec2da4ec8e4de09dd86825de922fc141208b17"
+      },
+      {
+        "label": "treble-fast",
+        "cam": 12,
+        "program": 28,
+        "live": true,
+        "drops": 0,
+        "light": {
+          "base": 8,
+          "sync": 2,
+          "washes": 4,
+          "vertical": 0,
+          "curve": 0,
+          "micro": 3,
+          "microRails": 3
+        },
+        "hash": "cfd73515279abf9531ecfb8420d9ff961bd65fac4ea8f9d3ae920d93e368346a"
+      },
+      {
+        "label": "bass-fast",
+        "cam": 12,
+        "program": 28,
+        "live": true,
+        "drops": 0,
+        "light": {
+          "base": 6,
+          "sync": 0,
+          "washes": 4,
+          "vertical": 0,
+          "curve": 0,
+          "micro": 3,
+          "microRails": 0
+        },
+        "hash": "429f30d66734c5b2496bd54c90e429b0992b0f0906d3379f1e17ac60feed6d51"
+      },
+      {
+        "label": "treble-slow",
+        "cam": 12,
+        "program": 28,
+        "live": true,
+        "drops": 0,
+        "light": {
+          "base": 8,
+          "sync": 2,
+          "washes": 4,
+          "vertical": 0,
+          "curve": 0,
+          "micro": 3,
+          "microRails": 0
+        },
+        "hash": "baf4085bf444284c33abc49f0a4a528ee178b817647fc0be4c3a78aa30ffa766"
+      },
+      {
+        "label": "expired",
+        "cam": 12,
+        "program": 28,
+        "live": false,
+        "drops": 0,
+        "light": {
+          "base": 6,
+          "sync": 2,
+          "washes": 2,
+          "vertical": 0,
+          "curve": 0,
+          "micro": 0,
+          "microRails": 0
+        },
+        "hash": "2267f2c1a738f94de2bb878500d952e03cdef182d529d6e18f6b92eb6ce5eb89"
+      },
+      {
+        "label": "confirmed-drop",
+        "cam": 12,
+        "program": 28,
+        "live": true,
+        "drops": 1,
+        "light": {
+          "base": 8,
+          "sync": 16,
+          "washes": 4,
+          "vertical": 0,
+          "curve": 0,
+          "micro": 0,
+          "microRails": 0
+        },
+        "hash": "d66a8b98301bf027b9e7faf1d1f4df43d74725b94bfde19ee9d4c1002fdd015f"
+      }
+    ]
+  },
+  "verdict": "All four jobs passed. 3 micro rays for active phases, 3 rail profiles only R81 fast mids/treble, curve always 0, protected drop exactly one and no rails. Clearer violet/cyan rails in wide and front. Fixed synthetic telemetry, no native FPS or real audio claim."
+}

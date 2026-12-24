@@ -1,0 +1,36 @@
+{
+  "candidate": {
+    "revision": "420be1b4bd21875571e0978997c063923edbd6fe",
+    "tests_passed": 28,
+    "html_sha256": "a0c5e7919c82abffdd43ce81217f389a93939bd6aae2047e909e895007d75216",
+    "referenced_paths": [
+      "public/tiktok_live_ui.mjs",
+      "show3d.js",
+      "show3d_webgpu.js"
+    ],
+    "tiktok_module_sha256": {
+      "tiktok_crowd_slots.mjs": "02b016b756a550a83dfe1f162c9838fa448005c7622afc25bca9ea5c0e2ad04d",
+      "tiktok_gift_cues.mjs": "253d8c593885cf964e9fb97c14ac84d72680d18a491bfe8e5c7f546fc3f8e9b7",
+      "tiktok_live_events.mjs": "37fde255bfa67b15d527b4bc8b728c6374add399f5c19198c4ee4e5c8a7e8e62",
+      "tiktok_live_ui.mjs": "7fb75b846de6aeddd0d3a8080e8239b480be25d8f4c67fa9b56ba87c7b909287",
+      "tiktok_screen_chat.mjs": "b0be474f59d29ab5fd52abcfd5682c68c4950aa710eee4167150cb1f96f800b7"
+    }
+  },
+  "baseline": {
+    "revision": "8ca2f7bc4e7ebfd33cb1404cb171a0ca4b82796e",
+    "tests_passed": 28,
+    "html_sha256": "409c6e42b3d963cf55f6bac6b2a647293ef751d0b09ad113f671ef9ed04816a3",
+    "referenced_paths": [
+      "8ca2f7bc4e7ebfd33cb1404cb171a0ca4b82796e/show3d.js",
+      "8ca2f7bc4e7ebfd33cb1404cb171a0ca4b82796e/show3d_webgpu.js",
+      "8ca2f7bc4e7ebfd33cb1404cb171a0ca4b82796e/tiktok_live_ui.mjs"
+    ],
+    "tiktok_module_sha256": {
+      "tiktok_crowd_slots.mjs": "02b016b756a550a83dfe1f162c9838fa448005c7622afc25bca9ea5c0e2ad04d",
+      "tiktok_gift_cues.mjs": "253d8c593885cf964e9fb97c14ac84d72680d18a491bfe8e5c7f546fc3f8e9b7",
+      "tiktok_live_events.mjs": "37fde255bfa67b15d527b4bc8b728c6374add399f5c19198c4ee4e5c8a7e8e62",
+      "tiktok_live_ui.mjs": "7fb75b846de6aeddd0d3a8080e8239b480be25d8f4c67fa9b56ba87c7b909287",
+      "tiktok_screen_chat.mjs": "b0be474f59d29ab5fd52abcfd5682c68c4950aa710eee4167150cb1f96f800b7"
+    }
+  }
+}

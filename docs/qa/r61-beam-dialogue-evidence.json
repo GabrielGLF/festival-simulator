@@ -1,0 +1,703 @@
+{
+  "baseline": "420be1b4bd21875571e0978997c063923edbd6fe",
+  "experiment": "b7fef91ddda29f77d5ed77703d2ff9da1c1b5691",
+  "build_run": 51372749200,
+  "visual_run": 51378906035,
+  "cases": {
+    "kick": {
+      "baseline": {
+        "backend": "webgl2",
+        "state": "HIGH_ENERGY",
+        "playing": true,
+        "energy": 67,
+        "camera": "Big Room \u00b7 c\u00e2mera manual: frontal monumental",
+        "matureHud": 4,
+        "canvas": [
+          960,
+          540
+        ],
+        "qa": "1,state=high,cam=0,beat=22.15,program=11,kick=1.0,bass=1.0,snare=0.0,hat=0.0,dialogue=trace",
+        "noAftermovie": true,
+        "tiktok": true
+      },
+      "candidate": {
+        "backend": "webgl2",
+        "state": "HIGH_ENERGY",
+        "playing": true,
+        "energy": 67,
+        "camera": "Big Room \u00b7 c\u00e2mera manual: frontal monumental",
+        "matureHud": 4,
+        "canvas": [
+          960,
+          540
+        ],
+        "qa": "1,state=high,cam=0,beat=22.15,program=11,kick=1.0,bass=1.0,snare=0.0,hat=0.0,dialogue=trace",
+        "noAftermovie": true,
+        "tiktok": true
+      },
+      "sample_count": 11,
+      "peak_abs_balance": {
+        "allowed": true,
+        "beat": 22.15,
+        "balance": 0.2394,
+        "left": 0.7606,
+        "right": 1.2394,
+        "pan": 4.3098
+      },
+      "all_pairs_conserved": true,
+      "bright_fraction_baseline": 0.38522464698331194,
+      "bright_fraction_candidate": 0.38748074454428755,
+      "trace": [
+        {
+          "allowed": true,
+          "beat": 22.15,
+          "balance": 0.0,
+          "left": 1.0,
+          "right": 1.0,
+          "pan": 0.0
+        },
+        {
+          "allowed": true,
+          "beat": 22.15,
+          "balance": 0.0948,
+          "left": 0.9052,
+          "right": 1.0948,
+          "pan": 1.7073
+        },
+        {
+          "allowed": true,
+          "beat": 22.15,
+          "balance": 0.1524,
+          "left": 0.8476,
+          "right": 1.1524,
+          "pan": 2.7428
+        },
+        {
+          "allowed": true,
+          "beat": 22.15,
+          "balance": 0.1873,
+          "left": 0.8127,
+          "right": 1.1873,
+          "pan": 3.3708
+        },
+        {
+          "allowed": true,
+          "beat": 22.15,
+          "balance": 0.2084,
+          "left": 0.7916,
+          "right": 1.2084,
+          "pan": 3.7518
+        },
+        {
+          "allowed": true,
+          "beat": 22.15,
+          "balance": 0.2213,
+          "left": 0.7787,
+          "right": 1.2213,
+          "pan": 3.9828
+        },
+        {
+          "allowed": true,
+          "beat": 22.15,
+          "balance": 0.2291,
+          "left": 0.7709,
+          "right": 1.2291,
+          "pan": 4.123
+        },
+        {
+          "allowed": true,
+          "beat": 22.15,
+          "balance": 0.2338,
+          "left": 0.7662,
+          "right": 1.2338,
+          "pan": 4.208
+        },
+        {
+          "allowed": true,
+          "beat": 22.15,
+          "balance": 0.2366,
+          "left": 0.7634,
+          "right": 1.2366,
+          "pan": 4.2595
+        },
+        {
+          "allowed": true,
+          "beat": 22.15,
+          "balance": 0.2384,
+          "left": 0.7616,
+          "right": 1.2384,
+          "pan": 4.2908
+        },
+        {
+          "allowed": true,
+          "beat": 22.15,
+          "balance": 0.2394,
+          "left": 0.7606,
+          "right": 1.2394,
+          "pan": 4.3098
+        }
+      ]
+    },
+    "snare": {
+      "baseline": {
+        "backend": "webgl2",
+        "state": "HIGH_ENERGY",
+        "playing": true,
+        "energy": 67,
+        "camera": "Big Room \u00b7 c\u00e2mera manual: frontal monumental",
+        "matureHud": 4,
+        "canvas": [
+          960,
+          540
+        ],
+        "qa": "1,state=high,cam=0,beat=22.15,program=11,kick=0.0,bass=0.0,snare=1.0,hat=0.0,dialogue=trace",
+        "noAftermovie": true,
+        "tiktok": true
+      },
+      "candidate": {
+        "backend": "webgl2",
+        "state": "HIGH_ENERGY",
+        "playing": true,
+        "energy": 67,
+        "camera": "Big Room \u00b7 c\u00e2mera manual: frontal monumental",
+        "matureHud": 4,
+        "canvas": [
+          960,
+          540
+        ],
+        "qa": "1,state=high,cam=0,beat=22.15,program=11,kick=0.0,bass=0.0,snare=1.0,hat=0.0,dialogue=trace",
+        "noAftermovie": true,
+        "tiktok": true
+      },
+      "sample_count": 12,
+      "peak_abs_balance": {
+        "allowed": true,
+        "beat": 22.15,
+        "balance": -0.2987,
+        "left": 1.2987,
+        "right": 0.7013,
+        "pan": -5.3757
+      },
+      "all_pairs_conserved": true,
+      "bright_fraction_baseline": 0.3972946084724005,
+      "bright_fraction_candidate": 0.3947464698331194,
+      "trace": [
+        {
+          "allowed": true,
+          "beat": 22.15,
+          "balance": 0.0,
+          "left": 1.0,
+          "right": 1.0,
+          "pan": 0.0
+        },
+        {
+          "allowed": true,
+          "beat": 22.15,
+          "balance": -0.118,
+          "left": 1.118,
+          "right": 0.882,
+          "pan": -2.1247
+        },
+        {
+          "allowed": true,
+          "beat": 22.15,
+          "balance": -0.1896,
+          "left": 1.1896,
+          "right": 0.8104,
+          "pan": -3.4135
+        },
+        {
+          "allowed": true,
+          "beat": 22.15,
+          "balance": -0.2331,
+          "left": 1.2331,
+          "right": 0.7669,
+          "pan": -4.1951
+        },
+        {
+          "allowed": true,
+          "beat": 22.15,
+          "balance": -0.2553,
+          "left": 1.2553,
+          "right": 0.7447,
+          "pan": -4.5956
+        },
+        {
+          "allowed": true,
+          "beat": 22.15,
+          "balance": -0.2729,
+          "left": 1.2729,
+          "right": 0.7271,
+          "pan": -4.9121
+        },
+        {
+          "allowed": true,
+          "beat": 22.15,
+          "balance": -0.2836,
+          "left": 1.2836,
+          "right": 0.7164,
+          "pan": -5.1041
+        },
+        {
+          "allowed": true,
+          "beat": 22.15,
+          "balance": -0.29,
+          "left": 1.29,
+          "right": 0.71,
+          "pan": -5.2205
+        },
+        {
+          "allowed": true,
+          "beat": 22.15,
+          "balance": -0.294,
+          "left": 1.294,
+          "right": 0.706,
+          "pan": -5.2911
+        },
+        {
+          "allowed": true,
+          "beat": 22.15,
+          "balance": -0.2963,
+          "left": 1.2963,
+          "right": 0.7037,
+          "pan": -5.334
+        },
+        {
+          "allowed": true,
+          "beat": 22.15,
+          "balance": -0.2978,
+          "left": 1.2978,
+          "right": 0.7022,
+          "pan": -5.3599
+        },
+        {
+          "allowed": true,
+          "beat": 22.15,
+          "balance": -0.2987,
+          "left": 1.2987,
+          "right": 0.7013,
+          "pan": -5.3757
+        }
+      ]
+    },
+    "reverse": {
+      "baseline": {
+        "backend": "webgl2",
+        "state": "HIGH_ENERGY",
+        "playing": true,
+        "energy": 67,
+        "camera": "Big Room \u00b7 c\u00e2mera manual: frontal monumental",
+        "matureHud": 4,
+        "canvas": [
+          960,
+          540
+        ],
+        "qa": "1,state=high,cam=0,beat=54.15,program=11,kick=1.0,bass=1.0,snare=0.0,hat=0.0,dialogue=trace",
+        "noAftermovie": true,
+        "tiktok": true
+      },
+      "candidate": {
+        "backend": "webgl2",
+        "state": "HIGH_ENERGY",
+        "playing": true,
+        "energy": 67,
+        "camera": "Big Room \u00b7 c\u00e2mera manual: frontal monumental",
+        "matureHud": 4,
+        "canvas": [
+          960,
+          540
+        ],
+        "qa": "1,state=high,cam=0,beat=54.15,program=11,kick=1.0,bass=1.0,snare=0.0,hat=0.0,dialogue=trace",
+        "noAftermovie": true,
+        "tiktok": true
+      },
+      "sample_count": 11,
+      "peak_abs_balance": {
+        "allowed": true,
+        "beat": 54.15,
+        "balance": -0.2394,
+        "left": 1.2394,
+        "right": 0.7606,
+        "pan": -4.3098
+      },
+      "all_pairs_conserved": true,
+      "bright_fraction_baseline": 0.3780359435173299,
+      "bright_fraction_candidate": 0.3750738125802311,
+      "trace": [
+        {
+          "allowed": true,
+          "beat": 54.15,
+          "balance": 0.0,
+          "left": 1.0,
+          "right": 1.0,
+          "pan": 0.0
+        },
+        {
+          "allowed": true,
+          "beat": 54.15,
+          "balance": -0.0948,
+          "left": 1.0948,
+          "right": 0.9052,
+          "pan": -1.7073
+        },
+        {
+          "allowed": true,
+          "beat": 54.15,
+          "balance": -0.1524,
+          "left": 1.1524,
+          "right": 0.8476,
+          "pan": -2.7428
+        },
+        {
+          "allowed": true,
+          "beat": 54.15,
+          "balance": -0.1873,
+          "left": 1.1873,
+          "right": 0.8127,
+          "pan": -3.3708
+        },
+        {
+          "allowed": true,
+          "beat": 54.15,
+          "balance": -0.2084,
+          "left": 1.2084,
+          "right": 0.7916,
+          "pan": -3.7518
+        },
+        {
+          "allowed": true,
+          "beat": 54.15,
+          "balance": -0.2213,
+          "left": 1.2213,
+          "right": 0.7787,
+          "pan": -3.9828
+        },
+        {
+          "allowed": true,
+          "beat": 54.15,
+          "balance": -0.2291,
+          "left": 1.2291,
+          "right": 0.7709,
+          "pan": -4.123
+        },
+        {
+          "allowed": true,
+          "beat": 54.15,
+          "balance": -0.2338,
+          "left": 1.2338,
+          "right": 0.7662,
+          "pan": -4.208
+        },
+        {
+          "allowed": true,
+          "beat": 54.15,
+          "balance": -0.2366,
+          "left": 1.2366,
+          "right": 0.7634,
+          "pan": -4.2595
+        },
+        {
+          "allowed": true,
+          "beat": 54.15,
+          "balance": -0.2384,
+          "left": 1.2384,
+          "right": 0.7616,
+          "pan": -4.2908
+        },
+        {
+          "allowed": true,
+          "beat": 54.15,
+          "balance": -0.2394,
+          "left": 1.2394,
+          "right": 0.7606,
+          "pan": -4.3098
+        }
+      ]
+    },
+    "neutral-slot": {
+      "baseline": {
+        "backend": "webgl2",
+        "state": "HIGH_ENERGY",
+        "playing": true,
+        "energy": 67,
+        "camera": "Big Room \u00b7 c\u00e2mera manual: frontal monumental",
+        "matureHud": 4,
+        "canvas": [
+          960,
+          540
+        ],
+        "qa": "1,state=high,cam=0,beat=6.15,program=11,kick=1.0,bass=1.0,snare=0.0,hat=0.0,dialogue=trace",
+        "noAftermovie": true,
+        "tiktok": true
+      },
+      "candidate": {
+        "backend": "webgl2",
+        "state": "HIGH_ENERGY",
+        "playing": true,
+        "energy": 67,
+        "camera": "Big Room \u00b7 c\u00e2mera manual: frontal monumental",
+        "matureHud": 4,
+        "canvas": [
+          960,
+          540
+        ],
+        "qa": "1,state=high,cam=0,beat=6.15,program=11,kick=1.0,bass=1.0,snare=0.0,hat=0.0,dialogue=trace",
+        "noAftermovie": true,
+        "tiktok": true
+      },
+      "sample_count": 12,
+      "peak_abs_balance": {
+        "allowed": true,
+        "beat": 6.15,
+        "balance": 0.0,
+        "left": 1.0,
+        "right": 1.0,
+        "pan": 0.0
+      },
+      "all_pairs_conserved": true,
+      "bright_fraction_baseline": 0.38726893453145056,
+      "bright_fraction_candidate": 0.3869865211810013,
+      "trace": [
+        {
+          "allowed": true,
+          "beat": 6.15,
+          "balance": 0.0,
+          "left": 1.0,
+          "right": 1.0,
+          "pan": 0.0
+        },
+        {
+          "allowed": true,
+          "beat": 6.15,
+          "balance": 0.0,
+          "left": 1.0,
+          "right": 1.0,
+          "pan": 0.0
+        },
+        {
+          "allowed": true,
+          "beat": 6.15,
+          "balance": 0.0,
+          "left": 1.0,
+          "right": 1.0,
+          "pan": 0.0
+        },
+        {
+          "allowed": true,
+          "beat": 6.15,
+          "balance": 0.0,
+          "left": 1.0,
+          "right": 1.0,
+          "pan": 0.0
+        },
+        {
+          "allowed": true,
+          "beat": 6.15,
+          "balance": 0.0,
+          "left": 1.0,
+          "right": 1.0,
+          "pan": 0.0
+        },
+        {
+          "allowed": true,
+          "beat": 6.15,
+          "balance": 0.0,
+          "left": 1.0,
+          "right": 1.0,
+          "pan": 0.0
+        },
+        {
+          "allowed": true,
+          "beat": 6.15,
+          "balance": 0.0,
+          "left": 1.0,
+          "right": 1.0,
+          "pan": 0.0
+        },
+        {
+          "allowed": true,
+          "beat": 6.15,
+          "balance": 0.0,
+          "left": 1.0,
+          "right": 1.0,
+          "pan": 0.0
+        },
+        {
+          "allowed": true,
+          "beat": 6.15,
+          "balance": 0.0,
+          "left": 1.0,
+          "right": 1.0,
+          "pan": 0.0
+        },
+        {
+          "allowed": true,
+          "beat": 6.15,
+          "balance": 0.0,
+          "left": 1.0,
+          "right": 1.0,
+          "pan": 0.0
+        },
+        {
+          "allowed": true,
+          "beat": 6.15,
+          "balance": 0.0,
+          "left": 1.0,
+          "right": 1.0,
+          "pan": 0.0
+        },
+        {
+          "allowed": true,
+          "beat": 6.15,
+          "balance": 0.0,
+          "left": 1.0,
+          "right": 1.0,
+          "pan": 0.0
+        }
+      ]
+    },
+    "protected-drop": {
+      "baseline": {
+        "backend": "webgl2",
+        "state": "DROP",
+        "playing": true,
+        "energy": 73,
+        "camera": "Big Room \u00b7 c\u00e2mera manual: frontal monumental",
+        "matureHud": 4,
+        "canvas": [
+          960,
+          540
+        ],
+        "qa": "1,state=drop,cam=0,beat=22.15,program=11,kick=1.0,bass=1.0,snare=0.0,hat=0.0,dialogue=trace",
+        "noAftermovie": true,
+        "tiktok": true
+      },
+      "candidate": {
+        "backend": "webgl2",
+        "state": "DROP",
+        "playing": true,
+        "energy": 73,
+        "camera": "Big Room \u00b7 c\u00e2mera manual: frontal monumental",
+        "matureHud": 4,
+        "canvas": [
+          960,
+          540
+        ],
+        "qa": "1,state=drop,cam=0,beat=22.15,program=11,kick=1.0,bass=1.0,snare=0.0,hat=0.0,dialogue=trace",
+        "noAftermovie": true,
+        "tiktok": true
+      },
+      "sample_count": 12,
+      "peak_abs_balance": {
+        "allowed": false,
+        "beat": 22.15,
+        "balance": 0.0,
+        "left": 1.0,
+        "right": 1.0,
+        "pan": 0.0
+      },
+      "all_pairs_conserved": true,
+      "bright_fraction_baseline": 0.4568068035943517,
+      "bright_fraction_candidate": 0.4559114249037227,
+      "trace": [
+        {
+          "allowed": false,
+          "beat": 22.15,
+          "balance": 0.0,
+          "left": 1.0,
+          "right": 1.0,
+          "pan": 0.0
+        },
+        {
+          "allowed": false,
+          "beat": 22.15,
+          "balance": 0.0,
+          "left": 1.0,
+          "right": 1.0,
+          "pan": 0.0
+        },
+        {
+          "allowed": false,
+          "beat": 22.15,
+          "balance": 0.0,
+          "left": 1.0,
+          "right": 1.0,
+          "pan": 0.0
+        },
+        {
+          "allowed": false,
+          "beat": 22.15,
+          "balance": 0.0,
+          "left": 1.0,
+          "right": 1.0,
+          "pan": 0.0
+        },
+        {
+          "allowed": false,
+          "beat": 22.15,
+          "balance": 0.0,
+          "left": 1.0,
+          "right": 1.0,
+          "pan": 0.0
+        },
+        {
+          "allowed": false,
+          "beat": 22.15,
+          "balance": 0.0,
+          "left": 1.0,
+          "right": 1.0,
+          "pan": 0.0
+        },
+        {
+          "allowed": false,
+          "beat": 22.15,
+          "balance": 0.0,
+          "left": 1.0,
+          "right": 1.0,
+          "pan": 0.0
+        },
+        {
+          "allowed": false,
+          "beat": 22.15,
+          "balance": 0.0,
+          "left": 1.0,
+          "right": 1.0,
+          "pan": 0.0
+        },
+        {
+          "allowed": false,
+          "beat": 22.15,
+          "balance": 0.0,
+          "left": 1.0,
+          "right": 1.0,
+          "pan": 0.0
+        },
+        {
+          "allowed": false,
+          "beat": 22.15,
+          "balance": 0.0,
+          "left": 1.0,
+          "right": 1.0,
+          "pan": 0.0
+        },
+        {
+          "allowed": false,
+          "beat": 22.15,
+          "balance": 0.0,
+          "left": 1.0,
+          "right": 1.0,
+          "pan": 0.0
+        },
+        {
+          "allowed": false,
+          "beat": 22.15,
+          "balance": 0.0,
+          "left": 1.0,
+          "right": 1.0,
+          "pan": 0.0
+        }
+      ]
+    }
+  },
+  "limitations": "Chromium software WebGL2 960x540, synthetic fixed audio, not native RTX FPS or live VirtualDJ; visual timing differs; no deploy."
+}

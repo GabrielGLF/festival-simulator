@@ -2094,3 +2094,1267 @@ O teste analisa uma assinatura localizada, não mede
 FPS; as cinco capturas foram também revisadas à vista.
 A correção 51 pode agora seguir para compilação. Não
 houve publicação nem medição na RTX/VirtualDJ reais.
+
+## Rodada 52 — 23/12/2026, 03h46 BRT — validar o Bridge real sem interferir na mixagem
+
+Ferramenta de aceitação separada, `tools/check_live_bridge.py`,
+para quando o computador do Gabriel estiver disponível.
+Somente GET /health e /events em 127.0.0.1, sem comandos
+VirtualDJ, alteração de roteamento, microfone, gravação
+de áudio, atualização automática ou modificação de
+processos. Biblioteca padrão do Python, versão 0.17.1
+e protocolo 3 exigidos, amostra limitada a 10–180 s.
+Relatório agregado: presença de pacotes do VirtualDJ
+declarados pelo Bridge, ritmo do SSE, disponibilidade
+de PCM e idade, notas micro por banda sem contar
+retransmissões, estados observados dos controles.
+Não guarda artistas, títulos, PCM ou nome do dispositivo.
+Controles não acionados são inconclusivos, não falhas;
+resumo de transporte não substitui observar VirtualDJ
+real nem medir a sincronização visual/FPS.
+
+Validação local: autoteste sintético passou; servidor
+SSE local simulado de 10,02 s entregou 331 pacotes,
+331 detalhes válidos, 166 notas agudas únicas
+(deduplicadas), mudança de filtro identificada,
+campos não acionados permanecem não observados,
+zero campos inválidos. Nome fictício da faixa não
+constou no relatório. Não é teste de VirtualDJ real.
+Com o DJ tocando uma faixa de teste na RTX e Bridge
+candidato confirmado, rodar `python check_live_bridge.py
+--seconds=60 --out=bridge-aceite.json`. Não modifica
+o jogo nem requer recompilar; salvo em branch QA.
+
+### Fechamento da rodada 51 — 23/12, 03h49 BRT
+
+CI 51264537971 SUCCESS e artefato exato 17634931252,
+SHA256 5d6f5c6693fae8301023707d598e8810409948824e25f2876bebc6fe8f15ddc9.
+WebGPU e WebGL2 compilados, incluindo teste de tipos
+e todos os demais regressivos. Revisão candidata
+420be1b4bd21875571e0978997c063923edbd6fe.
+Manifesto atualizado: 12/12 arquivos candidata e
+10/10 baseline conferidos; seis testes do gate passaram.
+
+CI visual/rota 51268853552: 4/4 jobs, 5 programas
+frontais (0,1,28,29,30) + programa 28 câmera lateral,
+real WebGL2 software 960×540, e rota normal em
+640×360 sem flags QA, crowd override ou isolamento,
+escala 1, MSAA, 439 pulseiras; SSE sintético no HUD
+GROOVE, audio_detail_live=true. Artefatos 17636550064,
+17636550409, 17634498878 e 17635523244 verificados.
+Comparação antes/depois: cenografia volta ao comportamento
+original nos planetas, com colunas ainda fora do telão;
+asas seguem os padrões do painel. Nos cinco frontais
+a fração iluminada interna varia de 15,9% a 46,4%.
+No exemplo 28 a obstrução antiga continua 490→0
+pixels, 6/6 regiões limpas. Visual revisado também
+no lateral: palco original, LED legível e lasers
+preservados. Nenhum Aftermovie e TikTok presente.
+Sem alegação de FPS por software; a candidata está
+pronta para gate RTX/VirtualDJ real, não publicada.
+
+## Rodada 53 — 23/12/2026, 04h15 BRT — pacote de aceite portátil e verificável
+
+Preparado pacote de aceitação separado do jogo publicado,
+`Festival-Aceite-R51.zip`, para reduzir o tempo no PC.
+Inclui os 12 arquivos exatos do candidato 420be1b4,
+10 arquivos do baseline 8ca2f7bc, manifesto e script
+do benchmark já validados, observador do Bridge,
+fonte candidata do Bridge 0.17.1 e instruções/3 comandos
+locais Windows. Não instala dependências, não abre
+o Bridge automaticamente e não efetua deploy. Contém
+32 entradas, 37.561.973 bytes, SHA256
+b886e76dd1c83bbbafc2425a3914add5cc8d87166ae8d729a04e5fb001c6a2b9.
+
+Ferramenta reproduzível `tools/build_acceptance_bundle.py`.
+Verifica conteúdo de cada arquivo de ambos os artefatos
+antes de empacotar, ZIP CRC e SHA256 de todas as 31
+entradas de transporte, caminhos seguros, timestamps
+fixos. Após extração em pasta com espaço/acento:
+manifesto 12/12 + 10/10, 6 testes do gate RTX e
+autoteste do observador PASS; arquivo adulterado
+detectado e rejeitado. Preservada a versão original
+do arquivo. O ZIP foi validado e salvo como checkpoint
+privado do usuário. Nenhuma instalação no Windows,
+nenhum teste real de RTX/VirtualDJ, nenhum deploy.
+Os seis blocos do benchmark usam até 30 s cada
+(FPV limitado a 22 s), além da inicialização.
+
+## Rodada 54 — 23/12/2026, 04h45 BRT — índice de evolução e revisão de publicação
+
+Criado `docs/RESUMO-DE-ACEITE.md`: resumo dos cinco
+diferenciais, índice das 54 rodadas, mudanças disponíveis,
+candidatas e QA, incluindo as rodadas Aftermovie já
+superadas. Referências e critérios de aceite objetivos
+consolidados. Conferência automática do índice: cada
+rodada tem exatamente uma entrada, sem lacunas.
+
+Verificação independente do GitHub: main segue
+8ca2f7bc4e7ebfd33cb1404cb171a0ca4b82796e, PR35 candidata
+420be1b4bd21875571e0978997c063923edbd6fe. GitHub Pages
+HTML consultado às 04h45, aponta para a revisão main,
+SHA256 409c6e42b3d963cf55f6bac6b2a647293ef751d0b09ad113f671ef9ed04816a3
+igual ao baseline verificado, sem Aftermovie. Não
+foi alterado o renderer, Bridge, site ou PC do Gabriel.
+
+## Rodada 55 — 23/12/2026, 05h15 BRT — compatibilidade do áudio em três frequências
+
+A sincronia das microbatidas não deve depender da
+frequência de amostragem selecionada no Windows.
+Teste de QA em cinco configurações simuladas,
+44,1 kHz mono e estéreo, 48 kHz estéreo, 96 kHz
+estéreo e 96 kHz oito canais (sinal nos canais
+externos, demais silenciosos). A única substituição
+é o endpoint PyAudio/WASAPI; o código de captura,
+FFT, MicroRhythm, fusão, relógio e HTTP/SSE é o
+Bridge 0.17.1 exato da candidata 420be1b4. Plugin
+VirtualDJ de teste apenas GET local; nenhuma placa,
+PC do Gabriel ou música real.
+
+**Resultado: 5/5 configurações aprovadas.** Em cada
+uma foram detectadas 13/13 notas médias e 13/13
+agudas acelerando, média/agudo separados mesmo
+em fase oposta quando estéreo. Menor intervalo
+de sequência publicado 47,0–48,9 ms, 106 pacotes
+por frase observada. Grave/agudo simultâneos
+preservados; silêncio PCM, captura que parou e
+recuperação aprovados. Zero pacotes de drop
+indevido em todas as frases, zero eventos de
+drop e zero pulsos nos três segundos depois de
+recuperar o sinal. Não é medição de latência visual
+ou teste com WASAPI físico/VirtualDJ real.
+A opção multicanal não afirma suporte a todos os
+dispositivos de som.
+
+Arquivos: `tests/run_synthetic_audio_bridge.py`,
+`tests/test_audio_sample_rates.py`, resultado
+`docs/qa/r55-audio-summary.json`. Comando:
+`python tests/test_audio_sample_rates.py --bridge
+<bridge-exato>/festival_bridge.py --out evidence`.
+Dependência de teste NumPy; nenhuma modificação
+no artefato candidato, no Bridge publicado ou GPU.
+
+## Rodada 56 — 23/12/2026, 05h45 BRT — regressão da interface empacotada
+
+Reexecutados os 28 testes JS em cada versão, diretamente sobre
+os bytes de HTML e módulos TikTok dos dois artefatos exatos
+do pacote de aceite (candidata 420be1b4 e produção 8ca2f7bc).
+Manifesto 12/12 + 10/10 verificado primeiro. Teste de remoção
+do Aftermovie adaptado para reconhecer o caminho versionado
+do GitHub Pages, além do caminho public/ de desenvolvimento;
+os scripts referenciados no HTML original precisam existir.
+
+**Resultado: 28/28 em ambas as versões; 56 execuções aprovadas.**
+Recuperação SSE/HTTP, respostas atrasadas e aba oculta, fallback
+WebGL/WebGPU, remoção do Aftermovie, eventos/deduplicação TikTok,
+limites de slots da plateia e seleção de comentários/presentes.
+Os cinco módulos TikTok da candidata e produção são byte a
+byte idênticos. Não é novo teste de streaming real nem benchmark
+de GPU. Nenhuma alteração no artefato, no código executado
+pelo festival publicado ou na RTX.
+
+Reproduzir: `python tests/test_packaged_frontend.py --bundle
+<diretorio-do-pacote-extraido> --out evidence`. Resultado
+`docs/qa/r56-frontend-summary.json`.
+
+## Rodada 57 — 23/12/2026, 06h15 BRT — controles compatíveis com plugin sem consulta agrupada
+
+A documentação oficial do VirtualDJ confirma a leitura
+de posição/ativação do colorFX, loop ativo e tamanho em
+batidas, efeitos ativos do deck e volume efetivo após
+crossfade. Referência:
+https://virtualdj.com/manuals/virtualdj/appendix/vdjscriptverbs.html
+
+O modo agrupado pode não estar disponível em todo plugin.
+Novo teste de QA inicia o Bridge 0.17.1 exato, SHA256
+f3f44305a29a81acbd98d120e9aba200ae25436696e5ff1f479e765f1802a96e,
+com servidor VirtualDJ simulado (somente GET loopback).
+O servidor recusa interpolação mas disponibiliza consultas
+individuais; teste observa o SSE real, não injeta controles
+diretamente na aplicação. Valida quatro fases:
+filtro 82,5%, FX e loop 1/4; leitura inválida omitida e
+loop desligado sem tamanho fictício; retorno ao neutro;
+troca para deck 2, filtro 16%, loop de duas batidas.
+Após três erros, a consulta agrupada deixa de ser enviada;
+as consultas individuais mantêm a sincronização.
+
+**Resultado: três execuções aprovadas**, 92, 93 e 92
+pacotes observados e zero pulsos/eventos de drop indevidos.
+A idade máxima dos campos na última amostra foi 530,4 ms,
+dentro do limite de 1250 ms. Isso é idade do campo mais
+antigo, não latência visual; fallback por consultas
+individuais é mais lento que o agrupado e não comanda
+microbatidas. Nenhum dispositivo real, VirtualDJ físico,
+arquivo de música ou PC do Gabriel usado. Não é prova
+de compatibilidade com todos os plugins reais.
+
+Arquivos: `tests/test_control_legacy_fallback.py`,
+`docs/qa/r57-legacy-control-summary.json`. Candidata e
+publicação intactas; somente branch QA.
+
+## Rodada 58 — 23/12/2026, 08h15 BRT — ciclos musicais sucessivos e proteção de impactos
+
+Três repetições dos cinco estados musicais no palco original
+completo, sem atalhos de QA. Artefato 420be1b4, manifesto 12/12.
+A prova de integridade funcional em WebGL2 software 640×360
+mantém o público e MSAA. Teste em branch isolada
+`qa/production-soak-r58`, commit 4f235311.
+
+Duas tentativas com relógio real em rasterizador CPU não
+aprovaram todos os impactos: uma completou 1 ciclo, outra 2,
+com um frame medido de 4753,6 ms; essa demora ultrapassa o
+prazo de validade de eventos (2 s). Não é medição na RTX
+nem comprova defeito do detector em tempo real. Preservados
+os guards de sincronização e descarte de eventos antigos.
+
+Separado o teste funcional com relógio controlado por leitura
+do WASM: um novo pacote avança 0,75 batida a cada leitura;
+evento timestamp na primeira entrega, não renovado em
+repetições. O modo não mede latência/performance. Resultado
+CI 51312846495: **15/15 fases, três drops exatos, zero
+drops indevidos ou duplicados**, estados validados no HUD
+real, 439 pulseiras, WebGL2/MSAA, escala 1, QA vazio.
+Contagem final dos impactos 0,0,1,1,1; 1,1,2,2,2; 2,2,3,3,3.
+Amostras de heap JS ~6,23→6,11 MB, DOM 334→339 nós; listeners
+97→497 sem coleta de lixo forçada: diagnóstico inconclusivo,
+não afirmar vazamento nem ausência dele. Não é prova de 60 FPS
+ou de sincronização real.
+
+Evidence: `docs/qa/r58-functional-soak.json`. Teste real-time
+preservado, só executar na RTX nativa quando Gabriel voltar.
+Nada publicado, nenhum código runtime alterado.
+
+Executar o teste real-time usando o script da branch acima
+(`tools/test_led_perf.cjs` daquele commit, não o gate original
+do bundle) com `--mode=prod-soak --visible --backend=webgpu
+--width=1920 --expected-new=420be1b4bd21875571e0978997c063923edbd6fe
+--manifest=qa_release_manifest.json --out=soak-rtx`.
+Não incluir --step-clock ou --software no teste real-time.
+
+## Rodada 59 — 23/12/2026, 08h45 BRT — memória e callbacks após coleta
+
+O teste da rodada 58 mostrou crescimento transitório de
+listeners do Chromium sem coleta de lixo. Investigação
+repetiu os três ciclos funcionais no mesmo artefato exato,
+com duas coletas explícitas de lixo do V8 antes de cada
+segunda amostra. CI 51318556543, branch QA isolada a29a2eb.
+
+**Resultado: 15/15 fases e 3/3 impactos exatos novamente.**
+Listeners pré-coleta: 102, 117, 167, 177.
+Pós-coleta: **87, 87, 87, 87**; DOM pós-coleta:
+**318, 318, 318, 318**. Heap JS pós-coleta, bytes:
+5.525.704, 5.592.400, 5.644.912, 5.651.464
+(~+2,3% ao longo de três ciclos); embedder heap
+602.224→667.512 bytes. A contagem de listeners não cresceu
+após a coleta, evidência de objetos temporários recolhíveis
+neste teste, não de vazamento de listeners persistentes.
+Amostra curta, sem medir GPU/heap WASM completo;
+não demonstra ausência universal de vazamento ou 60 FPS.
+
+Resultado completo: `docs/qa/r59-memory-diagnostic.json`.
+`--collect-gc` é somente QA software, não ativar em
+benchmark RTX ou uso normal. Nenhum código de produção mudou.
+
+
+## Rodada 60 — 23/12/2026, 11h45 BRT — mosaico cinético industrial, experimento isolado
+
+**Status:** candidato experimental, não publicado, fora da PR #35.
+Referências de linguagem visual: [Nine Inch Nails / Moment Factory](https://momentfactory.com/products/nine-inch-nails-tension-tour-in-festivals)
+e [Light Nightclub / Moment Factory](https://momentfactory.com/products/light-nightclub).
+Reinterpretação original de uma superfície cinética; não é uma cópia
+do show ou do equipamento físico.
+
+Programa 31, Mosaico Cinético: painéis espelhados de aço e cobre,
+juntas e fendas móveis, centro escuro em losango, luzes de borda
+que percorrem os setores. A abertura reage ao kick e médios,
+o brilho dos detalhes aos agudos e hi-hat. Usa o mesmo LED de
+128×40, sem novas malhas, passes ou texturas. Somente aparece em
+slots específicos dos trechos de construção, alta energia e
+groove da estética industrial; não ocupa o drop confirmado
+nem muda os programas neutros e das outras estéticas.
+
+A primeira versão foi rejeitada na revisão: as placas pareciam
+traços soltos e quase invisíveis ao longe. A segunda versão usa
+10×5 placas maiores, faces metálicas dobradas com iluminação
+direcional, fendas menores, lábios de cobre mais claros e uma
+abertura geométrica central. Região interna do PPM (548×150):
+proporção de pixels com pico RGB >=60 passou de 15,12% para
+27,33%; >=100, de 13,61% para 22,00%. Pico RGB médio
+32,95→49,18. Não é luminância física ou medida de GPU.
+
+**Validação:** CI 51341326530 compilou ambos WebGL2 e WebGPU
+com os mesmos patches de produção; testes de contraste,
+geometria, sinais e defesa aprovados. CI 51347111233: 5/5
+jobs, **31 programas anteriores idênticos byte a byte**, 32
+no experimento. Cinco capturas reais Chromium WebGL2 software:
+frontal em duas fases, lateral, aérea e xadrez de controle.
+Revisão visual comparativa aprovou a segunda versão.
+CI 51353416704: **300 combinações de estética, estado e slot**,
+seis seleções esperadas do mosaico, hold preservado, resposta
+do grid ao áudio com batida fixa e saída no drop confirmado.
+Painter isolado: ~0,137–0,188 ms/frame em duas execuções,
+sem inferir FPS de GPU.
+
+Revisão experimental: `5860208c36d7cc2ff59e80cfc42b901b05588884`.
+Artefato build 17665558467, SHA256
+`a35198a473146e86d1d88b6e814ece02cc130a175f5a4f7711d20a06918f5f07`.
+Evidência: `docs/qa/r60-visual-evidence.json`.
+PR #35 congelada em 420be1b; main permanece 8ca2f7bc.
+Validação real na RTX 5060 e VirtualDJ pendente; nenhuma
+mudança na versão pública nem no Bridge.
+
+
+## Rodada 61 — 23/12/2026, 13h45 BRT — pergunta e resposta entre holofotes
+
+**Status:** experimento separado, não publicado, fora da PR #35.
+Referências: [Steve Lieberman / CHAUVET](https://chauvetprofessional.com/news/steve-lieberman-inspired-light/),
+[Bobby Grey / CHAUVET](https://chauvetprofessional.com/news/bobby-grey-passionate-light/)
+e [Defqon.1 / Syncronorm](https://www.syncronorm.com/newsitem/defqon-2026).
+A ideia é variar o foco e direção de luz durante uma passagem
+musical, deixando os momentos de destaque fazerem contraste.
+
+Na segunda metade de certas frases de 32 batidas, os graves
+e a caixa conversam entre bancos espelhados dos moving heads.
+A atenção alterna direita/esquerda em cada passagem, com
+deslocamento gradual dos alvos para um lado da plateia.
+Frases neutras e sinais ambíguos mantêm o equilíbrio original.
+O ganho linear dos dois lados soma 2 (não é uma medida de
+luz física após tonemapping). Não adiciona malhas, materiais,
+lasers, flashes ou cues; não modifica drops confirmados, efeitos
+aéreos, blackout, controles ativos do DJ ou presets manuais.
+
+A primeira tentativa, somente intensidade, compilou e passou
+nos testes, mas foi rejeitada na revisão de dez capturas por
+ser sutil demais. Na segunda, o movimento lateral gradual
+dos feixes permite ver a resposta sem um salto abrupto.
+O estado protegido retorna imediatamente ao movimento original.
+
+**Validação:** CI 51372749200, quatro testes do modelo e
+regressões, compilações WebGL2 e WebGPU. CI 51378906035, 5/5
+comparações, dez capturas reais Chromium software 960×540.
+O trace opt-in do próprio renderer registrou:
+- kick: ganho esquerda 0,7606, direita 1,2394; pan +4,3098;
+- caixa: ganho esquerda 1,2987, direita 0,7013; pan −5,3757;
+- passagem invertida: esquerda 1,2394, direita 0,7606; pan −4,3098;
+- passagem neutra e drop protegido: ganhos 1,0/1,0, pan 0;
+  o drop explicitamente desabilitou a coreografia.
+
+Revisão visual confirma mudança angular dos feixes coloridos
+com continuidade do palco, tela e lasers. A área luminosa
+global nas capturas variou <0,3 ponto percentual entre os pares;
+isso é apenas uma comparação de imagens, não medição de FPS
+ou consumo/energia gráfica. A animação temporal impede afirmar
+identidade pixel a pixel entre capturas. Sem teste de áudio real.
+
+Revisão experimental: `b7fef91ddda29f77d5ed77703d2ff9da1c1b5691`.
+Artefato 17679353210, SHA256
+`e3a8839ad592a013ecbd81ffa10590a0035649a8a205aaefc6cd0ff83331dc95`.
+Evidência: `docs/qa/r61-beam-dialogue-evidence.json`.
+A candidata integrada e o site publicado permanecem inalterados.
+
+## Rodada 62 — 23/12/2026, 15h45 BRT — roda de observação ORBIT
+
+**Status:** experimento separado, não publicado, fora da PR #35.
+Referências: [EDC Las Vegas / Insomniac](https://www.insomniac.com/magazine/magic-moments-of-edc-las-vegas/),
+[Dutch Wheels](https://www.dutchwheels.com/en/ferris-wheels/options),
+[High Roller / NYX](https://www.nyxdesign.com/news/nafd4mt02101prph3p11nxmtq3z7vq)
+e [High Roller / 4Wall](https://www.4wall.com/portfolio/entry/linq-high-roller-observation-wheel).
+A roda existente ganhou um contorno contínuo champanhe, segmentos
+externos azul-gelo e acentos que acompanham as cores do show.
+Os 144 segmentos existentes passaram a ocupar 84% da distância
+entre cabines, com largura de 0,44 no segundo desenho; a posição
+foi ajustada para sair da obstrução da estrutura metálica.
+O halo usa o toro interno existente, raio menor 0,12 para 0,22.
+Raios e vidros quentes das cabines ganham leitura durante a noite.
+Mantidos os movimentos, cabines verticais, plataforma, fila,
+montagem, número de peças e grupos de materiais.
+
+A primeira versão compilou e melhorou a leitura, mas ainda
+parecia discreta demais. A segunda passou na revisão visual
+da câmera frontal aberta, aérea, drones e breakdown: halo
+identificável sem competir com o palco central.
+CI de compilação 51398113826, incluindo dois testes de layout,
+regressões, Chromium e builds WebGL2/WebGPU. CI visual
+51404048956, 4/4 pares (oito cenas Chromium software a 960×540).
+Na região anular de 3.649 pixels da roda, vista frontal aberta,
+a média do maior canal RGB de cada pixel foi 32,81 no baseline,
+40,77 na v1 e 80,79 na v2; pixels com canal >=160: 222, 287, 1.092.
+Métrica de legibilidade da imagem, não de luminância física,
+GPU ou FPS; a animação pode alterar pixels entre capturas.
+Revisão experimental: `fb49c21bdfa44a5370096639ea4c1e56ac558fc9`.
+Artefato 17689203995, SHA256
+`ee8ab6f47fe82e8f978ce33465b7c0de8212e7badd46c54fc5eff1c6d90ca9cd`.
+Evidência: `docs/qa/r62-wheel-evidence.json`.
+A candidata integrada e o site publicado permanecem inalterados.
+
+## Rodada 63 — 23/12/2026, 16h45 BRT — iluminação arquitetural ORBITAL
+
+**Status:** experimento separado, não publicado, fora da PR #35.
+Referências: [Skyline AURORA](https://skylineattractions.com/aurora/),
+[Tamlite ICON](https://tamlite.co.uk/case-study/icon-rollercoaster-blackpool-pleasure-beach/)
+e [Ride Entertainment/KCL](https://rideentertainment.com/lighting-systems/).
+A montanha-russa frontal existente recebe iluminação azul-gelo
+nos trilhos, com inserções quentes, marquesina e filetes maiores
+nos carrinhos. Os 180 pontos de luz já existentes passam a
+ocupar 82% da corda entre amostras, seguindo a orientação real
+dos trilhos, inclusive a junção da estação. Sem adicionar
+peças, materiais, entidades, ou alterar os trilhos, o percurso
+dos carros, a estação, fila ou a segunda montanha-russa.
+É iluminação fixa, não um efeito de luz perseguindo o trem.
+
+CI 51410662650: regressões, Chromium SSE e builds WebGL2/WebGPU.
+CI 51416314246: 5/5 comparações, dez capturas reais em Chromium
+software 960×540, três vistas aproximadas (incluindo o loop
+e breakdown), frontal aberta e aérea. O arco do trilho e a
+entrada iluminada ficaram reconhecíveis; o palco continua central.
+Assinatura de pixels ciano na região do arco (10.716 pixels)
+12→445 nas três vistas próximas; na estação (27.060 pixels),
+330→1.198, 288→887 e 323→1.199. Métrica de legibilidade RGB,
+não medição de luz física, GPU ou FPS. Partes escondidas e a
+trajetória inteira dos carrinhos não foram observadas.
+Revisão experimental: `24059ad2f17bf4d9c27bf6e4716f66fc7bfae500`.
+Artefato 17697036150, SHA256
+`2b4790abdd89b8351df4243466410daead0d7f2f43ab23cd9c35386990935f39`.
+Evidência: `docs/qa/r63-coaster-evidence.json`.
+A candidata integrada e o site publicado permanecem inalterados.
+
+## Rodada 64 — 23/12/2026, 19h19 BRT — rastro de luz do trem ORBITAL
+
+**Status:** experimento separado, baseado na rodada 63, fora da PR #35.
+Referência: [Ride Entertainment / KCL](https://rideentertainment.com/lighting-systems/).
+Seis setores dividem as lâmpadas ciano existentes dos trilhos,
+mantendo as inserções âmbar, carros e estação. Um rastro de
+champanhe segue a posição normalizada real do trem, com cauda
+mais longa que a frente e força modulada pela energia musical.
+Atualização a 10 Hz, 12 níveis, sem escrita de material quando
+o nível permanece igual. Seis grupos estáticos adicionais,
+sem novas peças nem mudanças de mecânica ou drops.
+
+A v1 confirmou a posição, porém escurecia o trilho fora do
+rastro e tinha contraste insuficiente. A v2 mantém o azul-gelo
+da rodada 63 como base e interpola para champanhe. A cena
+aproximada e aérea mostram o movimento cromático, a estação
+e o palco preservados.
+CI 51434009225: quatro testes do modelo e regressões, Chromium
+SSE, builds WebGL2/WebGPU. CI visual 51439588343: 5/5 pares,
+dez renderizações Chromium software 960×540, 62 amostras
+de posição e níveis validadas pelo próprio WASM. Exemplo:
+trem partindo da estação, fase 0,024, níveis [8,0,0,0,0,8];
+no loop, fase 0,558, níveis [0,0,6,10,0,0]. Em breakdown
+a força diminui. Nenhuma medição de FPS RTX nem aceite ao vivo
+deste experimento; necessita validar os seis grupos extras.
+Revisão experimental: `974841383aa7ee6d24f3d3509482c31bdb1b3d76`.
+Artefato 17707210117, SHA256
+`37f08d794ce3848e6bbc2d05e6538d3e16853498ad1f4aeb17424e00396d3e89`.
+Evidência: `docs/qa/r64-coaster-chase-evidence.json`.
+Candidata integrada e site publicado permanecem inalterados.
+
+## Rodada 65 — 23/12/2026, 19h45 BRT — o festival volta a ser protagonista
+
+**Status:** correção solicitada por Gabriel, compilada e aprovada
+em QA funcional; falta aceite RTX da nova revisão, sem deploy.
+O diretor anterior podia armar uma tomada da cabine de 16 batidas
+a cada alteração dos metadados do deck; a alternância de faixas
+podia gerar vários closes. A direção agora consome a oportunidade
+de close uma vez, só em trechos adequados, e exige 48 batidas
+desde o último close e ausência do DJ nos três cortes recentes.
+Close automático retorna ao plano aberto em oito batidas,
+ou até dez se a fronteira de compasso não for observada.
+Quando o plano atual é detalhe e o grupo musical permite,
+o próximo favorece a visão geral (plateia, palco, aérea).
+Não modifica enquadramento manual, trajeto FPV, proteção de
+fogos, drones ou impacto confirmado; não altera efeitos, geometria
+ou qualidade gráfica.
+
+CI 51449441419: modelo testou 8.192 escolhas de planos,
+regressões, Chromium SSE e WebGL2/WebGPU. CI 51451174095
+observou tomadas reais nas duas versões, mas ambos os jobs
+atingiram o limite de tempo de software antes de completar a
+duração arbitrária de 180 batidas de fixture. A revisão de QA
+51454637930 concluiu o objetivo funcional: oito cortes reais
+no WASM, 4 planos de visão geral, dois closes completos
+de 8 batidas cada, ambos seguidos imediatamente da seleção de
+visão geral. Separação dos dois closes: 53 batidas do relógio
+de câmera. A abertura de plano selecionada usa interpolação;
+a última captura foi feita ainda durante a transição.
+A versão anterior teve três closes no trecho parcial, sem
+o novo limite; o registro usa batidas da fixture e não permite
+comparação direta em segundos com o novo relógio de câmera.
+QA acelerado em WebGL2 software, 480×270; não é benchmark.
+No PC a revisão foi materializada e verificada (12 arquivos),
+mas a janela ficou oculta durante 49 s; a amostra não mediu FPS.
+
+Revisão: `5a5961fefa5b8d0f34d13d2855ce5a8d0e4abcae`.
+Artefato 17712238363, SHA256
+`ac10de30fc2aff109e64dcd1ad5d16d5c45d5a2d21053720b72c0e1c12e692a1`.
+Evidência: `docs/qa/r65-camera-overview-evidence.json`.
+A PR #35 anterior e o site público permanecem inalterados.
+
+## Rodada 66 — 23/12/2026, 20h45 BRT — aviso WebGPU recuperável
+
+**Status:** experimento separado da candidata R65; QA de navegador aprovado, sem deploy.
+No modo WebGPU explícito, uma parada temporária podia deixar o aviso de
+travamento permanentemente visível mesmo após o retorno dos quadros.
+O aviso mantém ID único; um heartbeat real do HUD o remove e rearma
+a detecção. A recuperação automática em modo não forçado conserva a
+regra anterior de fallback único. Pausas de aba oculta continuam excluídas.
+Não é uma otimização de FPS nem correção do driver; é uma correção da
+interface e do ciclo de vigilância. Nenhum renderer ou efeito alterado.
+
+CI [51461451065](https://github.com/GabrielGLF/festival-simulator/actions/runs/51461451065),
+job 159027567394: Chromium real com heartbeat e relógio simulados confirmou
+aviso durante parada, remoção após retomada, segundo ciclo sem duplicação,
+aba oculta e retomada. Passaram também recuperação SSE/HTTP, ausência de
+Aftermovie, quatro testes de retenção de revisão, epoch de visibilidade e
+28 testes JavaScript. Revisão `9c15df7962024c4f0ab549265ed40f7f2a4ba7e5`.
+Não mediu a RTX nem uma falha real de GPU. O site e a candidata R65
+permanecem congelados até o aceite nativo.
+
+## Rodada 67 — 23/12/2026, 21h15 BRT — chafarizes cenográficos
+
+**Status:** experimento aprovado em QA visual e compilação, separado da candidata R65; sem deploy.
+Referências: [Tomorrowland Consciencia](https://www.tomorrowland.com/article/tomorrowland-belgium-2026-mainstage-reveal/),
+[WET, Fountains of Bellagio](https://prod.wetdesign.com/creations/the-fountains-of-bellagio).
+Dois chafarizes no entorno do festival tinham cone translúcido grande,
+segmentos retos e lâmpada flutuante. O experimento substitui cada cone
+por uma coroa de seis jatos curvos, e os oito arcos externos passam a
+nascer na taça e cair no reservatório inferior. A altura da coroa sobe
+conforme a energia da música e baixa suavemente no silêncio, mantendo
+ambas as pontas ancoradas na taça. Sem novas luzes, materiais ou entidades
+de desenho; reutiliza o batch estático e a entidade do cone por fonte.
+Mantém palco, telão, lasers, efeitos e direção R65. Câmeras QA específicas
+foram adicionadas apenas para inspecionar a fonte, não como novos planos
+do show. Arquivos: src/park.rs, src/park/fountains.rs, src/fountain_motion.rs,
+src/light.rs, tests/test_show_models.sh e workflow do experimento.
+Modelo de referência em Python confirmou extremos 5,13→1,58 m, pico
+6,99 m, ganho de energia 1,247 e repouso 0,432 após 90 frames cada.
+Cinco testes Rust, regressões, Chromium SSE/HTTP e builds WebGL2/WebGPU
+passaram na CI 51471390579. Artefato 17720753221, SHA256
+`5fd19ba08a1d0721fa30cd573fd0852018b8ec918dac617d5e8ba333d2cf9bbc`.
+Revisão v1 `fa2010e05e4eb979ea43d434c1019de5f41e4edd`.
+CI visual 51471634104: quatro pares em Chromium WebGL2 software 960×540,
+12 atualizações de HUD, com oito capturas efetivas e arquivos verificados.
+O stock foi compilado de R65 com somente as duas câmeras QA idênticas.
+A comparação confirmou a remoção do cone, a continuidade dos jatos,
+a redução da coroa no breakdown e a presença discreta no quadro aéreo.
+A v1 ainda tinha reservatório inferior quase preto e água parecida
+com tubos de luz branca; a tomada próxima também tinha oclusão por
+uma estrutura cenográfica existente. A revisão foi refinada antes do aceite.
+
+**V2 (21h45 BRT):** textura 128×128 de água em azul-petróleo, ondulações
+sutis e brilhos perto da área de queda dos jatos, sobre os dois níveis
+existentes de cada fonte. Uma textura e um grupo estático opaco extras;
+sem iluminação dinâmica ou passes de quadro adicionais. Jatos com tom
+mais suave e menos saturação branca. Modelo de referência: canal azul
+36–80 (variação 44). Seis testes Rust, regressões e builds dual passaram
+na CI 51476017220; artefato 17722179656, SHA256
+`0897051cacfff7bb3da8f3e2a8b933a22642657f790339e9025d0bdd0ab5456a`.
+Revisão `0858c3ba3e25e9d1ec455efb1c19b4469215441a`.
+CI 51476098914, quatro pares v1/v2 aprovados em smoke visual. As oito
+capturas foram revisadas: a água agora possui ondulação visível e o plano
+aéreo permanece legível. A piscina ainda ficou escura demais no plano
+amplo. Em uma ROI descritiva elíptica (2693 pixels, centro 615/426),
+pixels com azul >12 passaram de 164 para 493; p90 de 0 para 26,
+mas a mediana ainda foi zero. ROI medida depois da inspeção, não gate.
+
+**V3 (22h15 BRT):** ajuste somente nos valores da textura para vencer o
+tonemapping escuro. Mantém ondulações, malhas, entidades, materiais e
+animação iguais à v2; base azul de 0,14 → 0,245 com limite testado,
+mais legível sem transformar a piscina em área branca. Revisão
+`040578ac01ab3c38053a2558b57adcfaede09931`, CI 51480636390 aprovada,
+artefato 17724922594, SHA256
+`f7f3ca39ae93baa7c1ebce4c7ce22378e6c58811dbe59763e9efa39e23455bfa`.
+CI visual 51480694883: 2/2 pares (close e amplo), quatro capturas,
+arquivos verificados. A mesma ROI no par v2/v3 mostrou mediana de azul
+0→59, p90 26→79, contagem >12 de 494→2689/2693, pico 170→174.
+A superfície azul-petróleo e a leitura das ondulações preservaram o
+palco como foco, sem estourar o brilho. V3 escolhida para eventual
+integração, apenas experimento independente; não mede FPS nativo.
+Evidência: `docs/qa/r67-fountain-evidence.json`.
+Sem medição RTX ou publicação.
+
+## Rodada 68 — 23/12/2026, 22h47 BRT — estresse de câmera em mudanças musicais
+
+**Status:** QA independente aprovado, sem alteração da candidata R65.
+O pedido de Gabriel para que a câmera mostre o festival, em vez de
+permanecer na cabine, exige testar além do groove constante da rodada 65.
+Duas cenas sintéticas alimentam o WASM exato: buildup prolongado com
+metadados alternando a cada oito batidas, e sequência breakdown → buildup
+→ drop confirmado → high energy → groove. O teste exige variedade de
+planos, intervalo de 48 batidas entre closes, ausência de cabine nos três
+cortes anteriores, retorno amplo no buildup e limite de duração.
+Também verifica nenhuma confirmação falsa no primeiro caso e uma única
+confirmação na sequência mista. Captura trace real do diretor e HUD, a
+480×270 em WebGL2 software, relógio funcional acelerado; não é medição
+RTX nem áudio real, e nenhum material musical protegido é necessário.
+Verificação local `node --check` e seis casos do gate passaram. CI
+51485471313: dois testes reais em Chromium software aprovados. No buildup,
+oito cortes, quatro gerais, close completo de oito batidas retornou ao
+plano 12 (frontal aberto); outro close começou 48 batidas após o primeiro,
+mas não completou antes do fim da amostra. Nenhum drop falso. Na sequência
+mista, sete cortes registrados, três gerais, o close de oito batidas
+retornou ao plano 5 (aérea ampla), e exatamente um impacto confirmado.
+Todos os cinco estados musicais foram vistos. O relógio de fixture e o
+do diretor não são diretamente intercambiáveis; as durações usam o trace
+real do diretor. As duas capturas e JSON foram verificados pelos SHA256
+dos artefatos. Evidência: `docs/qa/r68-camera-stress-evidence.json`. Arquivos
+`tools/test_camera_stress_r68.cjs` e workflow de QA. Candidata testada
+`5a5961fefa5b8d0f34d13d2855ce5a8d0e4abcae`, revisão QA
+`02016394899b70dc2ced720fce09093f35d145f2`.
+
+## Rodada 69 — 23/12/2026, 23h17 BRT — Asas de Mercúrio no telão
+
+**Status:** V3 aprovada na revisão artística do palco em software; experimento separado da candidata R65.
+Baseado na R60 aprovada (32 temas), acrescenta o programa 32,
+33º no total. Referências: [Anyma Sphere, Oscar Gonzalez Diez](https://oscargonzalezdiez.com/project/anymasphere)
+e [Alok Alive, André Mattos](https://ma77os.com/project/alok-alive), pela
+concepção de escultura digital, movimento propagado e iluminação da arte;
+não reproduz personagens, animações ou áudio desses espetáculos.
+O emblema é uma peça simétrica de metal dobrado, com quatro fitas por
+lado, ápice central facetado e espaço negativo. A abertura segue a frase;
+grave respira as lâminas, médios e vocal modulam a abertura, agudos e
+hat realçam a borda. Reflexos prateados e ciano com acentos quentes,
+sem preencher todo o telão. Cálculo por coluna reutiliza o grid e o
+painel existentes, sem material, textura, malha ou passe de GPU novo.
+Selecionado apenas no caráter melódico, em high/groove e 1 a cada 5
+slots; não força visual no drop, silêncio ou mudança de faixa.
+Modelo de referência em Python estimou 40,6–42,4% de cobertura nos sete
+instantes; três testes Rust e 250 casos do diretor de telão previstos.
+Arquivos src/led_mercury.rs, src/main.rs, tools/qa_led_layout.py,
+tests/test_show_models.sh e workflow experimental. Revisão
+`cc000cbde508c3d5414c3847c8b12c8aa01e6fab` sobre R60
+`5860208c36d7cc2ff59e80cfc42b901b05588884`.
+CI 51490052426 aprovada: três testes Rust específicos, 4/250 casos de
+seleção esperados aprovados, regressões, Chromium SSE/HTTP, WebGL2 e
+WebGPU. Painter + expansão de LED 0,345 ms/quadro no programa 32,
+média dos ciclos 0,292 ms/quadro (CPU do CI, não benchmark nativo).
+Artefato 17729896285, SHA256
+`7f6ad8f40e308b92b4d16c6f303bfaa1b8963d7f1f4b3a4f386b4ccbc45bf159`.
+QA 51494141962: 5/5 tarefas aprovadas, 32 PPMs anteriores idênticos
+byte a byte e cinco capturas reais no Chromium software (frontal, outra
+fase, lateral, aérea e controle). A silhueta simétrica ficou legível em
+todas as câmeras, mas a luz do painel transformou as lâminas metálicas
+em uma massa prateada quase branca, sem profundidade. V1 não aceita
+artisticamente. V2 usa reentrâncias azul-escuras em cada lâmina, bevel
+mais restrito, reflexos ciano e dourado menos intensos e gemas facetadas
+com contraste; preserva a silhueta, animação e o restante do show.
+Revisão V2 `506087b0f5a64a5e0b6226d98b582c2c85099533`, CI
+51498717804 aprovada, com regressões, WebGL2/WebGPU e verificação
+Chromium. Painter e expansão dos LEDs: 0,286 ms/quadro no novo tema,
+0,267 ms/quadro em média nos ciclos (CPU do CI, não FPS real).
+Artefato 17733366127, SHA256 `23036bb3acd04eb6b2a21af40fcddbc455ad21e9082adbc1e42910de3c83250d`.
+QA visual exata V2, CI 51502932170, aprovada 5/5: 32 temas anteriores
+permanecem byte a byte idênticos. A V2 de fato recuperou a cor e o
+relevo; no plano amplo ficou mais escura do que o ideal. Comparação
+descritiva da região da asa esquerda, nas capturas redimensionadas:
+frontal, cromaticidade mediana 11→31 e pixels quase brancos 273→2;
+aérea, 14→34 e 83→0. V3 aumenta apenas os valores do novo tema em
+38%, sem alterar o restante do palco, para um meio-termo entre as
+versões, revisão `704dd67f962da05e8ce4f4ee782009eb329d2ab1`; CI 51507365801 aprovada, testes e ambos backends WebGL2/WebGPU;
+0,187 ms/quadro no novo tema e 0,167 ms/quadro nos ciclos musicais
+(CPU do CI, sujeito a variação, não desempenho RTX). Artefato
+17736870263 SHA256 `a1f636b461c18d15c8536e94388170bc50aa2e57a15f8d8cd29727044f279803`.
+QA visual V3 CI 51511553474 aprovada 5/5. Os 32 temas anteriores
+continuam byte a byte idênticos; revisão de quatro enquadramentos
+em três versões, 15 capturas mais comparações do painter. V3 escolhida:
+reflexos ciano/prateados e quentes legíveis sem lavar a escultura.
+Na mesma região frontal, p90 de luminância V1/V2/V3 = 172/126,4/141,6;
+chroma mediano 11/31/31; pixels quase brancos 273/2/20. Na aérea,
+p90 159/124,7/136,6; chroma 14/34/33; quase brancos 83/0/5.
+A V3 melhora leitura distante e mantém relevo, sem custo extra de GPU
+em recursos ou passes. Teste em Chromium software, não FPS RTX.
+Evidência das três versões em `docs/qa/r69-mercury-evidence.json`.
+A revisão artística está concluída. Faltam integração futura e
+validação nativa. Nenhuma publicação.
+
+## Rodada 70 — 24/12/2026, 02h17 BRT — prévia integrada dos emblemas e recuperação
+
+**Status:** QA funcional e visual integrado aprovado, não substitui R65.
+As melhorias independentes R60 (Mosaico Cinético), R69 V3 (Asas de
+Mercúrio) e R66 (aviso WebGPU que some após recuperação) passam a
+coexistir em uma prévia separada com a direção R65 e os cinco recursos
+aprovados. Comparação de três arquivos que poderiam conflitar mostrou
+que src/main.rs, tests/test_show_models.sh e tools/qa_led_layout.py
+eram idênticos entre R51 e R66; o conjunto aprovado de temas foi
+aplicado sem sobrescrever câmera, luzes ou watchdog. Não há Aftermovie,
+Floating Sky, alteração de resolução ou mudança da captura de áudio.
+A R65 permanece congelada para o aceite RTX prioritário. A prévia
+`a1c91611fa8f2e45c286956948cb0a827d17e6f3` usa R66 como base,
+CI 51516188112 aprovada: ambos os backends, testes Rust, JS, Bridge,
+watchdog (travamento, recuperação e rearmamento), SSE e HTTP.
+Artefato 17740272301, SHA256 `4c6afb14e496d7166931674ee85f36b46d01d196330f1396474b817d5edb94c8`.
+No CI, o painter do novo tema custou 0,283 ms/quadro e os ciclos em
+média 0,265 ms/quadro (CPU, não FPS nativo). Gate funcional
+CI 51520292185 aprovado 6/6: os 31 temas originais da R65 e os 33
+revisados na R69 produziram PPMs idênticos byte a byte. Cinco capturas
+no artefato integrado, frontal e aérea dos temas novos e close da
+cabine, foram revisadas; HUD confirmou render, TikTok e ausência de
+Aftermovie. O diretor real no Chromium software, 480×270, repetiu
+o buildup (8 cortes, 4 gerais, close de 8 batidas, próximo close após
+48 batidas, amostra encerrou antes de sua saída; zero drops) e o caso
+misto (7 cortes, 3 gerais, close de 8 batidas retornou para aérea,
+um drop confirmado e cinco estados). Em 960×540 as cenas exibiram
+as mesmas artes revisadas sem perder enquadramento. Não é FPS RTX.
+Arquivos e SHA256 em `docs/qa/r70-integrated-evidence.json`.
+Evidência de escopo em `docs/qa/R70-INTEGRATED-PREVIEW.md` na prévia.
+Não foi publicado.
+
+## Rodada 71 — 24/12/2026, 03h17 BRT — integrar as atrações do entorno
+
+**Status:** QA integrado das atrações aprovado. R65 permanece prioritária.
+A partir da R70 aprovada em QA, inclui a roda ORBIT R62 V2, trilhos
+e portal ORBITAL R63 mais o rastro champanhe ligado à posição do trem
+R64 V2, e os chafarizes ornamentais R67 V3. As três melhorias já foram
+revisadas isoladamente; é necessário conferir o conjunto. Comparação
+confirmou que ferris.rs, park.rs e park/coaster.rs no R70 eram iguais à
+R51; light.rs no R70 é idêntico ao R65, então o ajuste de vista QA dos
+chafarizes não altera a direção normal. A única sobreposição em park.rs
+foi combinada precisamente: registro do módulo coaster_chase e sistema
+após animate_park, com sistema dos chafarizes preservado. Testes dos
+três modelos adicionados sem remover os testes anteriores. Mantém as
+mesmas atrações e trilho, sem aumentar a quantidade de peças da roda ou
+trilho; seis grupos estáticos do rastro e um lote opaco do espelho
+d'água serão avaliados futuramente na RTX. Sem mudança do palco, áudio,
+resolução ou Aftermovie/Floating Sky.
+Revisão `46bb30d2a804ceadf1703598d66eff7aa550de1e` sobre R70. CI 51525022462
+aprovada: os três modelos adicionados, demais regressões, watchdog
+real, Bridge e builds WebGL2/WebGPU. Artefato 17744740699, SHA256
+`8d2b144fd3636d864542450fca9c26bef1fba230672daa05e08e1d430cb01e35`.
+QA em três workflows (51529304265 roda, 51529304168 trilho,
+51529304242 fontes), seis pares de cenas; roda e trilho usam R70 de
+controle, fontes usam R67 V3 já aprovada para manter a mesma câmera QA.
+Os seis pares de cenas passaram nos 3 workflows e foram revisados.
+A roda mantém o halo iluminado sem competir com o palco: no ROI
+anular do plano geral, pico RGB médio 33,14→80,12 e pixels >=160
+231→1.081 (medidas descritivas da captura). O trilho e entrada ciano
+aparecem claramente. Trace real do WASM: 25 amostras em duas posições,
+close fase 0→0,02215, último nível [8,0,0,0,0,8]; loop fase
+0,52→0,55823, último nível [0,0,6,10,0,0]. O espelho d'água R67
+preservou exatamente, no ROI elíptico aplicado aos dois quadros,
+mediana azul59, p90 79, pico174 (2697 px); as outras atrações aparecem
+no fundo sem esconder as fontes. Evidência `docs/qa/r71-midway-evidence.json`.
+Aprovação visual/funcional em software, não desempenho nativo. Não publicado.
+
+## Rodada 72 — 24/12/2026, 04h17 BRT — diálogo musical dos feixes na prévia integrada
+
+**Status:** QA funcional e visual integrado aprovado; R65 prioritária intacta.
+A prévia R71 passa a incluir R61 V2: resposta alternada dos moving heads
+entre kick e snare com conservação do orçamento de intensidade do par,
+pan suavizado e prioridades de drops, pyro, cenas especiais e controles
+DJ mantidas. A integração de light.rs foi feita por merge de três vias
+(R51 comum, R71 atual e R61 V2), sem conflitos; a diferença contra R71
+é estritamente módulo de diálogo, estado local, gate, trace opt-in e
+multiplicadores de pan/ganho. Direção de câmera e vista QA das fontes
+permanecem. Testes do modelo incluídos sem retirar os anteriores.
+Revisão `f1328085d8e3889ae516352797365faf87ee7f39`, CI 51534162414 aprovada,
+modelos, regressões, ambos backends, watchdog real e Bridge.
+Artefato 17747481913 SHA256 `fa4366e015a3d56e58e239dc52b701a7c20dbcb952e3486c1cc022621b8e55af`.
+QA CI 51538629072 e 51538629065 aprovada 7/7. Dez capturas reais
+pareadas revisadas: a resposta espacial dos moving heads permanece
+perceptível no kick, snare e reverso, e drop protegido não muda.
+Trace: kick +0,2394 pan +4,3098; snare −0,2985 pan −5,3729;
+reverso −0,2394 pan −4,3098. Somas dos pares = 2 dentro da tolerância;
+neutro e drop ficam 1/1 e pan zero, drop desabilita o diálogo.
+Diretor no WASM: buildup 8 cortes, 4 gerais, close 8 beats, outro
+close começa 48 beats depois (fim da amostra antes da saída), zero
+falsos drops; misto 7 cortes, 3 gerais, close 8 beats retorna à aérea,
+cinco estados musicais e um impacto confirmado. Evidência
+`docs/qa/r72-integrated-light-evidence.json`. QA software, nenhum FPS
+nativo.
+Não publicado.
+
+## Rodada 73 — 24/12/2026, 05h17 BRT — pacote de aceite consolidado
+
+**Status:** checkpoint portátil validado, pronto para o próximo teste nativo.
+O pacote Festival-Aceite-R73.zip contém o baseline publicado exato,
+R65 prioritária e prévia R72 acumulada em diretórios separados, os
+três harnesses de teste nativo, script passivo Bridge 0.17.1,
+manifesto SHA256 e instruções. Os dois artefatos novos tiveram seus
+SHA256 originais validados antes da extração; baseline 10 arquivos,
+R65 12, R72 12, todos passaram no verificador sem abrir Chrome.
+Os três harnesses passaram nos seis casos de autoteste cada. O ZIP
+final contém 48 entradas, 55.790.567 bytes, SHA256
+`a86484d7c7e19236fcf23f5c8784c6f58b83430c18138632d5f108eda4849fdb`.
+Cada entrada verificada com manifesto próprio, ZIP íntegro e checkpoint
+salvo na biblioteca privada. Não inclui telemetria real, áudio, música,
+metadados de faixas ou credenciais. Não instala ou executa Bridge por
+conta própria. O aceite R65 continua primeiro; o da R72 é separado e
+opcional, sem substituir o build prioritário. Faltam a janela de
+primeiro plano e o aceite real do VirtualDJ/RTX. Sem deploy.
+
+## Rodada 74 — 24/12/2026, 05h45 BRT — estabilidade integrada em ciclos consecutivos
+
+**Status:** comparação funcional 2/2 aprovada, diagnóstico adicional de memória em andamento na R75.
+Para não acumular efeitos visuais antes da validação em hardware,
+comparar o build R65 prioritário com a prévia R72 completa na rota
+normal do festival, com três ciclos de estados musicais (groove,
+buildup com previsão não confirmada, drop real, high energy e breakdown).
+Cada build deve passar as 15 fases com três impactos distintos, zero
+falsos e duplicados. O relógio de teste avança apenas ao consumir o
+pacote pelo WASM, como R58; a coleta de memória JavaScript/DOM e duas
+GC explícitas por amostra reutilizam a R59. WebGL2 software 640×360,
+sem modo QA de simplificação de cena: não é benchmark de FPS, memória
+GPU ou latência real. O manifesto dos builds exatos deriva do pacote
+R73, 12 arquivos por build. QA isolado `d397f2c3860280fcd24afd30c121fd71bf8afa96`,
+CI 51548365443: ambos builds aprovados, cada um com 15 fases/3
+impactos únicos e zero falsos ou duplicados. No pós-GC, nó DOM
+permanece em 318 nos quatro pontos de ambos. A heap JS da R65
+foi 5.527.596→5.651.636 bytes; R72 5.530.372→5.656.680 bytes.
+Listeners R65 87/87/87/87 e R72 87/87/87/92. Heap do embedder na
+última amostra R72 916.088 bytes contra 691.968 R65. A diferença
+isolada de cinco listeners e heap do embedder não demonstra vazamento;
+a R75 amplia a observação para seis ciclos e três amostras estabilizadas.
+Artefatos e dados em `docs/qa/r74-comparative-soak.json`.
+Sem alteração runtime, sem publicação.
+
+## Rodada 75 — 24/12/2026, 06h15 BRT — ampliar diagnóstico pós-GC
+
+**Status:** diagnóstico ampliado 2/2 aprovado, sem alteração em R65 ou R72.
+A R74 teve ambos os resultados funcionais aprovados, mas o último
+ponto da R72 mostrou cinco listeners além do valor pós-coleta inicial.
+Amostra isolada não permite afirmar vazamento. Repetir nos mesmos dois
+artefatos a comparação em seis ciclos (30 fases, seis impactos únicos)
+e, ao final, três amostras adicionais separadas por nova atualização
+real do HUD no breakdown, duas coletas explícitas por amostra. O
+objetivo é distinguir variação transitória de uma tendência crescente,
+não forçar um resultado aprovado. QA `a0e00efad830174a6950259989523c6adc3a3697`, CI
+51553411784 aprovada 2/2. Ambas completaram 30 fases, seis impactos
+únicos, zero falsos/duplicados e três amostras estabilizadas no breakdown.
+Pós-GC: a R65 manteve 87 listeners; R72 apresentou 92 apenas no ciclo
+3 e retornou a 87 a partir do ciclo 4, inclusive nos últimos três
+pontos. DOM permaneceu 318 nós nos dez pontos de ambas. As heaps JS
+nos três pontos estabilizados foram 5.662.484 / 5.662.168 / 5.661.984
+(R65) e 5.668.148 / 5.667.876 / 5.667.584 bytes (R72). A diferença
+final é 5.600 bytes. Embedder final 781.824 vs 789.928 bytes. Isso
+favorece a interpretação de retenção transitória de wrappers, não
+mostra crescimento persistente dos listeners ou DOM na amostra;
+não prova ausência de vazamento em qualquer sessão. Evidência
+`docs/qa/r75-settled-soak.json`. Relógio funcional e software 640×360,
+sem benchmark de latência, FPS ou memória GPU. Nenhuma publicação.
+
+## Rodada 76 — 24/12/2026, 06h45 BRT — preservar os seis tipos de fogos de artifício
+
+**Status:** QA de preservação 2/2 aprovado; qualidade por fase será revisada na R77.
+Gabriel pediu fogos variados e realistas, e as atrações e luzes integradas
+não podem reduzir o destaque da pirotecnia. Comparar o build prioritário
+R65 e a prévia R72, seis tipos existentes (peônia, crisântemo, salgueiro,
+palmeira, cometa e cascata) em enquadramento frontal aberto. Captura do
+WASM real em modo QA de desenho, idade fixa (cometa 0,65; demais 2,2),
+Chromium software 960×540. Cada build tem manifesto validado e gate
+de diversidade de imagem; a análise visual confere se as seis formas
+permanecem legíveis no céu e sem obstrução adicional. Não confundir
+captura forçada com timing musical real nem desempenho RTX.
+QA `f8420b52b9b785bb438264255375e54b5156716b`, CI 51558470926, dois jobs. Nenhuma alteração
+no palco, áudio, efeitos existentes ou deploy.
+
+CI 51558470926 concluída, 2/2. Os dois ZIPs foram verificados por SHA256
+e as doze capturas comparadas visualmente. O céu e os efeitos aparecem
+praticamente iguais nos dois builds; a roda iluminada da R72 não obstrui
+as formas. Região superior (960×180): desvio absoluto médio de RGB
+de 0,383–0,987 em 255 níveis, entre 0,1233% e 0,3021% de pixels com
+diferença >20 em algum canal. Crisântemo, salgueiro, palmeira e cascata
+são reconhecíveis nessa fase. A peônia está perto da extinção e o
+cometa ainda atrás da estrutura na idade escolhida: não é aceite
+estético completo desses dois efeitos. Evidência `docs/qa/r76-fireworks.json`.
+Sem alteração runtime ou publicação.
+
+## Rodada 77 — 24/12/2026, 07h15 BRT — visibilidade da pirotecnia durante a animação
+
+**Status:** revisão visual concluída, 2/2; refinamento de peônia na R78.
+A R76 confirmou preservação da cena, mas capturou peônia e cometa
+em fases de pouca visibilidade. Revisar dois instantes da peônia
+(1,4 e 1,7), dois do cometa (1,2 e 1,55), salgueiro (3,0) e cascata
+(2,85), nos planos frontal aberto (12) e aéreo (5) do exato R72.
+Inspecionar as formas no céu e a relação com o palco, em vez de
+concluir pela diversidade de hashes. Capturas virtuais forçadas no
+WebGL2 software 960×540; não teste musical, RTX ou de timing real.
+QA `c0854852b18999fd16fd5b795e5452bc80cf3041`, CI 51563541889.
+Nenhuma publicação. A R65 prioritária permanece congelada.
+
+CI 51563541889 aprovada 2/2, arquivos conferidos por SHA256. Doze
+capturas revisadas. Cometa está bem legível nas duas câmeras em
+1,2 e 1,55, formando leques dourados que emergem atrás do palco;
+a captura de 0,65 era simplesmente precoce. Salgueiro mantém
+rastros visíveis em 3,0 e cascata mostra as brasas finais. Peônia
+é reconhecível mas os pontos coloridos perdem contraste rapidamente
+no céu, principalmente no frontal em 1,7; é oportunidade concreta
+de melhorar a apresentação sem adicionar partículas. A câmera aérea
+corta parte da altura em picos, o plano 12 aberto complementa.
+Evidência `docs/qa/r77-firework-visibility.json`. Sem deploy.
+
+## Rodada 78 — 24/12/2026, 07h45 BRT — peônia de joias luminosas
+
+**Status:** compilação e QA visual 4/4 aprovados em software.
+A peônia colorida deve parecer uma coroa esférica de brasas brilhantes,
+não uma versão apagada do crisântemo. Aumentamos o ponto luminoso
+do sprite, suavizamos sua saturação interna e prolongamos a fase em
+que a cor é legível, terminando em pequenas brasas quentes. Mantidos
+caminhos virtuais, malha, número de elementos e outros cinco estilos;
+sem geometria/material/textura adicional. Teste de modelo verifica
+legibilidade do alpha em duas fases, índices únicos dentro da malha
+e extinção final. A comparação visual do artefato real foi aprovada; ainda sem aceite nativo ou publicação.
+Branch `experiment/peony-beads-r78`, revisão `56b22f2d9b60f019931b462b3ad1225090ff147e`,
+CI 51568406579. A R65 prioritária permanece congelada.
+
+CI 51568406579 concluída com sucesso, incluindo modelos, regressões
+JS, Chromium SSE/HTTP e builds WebGL2 e WebGPU. Artefato 17760144478,
+SHA256 `4a2374c7dc8ccffebb180478eeeba209d0f3f594d80626950ab520c22ab44558`,
+18.821.891 bytes, 12 arquivos conferidos. HTML e cinco módulos TikTok
+idênticos à R72. Comparação isolada CI 51573325400, revisão QA
+`bb1911c0792a82d28cdbf556f80679819e05ab35`: dois builds exatos,
+duas câmeras, três fases da peônia, extinção final e cometa de
+controle. São 20 capturas reais em software WebGL2, 960×540.
+Sem alegação de FPS nativo, sem deploy.
+
+CI 51573325400 aprovada 4/4; os quatro ZIPs verificados e as vinte
+capturas revisadas. A R78 apresenta pontos de luz coloridos mais
+legíveis em 1,7 e 2,2 e flash inicial ligeiramente mais claro, sem
+perder desenho, nem criar halos dominantes sobre o palco. Em 3,4
+a extinção volta ao mesmo fundo, e o cometa de controle permanece
+visualmente equivalente. Nas regiões laterais do céu, as amostras
+quentes brilhantes passam de 97→138 e 99→131 no frontal; no aéreo,
+310→346 e 318→353 (idades 1,7/2,2). É métrica de pixels da imagem,
+não número de partículas ou prova de latência. Em 1,4 parte do
+vermelho fica mais branco, coerente com o flash inicial. Evidência
+`docs/qa/r78-peony-comparison.json`. R78 aprovada como prévia
+isolada, não publicada, requer validação RTX.
+
+## Rodada 79 — 24/12/2026, 08h45 BRT — regressão de controles e áudio no caminho real
+
+**Status:** QA funcional 2/2 aprovado, sem alteração do runtime.
+Antes de acumular mais recursos, comparar R65 prioritária com R78.
+Renderer WASM via rota normal, pacotes artificiais no relógio funcional
+já usado na R74. Treze fases com filtro baixo/alto, loop de 1/4,
+FX, sobreposição de decks, dados ausentes, vencidos, deck incorreto
+e recuperação dos controles e espectro. Cada fase exige HUD novo
+e depois novo HUD estabilizado, sem drop falso. Por fim, um impacto
+sintético confirmado com controles ativos deve gerar exatamente um
+drop. Chromium WebGL2 software 640×360, não teste de VirtualDJ real,
+latência ou FPS. QA `1ae8eb20156a9490fa2c8a38bcc7f39fad9726ad`,
+CI 51578191991. R65 permanece congelada; nenhum deploy.
+
+CI 51578191991 concluída 2/2. ZIPs conferidos por SHA256. Ambas
+versões aceitaram controles válidos, ignoraram controles nulos,
+vencidos e do deck incorreto, trataram espectro vencido/nulo sem
+invalidar os controles e recuperaram ambos depois. Cada uma teve
+13 transições em GROOVE com zero drops, e exatamente um após
+o impacto confirmado. R65 e R78 usaram a rota normal, escala 1
+e MSAA, WebGL2 software; o relógio foi funcional, não real.
+Evidência `docs/qa/r79-live-control-contract.json`. Não comprova
+reação de cada luz, desempenho RTX ou conexão com VirtualDJ real.
+Sem publicação.
+
+## Rodada 80 — 24/12/2026, 09h15 BRT — trilhas de microbatidas no telão
+
+**Status:** grid, compilação e QA visual 4/4 aprovados em software.
+Gabriel quer que ataques rápidos de médios e agudos sejam tão
+perceptíveis quanto as batidas graves. Refinamos a camada de
+acentos do telão: rápidas sequências ganham uma linha com núcleo
+mais definido, duas bordas suaves e um pequeno aumento de extensão,
+somente nas laterais do painel, sem interromper o programa central.
+Graves e ataques lentos mantêm exatamente a pintura anterior.
+Sem partículas, materiais ou passes adicionais, com limite de
+cinco amostras por coluna e região lateral protegida. O gate do
+drop confirmado permanece inalterado. Testes host com a pintura
+anterior como controle, 300 combinações de banda, lado, idade
+e intervalo; nove pares de imagens do grid de teste. O pacote
+será avaliado no palco real antes de aceitar.
+Branch `experiment/micro-led-rails-r80`, revisão
+`e1786d6734551bb8ec8a50445f8c0612afa102a8`, CI 51583040317.
+Nenhum FPS ou sincronização real validado; nenhuma publicação.
+
+CI 51583040317 aprovada, incluindo testes host e versão WebGL2/WebGPU.
+Artefato 17768155426, SHA256
+`599e383a72eda1b156bed917faacbe30715800892bbdae872a28db69a5c87c82`
+(18.822.095 bytes, 12 arquivos conferidos), HTML, módulos TikTok e
+ambos JS gerados idênticos à R78. Os nove pares PPM renderizados
+pelo modelo exato foram revistos. Mids rápidos alteraram 208/189
+pixels em 43/68 ms; agudos 208/188, com centro intacto (colunas
+42–85). Nenhuma diferença em graves ou gaps de 190 ms, conforme
+proposto. A diferença é discreta, sem ofuscar conteúdo. CI
+51587825711, QA `9bf81bff7d1ccf963daf28c377ff943fa7559a58`,
+comparará R78/R80 em quatro jobs, câmeras 0/12 e telão holográfico
+28, cinco condições do pacote sintético com HUD fresco: neutro,
+médio rápido, agudo rápido/lento, áudio expirado. Sem força de
+estado musical, sem claim de latency/FPS. Evidência parcial
+`docs/qa/r80-micro-led-grid.json`. Nenhum deploy.
+
+A execução visual 51587825711 falhou nos quatro jobs antes de abrir
+Chromium: faltava registrar o modo micro-led-visual na lista de
+modos permitidos do próprio harness. Manifestos 12/12 aprovados.
+Corrigido somente o harness, sem relaxar os critérios nem alterar
+qualquer build. Revisão QA `61bc9018c1070b72a832fa61e6ddcd68ae705e3f`,
+nova CI 51592459375. A aprovação do grid permanece válida; a aceitação
+visual no palco continua pendente.
+
+Reteste CI 51592459375 concluído 4/4. Quatro ZIPs verificados e
+vinte capturas comparadas. Todos os HUDs confirmaram áudio novo
+nas quatro fases válidas e recusaram o áudio vencido; zero drops
+em todas as 20 fases. O recorte do telão frontal mostra as trilhas
+violeta e azul nas bordas com leve reforço sem bloquear o cristal
+central. No geral aberto a diferença é pequena; não é um efeito
+hero nem prova de sincronização real. A R80 funciona como detalhe
+de leitura do painel, não substitui os lasers. Evidência
+`docs/qa/r80-micro-led-visual.json`. R80 aprovada em software, sem
+aceite RTX ou publicação. 
+
+## Rodada 81 — 24/12/2026, 10h45 BRT — microacentos ópticos nas torres
+
+**Status:** compilação e QA de render 4/4 aprovados em software.
+As microbatidas de médios/agudos já ocupam quatro slots das torres,
+mas o perfil de feixe suave perde definição longe da câmera.
+Para os ataques rápidos em passagens ordinárias, a geometria
+virtual permanece ancorada e reta, usando o perfil óptico existente
+de raio com maior definição ao longo do percurso. Pequeno reforço
+de intensidade e largura; a duração, cor, alvo e número de slots
+continuam iguais. Graves, intervalos lentos, drop, assinatura,
+hold/blackout e capítulo de fogos conservam o perfil anterior.
+Sem novos emissores, passes ou partículas. Modelo puro com 303
+combinações e diagnóstico QA da contagem de micro-raios.
+Branch `experiment/micro-tower-rails-r81`, revisão
+`8183dc4cd25accafd2138b2b3890713d56848ea6`, CI 51597680754.
+Não é teste de música real ou FPS; a comparação do render será
+feita antes de aceitar. Nenhum deploy.
+
+CI 51597680754 concluída com sucesso. Artefato 17771984509,
+SHA256 `630716ac097d8f7148234b37162010ee5b7e027fd704b4494f73c24f3b3ce8ad`,
+18.826.086 bytes, 12 arquivos conferidos. As 18 imagens PPM do
+telão são byte a byte iguais à R80. Módulos TikTok preservados.
+QA `49a14fe330fa801fd0c86489d7a5b1e1915b4c54`, CI 51602548023,
+quatro jobs R80/R81 nas câmeras 0/12: neutro, médios e agudos
+rápidos, graves rápidos, agudos lentos, captura vencida e drop
+confirmado. Exige contagem de até quatro micro-raios, nenhuma
+curva, perfil rail somente nos casos rápidos de médios/agudos
+da R81, nenhum drop falso e um único impacto final. Capturas
+reais do render software 960×540; temporização funcional.
+Sem RTX/latência real, sem publicação.
+
+CI 51602548023 concluída 4/4. Quatro ZIPs verificados e 28
+capturas revisadas. R80/R81 registram três micro-raios em todos
+os casos ativos (médios/agudos rápidos, graves rápidos e agudos
+lentos), nenhum no neutro, áudio vencido ou impacto protegido.
+Somente R81 apresenta três raios com perfil rail para médios e
+agudos rápidos nas duas câmeras; zero nos demais casos. Curvas
+zero e exatamente um drop confirmado, nenhum falso. Nas imagens
+os raios violeta e azul agora ficam perceptivelmente mais
+definidos à distância, sem aumentar a contagem de emissores
+nem cobrir o telão. A assinatura do drop permanece intacta.
+Evidência `docs/qa/r81-micro-tower-visual.json`. Aprovação
+de software, sem teste RTX ou publicação.
+
+## Rodada 82 — 24/12/2026, 11h45 BRT — confirmação no backend WebGPU
+
+**Status:** diagnóstico concluído; gate WebGPU software não aprovado.
+A R81 foi aprovada no WebGL2, mas o caminho prioritário da RTX
+é WebGPU. Antes de ampliar a cena, repetir a contagem dos
+micro-raios, validade do áudio e drop protegido com os artefatos
+exatos R65 e R81, backend WebGPU software do Chromium em 640×360,
+câmera frontal. Os sete casos são os mesmos da R81; não se
+trata de teste de FPS, GPU NVIDIA nem de áudio ao vivo.
+QA `afd55ddd1f3ea3c59cd52eee76537bb3e83f6c14`, CI 51607623118.
+R65 permanece prioritária; sem deploy.
+
+CI 51607623118: os dois manifestos passaram e o Chromium informou
+WebGPU por SwiftShader; ambos atingiram o primeiro HUD. Entretanto,
+R65 e R81 excederam o prazo de 120 s para o primeiro HUD musical
+neutro e diagnóstico de luz atualizado. Não há captura ou trace
+suficiente para concluir se a limitação está no software GPU,
+na atualização musical ou no script. Não é uma regressão
+específica da R81 demonstrada. Novo teste reduz apenas a resolução
+de diagnóstico de 640×360 para 480×270 e grava auditoria inicial
+e estado do HUD, iluminação, contador de pacotes e visibilidade
+se houver timeout, sem alterar os critérios de aceite.
+Revisão QA `e10d0aab9f17863048ec459c2c443f8603a59d87`,
+CI 51612510227. Nenhuma alteração no runtime ou publicação.
+
+CI 51612510227 não chegou ao Chromium: o próprio harness exige
+largura mínima de 640 pixels; o valor 480 foi rejeitado após os
+manifestos passarem. Mantido o limite original e restaurada a
+resolução 640×360, com as novas capturas de diagnóstico intactas.
+Revisão QA `f25ad29c0d9cac303351bfe26d64dc55eb217b36`,
+CI 51617547190. Sem alteração de runtime, nenhum aceite adicional
+ou deploy.
+
+CI 51617547190 concluiu os dois diagnósticos. Os arquivos foram
+verificados por SHA256. R65 e R81 identificaram SwiftShader com
+fallback=true, renderizador CPU, 640×360, MSAA, janela visível e
+focada. Ambas tiveram primeiro HUD e iluminação, mas na fase neutra
+permaneceram exatamente no primeiro HUD e contador seq=1, beat=4.
+A mensagem de recuperação WebGPU apareceu em ambos. Isso documenta
+travamento do ciclo de renderização neste ambiente de software,
+não uma regressão exclusiva de R81, nem desempenho/resultado
+na RTX 5060. O consumidor dos pacotes não avançou, logo os sete
+casos não foram concluídos. Evidência `docs/qa/r82-webgpu-diagnostic.json`.
+Sem insistir no mesmo ambiente, sem alteração de runtime ou deploy.
+
+## Rodada 83 — 24/12/2026, 13h15 BRT — preservar a prévia R81
+
+**Status:** checkpoint portátil verificado e salvo.
+A prévia experimental R81 (R72 + fogos R78 + micro LED R80 + torres
+R81) continua separada da R65 prioritária. O artefato original do
+build 51597680754 foi novamente obtido e validado por SHA256; seus
+12 arquivos conferidos com o manifesto, revisão exata preservada.
+Criado suplemento Festival-Previa-R81-Aceite.zip com ZIP original,
+manifesto, instruções de recuperação e diagnóstico sintético de
+WebGPU. Quatro entradas, 18.692.595 bytes, SHA256
+`b9df5bab0982cfb0c43f5c2207276c3a5d7fc34da2403792b08ed36ff7770927`.
+Integridade e conteúdo verificados e salvo na biblioteca privada.
+Não contém música, áudio, telemetria real ou credenciais; não
+instala/roda nada. O pacote R73 continua a base de aceite; R81
+não substitui candidato R65. Nenhuma publicação.
+
+## Rodada 84 — 24/12/2026, 13h45 BRT — panorâmica do recinto
+
+**Status:** V1 funcional e V2 visual aprovada em software.
+A câmera contemplativa 11 anterior cortava parte da roda ORBIT,
+a estação do trem e o limite frontal da multidão em 16:9.
+A referência é o panorama de Tomorrowland visto da Home of Amare
+(https://press.belgium.tomorrowland.com/the-world-flies-to-tomorrowland-with-brussels-airlines)
+e os pontos de vista amplos da EDC
+(https://www.insomniac.com/magazine/magic-moments-of-edc-las-vegas/).
+Reenquadramento apenas da tomada aérea já existente: deslocamento
+de (18,54,116) para (8,50,110), alvo (0,14,-22). A perspectiva
+de 56 graus, índice, duração, drift e seleção musical permanecem.
+O palco ainda ocupa mais de 32% da largura prevista; projeção
+matemática prévia mostrou palco, plateia, roda, estação, trilho
+e foguete em quadro, com margem. Teste Rust verifica 202 poses
+ao longo do movimento (inclui drift), a margem e o recorte anterior.
+Nenhuma câmera adicional, recurso gráfico, modo ou mudança em
+FPV, drop, fogos, telão ou Bridge. Arquivos src/light.rs,
+src/camera_panorama.rs, tests/test_show_models.sh e workflow isolado.
+Branch `experiment/festival-panorama-r84`, revisão
+`0cb69bfa459b82fdde82d3bb76b60fba8684cd4f`, derivada da R81.
+Só se aprova depois de render real comparativo; desempenho na
+RTX e publicação continuam pendentes. R65 prioritária intacta.
+
+CI 51627671075 concluída com sucesso (modelos, contratos,
+testes JS/SSE e compilação WebGL2/WebGPU). Artefato 17785638688,
+18.614.559 bytes, SHA256
+`3cb5e4c31d93122c09cd6ed548b5f095e1f29962fd5000e3055e04c195cf78fa`.
+ZIP e 12 arquivos verificados. HTML, helper QA e cinco módulos
+TikTok idênticos à R81. Cálculo independente em 202 poses e
+2.020 pontos: limite normalizado máximo 0,737, largura mínima
+do palco 35,07% do quadro. Isso prova enquadramento geométrico,
+não visibilidade de pixels ou desempenho. QA de render real
+em execução: revisão `7a2e728ff253c954a7b80cccdfa2f53f5da5e1c0`,
+CI 51632510522, versões exatas R81/R84 em Chromium WebGL2
+software 960×540, duas cenas na aérea 11 (breakdown/groove)
+e controle frontal 0. Confere estados, nome da tomada, zero
+drops falsos, captura e auditoria de backend. Sem FPS real ou
+música, sem publicação.
+
+CI 51632510522 passou 2/2; seis capturas verificadas por SHA.
+Os HUDs confirmam as duas câmeras, os estados previstos e zero
+drops em todos os casos. Na V1 o parque, a roda inteira, os
+pórticos e a avenida lateral aparecem muito melhor, porém o
+buraco negro original fica cortado no topo e sobra muito
+chão escuro. O frontal de controle manteve a composição
+(diferença média absoluta de apenas 1,01 em 255 níveis RGB;
+não é pixel-idêntico, pois a simulação continua). Evidência
+`docs/qa/r84-panorama-v1.json`. Não aceito a primeira
+composição como final: a V2 abaixa ligeiramente a câmera e
+eleva o alvo, inclui o céu original e mantém o recinto.
+Novo trajeto (14,44,120) a (5,40,114), alvo (0,35,-22).
+Testes geométricos incorporam extremos do disco e silhueta
+do buraco negro; antigo recorte é controle negativo.
+Apenas constantes/contrato de projeção em src/camera_panorama.rs;
+mesma câmera 11 e proteção das demais. Revisão
+`5d8bb19828cbfd08bc0da293ecdaf551f048a9ca`, CI 51637229755.
+A compilação V2 passou; a revisão visual final foi concluída no encerramento.
+
+## Complemento da rodada 65 — 24/12/2026, 15h00 BRT — aceite nativo da direção
+
+Gabriel voltou ao PC e autorizou retomar a validação. Artefato
+R65 exato `5a5961fefa5b8d0f34d13d2855ce5a8d0e4abcae` e baseline
+`8ca2f7bc4e7ebfd33cb1404cb171a0ca4b82796e`: manifestos
+12/12 e 10/10. Chrome isolado, WebGPU NVIDIA Blackwell sem fallback,
+dispositivo RTX 5060 confirmado, 1920×1080 nativo, MSAA,
+plateia cheia, rota normal sem QA. Janela visível e focada
+durante todo o teste. Reprodução local de 30 segundos de
+telemetria anteriormente observada no Bridge, sem reproduzir
+música nem transferir os pacotes do PC. 1.800 frames, 59,9992
+FPS, p95/p99 16,8 ms, zero intervalos >50 ms; engine 508
+amostras, 59,155 FPS, p95 18,3 ms, p99 20,1 ms, nenhum watchdog
+ou tarefa longa. Todas as 508 amostras com PCM e controle
+válidos na reprodução; DROP/GROOVE/BREAKDOWN. Seis entradas
+de câmera: frontal monumental, cabine ombro, aérea ampla,
+pista de celulares, pista de celulares com estética melódica
+e frontal aberto. Aceite do teste nativo de direção/replay
+aprovado; não equivale a música ao vivo nesta sessão.
+VirtualDJ e Bridge estavam fechados; solicitado abrir e
+tocar música para terminar validação ao vivo. Sem deploy.
+
+## Complemento da rodada 65 — 24/12/2026, 15h15 BRT — integração real ao vivo
+
+VirtualDJ e Bridge 0.16.0 normais ativos. R65 exata em rota
+normal, 1080p nativo, RTX 5060 WebGPU Blackwell, MSAA, 30 s
+de música real já tocando. 118/118 HUDs reais e PCM válido;
+sem controls novos (versão anterior), todos visíveis.
+rAF 1.740 frames/30.000,4 ms = 57,999 FPS, p95 16,8 ms,
+p99 33,4 ms, zero intervalos >50 ms, sem watchdog. Engine
+39,59 FPS estimados nas 118 amostras e p95 23 ms: gate
+nativo completo não aprovado. A música variou (breakdown,
+buildup, groove); 7 câmeras, apenas 15/118 amostras close DJ.
+Janela inicialmente sem foco e carga concorrente de GPU
+(5.275 MiB alocados após teste), sem concluir causa exclusiva.
+Compatibilidade funcional do Bridge 0.16 confirmada.
+
+Bridge 0.17.1 exato (SHA256 f3f44305a29a81acbd98d120e9aba200ae25436696e5ff1f479e765f1802a96e)
+iniciado em porta separada 5002, sem atualização/instalação,
+sem parar Bridge 0.16 nem tocar comandos VirtualDJ. GET
+passivo por 30,02 s: 883/883 pacotes vdj+audio, PCM válido,
+idade p95 31 ms, intervalo p95 47 ms; microacentos distintos
+55 graves, 43 médios, 51 agudos. Controles válidos; filtro
+0,5, loop/FX desligados e mix 1,0 constantes (não testou a
+mudança deles nesta passagem), idade de controle p95 575,3 ms,
+zero campo inválido. O harness redirecionou somente loopback
+5001→5002 para o artefato exato R65, sem editar binários.
+51 amostras reais, 49 PCM e 49 controles válidos; porém a
+janela ficou oculta em vários períodos (intervalo de 34 s),
+invalidando o desempenho. Não é medida confiável de FPS
+nativo ao vivo. Processo temporário identificado e encerrado;
+Bridge original 0.16 continua conectado e com áudio. Aguardar
+um minuto de janela em primeiro plano antes da decisão de
+publicação. Nenhuma alteração no áudio, instalação ou site.
+
+## Rodada 85 — 24/12/2026, 15h22 BRT — gate de aceite ao vivo acionado na janela
+
+**Status:** ferramenta de QA concluída, sem alteração no runtime.
+A medição agora só começa após clique do usuário e dois segundos
+com foco e PCM/controle reais. Eventos de blur/ocultação invalidam
+a sessão mesmo quando as amostras do HUD parecem visíveis. Prazo
+do processo anfitrião impede que rAF suspenso simule um teste completo.
+Exige amostras distintas do engine, duração, cobertura de áudio e
+controle, rAF, engine e watchdog. Rota e módulos exatos preservados,
+redirecionamento apenas de teste para porta isolada do Bridge.
+CI 51643128498 passou 13 casos, inclusive simulação de ocultação/retorno
+e blur/focus. Branch `qa/user-armed-live-gate-r85`, revisão
+`3b1ea40a7b464f35e1cdbc028fcd02637aee206d`.
+Não executado no PC nem incorporado à interface do festival.
+
+## Encerramento e consolidação — 24/12/2026, 15h23 BRT
+
+Gabriel pediu explicitamente parar a melhoria contínua, entregar a
+documentação e publicar tudo. O ciclo automático foi desativado.
+As alterações integradas de runtime foram reunidas na R84 V2, que
+é descendente direto da antiga main. A validação R65 nativa e real
+permanece documentada com seus limites; as últimas prévias têm
+build, artefatos exatos e QA de software, não garantia de FPS nativo.
+A entrega final preserva o histórico, a remoção do Aftermovie,
+a exclusão do Floating Sky e a compatibilidade do Bridge anterior.
+Não foram adicionados novos efeitos após o encerramento. Para o
+deploy final o workflow verifica a identidade do código e reutiliza
+o artefato R84 V2 já compilado, com hashes de 12 arquivos.
+
+**Revisão visual final da R84 V2:** CI 51643479042 passou 1/1;
+artefato 17791351942 (SHA256
+`22a3d13e4b125414c968797bbf14d775c333b82e63f00571750a553146abf3fc`).
+Três capturas verificadas na câmera 11 (breakdown/groove) e
+frontal de controle. O buraco negro agora aparece inteiro,
+bem acima do palco, junto com roda, laterais e plateia; os
+estados e tomadas são os previstos, zero drops falsos.
+Evidência `docs/qa/r84-panorama-v2.json`. Aprovação de software
+da composição final. Os 12 arquivos da release e SHA do
+ZIP estão em `docs/qa/r84-final-artifact.json`. O deploy principal
+reutiliza esses módulos exatos; nenhuma modificação de cena
+após essa validação.

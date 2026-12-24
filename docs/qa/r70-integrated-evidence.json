@@ -1,0 +1,108 @@
+{
+  "round": 70,
+  "candidate": "a1c91611fa8f2e45c286956948cb0a827d17e6f3",
+  "baseR66": "9c15df7962024c4f0ab549265ed40f7f2a4ba7e5",
+  "primaryR65": "5a5961fefa5b8d0f34d13d2855ce5a8d0e4abcae",
+  "approvedR69": "704dd67f962da05e8ce4f4ee782009eb329d2ab1",
+  "buildRun": 51516188112,
+  "buildJob": 159208943956,
+  "artifact": {
+    "id": 17740272301,
+    "sha256": "4c6afb14e496d7166931674ee85f36b46d01d196330f1396474b817d5edb94c8",
+    "bytes": 18805594
+  },
+  "painterMs": 0.283,
+  "cycleMeanMs": 0.265,
+  "qa": {
+    "revision": "d1aa906e03a58e60186c8909f0f528f1c674d7d8",
+    "tree": "b73a526f677a16eab09222f126758d8e106702ed",
+    "run": 51520292185,
+    "status": "6/6 success",
+    "artifacts": [
+      {
+        "id": 17742210807,
+        "name": "r70-director-buildup",
+        "digest": "sha256:78a825b4093251c9b068b25b24f156aad97a761a0a6071d19837e2650d73dec8",
+        "bytes": 61150
+      },
+      {
+        "id": 17742155344,
+        "name": "r70-scene-aerial",
+        "digest": "sha256:bd7045b23e7fb30974571e5777f3e62ea42fb38cb4ebbefe35b351328afc0898",
+        "bytes": 802744
+      },
+      {
+        "id": 17741675886,
+        "name": "r70-scene-wide",
+        "digest": "sha256:67fe71c5e82ad7bfb169efca1a913c369abfabee89780a3e10fd4599b7581d09",
+        "bytes": 959054
+      },
+      {
+        "id": 17741441409,
+        "name": "r70-scene-booth",
+        "digest": "sha256:d02ac78c73546ab2ac163784b486064d578b4f308dce29551690d2d3d9bde9d1",
+        "bytes": 254325
+      },
+      {
+        "id": 17741232182,
+        "name": "r70-director-mixed",
+        "digest": "sha256:2c972fe34294fdf86c787dd3f4d0fff1835f9a878804cdaebc93f497e71fd2dc",
+        "bytes": 73869
+      },
+      {
+        "id": 17741213555,
+        "name": "r70-painter-comparison",
+        "digest": "sha256:dc1d8d3c2a5558a51e2ea8c07112a7273d3e6dae38042c7e490447b4cabcbf90",
+        "bytes": 4316
+      }
+    ],
+    "painter": {
+      "unchangedR65": 31,
+      "unchangedR69": 33
+    },
+    "director": {
+      "buildup": {
+        "cuts": 8,
+        "overview": 4,
+        "completedCloseBeats": 8,
+        "nextCloseAfterBeats": 48,
+        "nextCloseIncomplete": true,
+        "drops": 0
+      },
+      "mixed": {
+        "cuts": 7,
+        "overview": 3,
+        "completedCloseBeats": 8,
+        "next": "aerial",
+        "confirmedDrops": 1,
+        "allFiveWorkloadStates": true
+      }
+    },
+    "scenes": [
+      {
+        "camera": "aerial",
+        "programs": [
+          31,
+          32
+        ]
+      },
+      {
+        "camera": "wide",
+        "programs": [
+          31,
+          32
+        ]
+      },
+      {
+        "camera": "booth",
+        "programs": [
+          30
+        ]
+      }
+    ],
+    "softwareOnly": true,
+    "visualReview": "matches previously selected themes in wide/aerial; booth legible. All five HUD checks retained TikTok, no Aftermovie."
+  },
+  "deployment": false,
+  "nativeAcceptance": false
+}

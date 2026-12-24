@@ -1,0 +1,288 @@
+{
+  "baseline": "420be1b4bd21875571e0978997c063923edbd6fe",
+  "experiment": "fb49c21bdfa44a5370096639ea4c1e56ac558fc9",
+  "build_run": 51398113826,
+  "build_artifact": 17689203995,
+  "build_sha256": "ee8ab6f47fe82e8f978ce33465b7c0de8212e7badd46c54fc5eff1c6d90ca9cd",
+  "visual_run": 51404048956,
+  "visual_artifacts": {
+    "aerial": {
+      "id": 17693141269,
+      "sha256": "8b51d980a5820d430e71b122e896ef9e6d6a06264e837688f46e6a00076ebe2a"
+    },
+    "wide": {
+      "id": 17692816791,
+      "sha256": "e9af8ee206be7914eb5caf1ac0b113e10f3a4b1e88b1db039c54a142af01ba0b"
+    },
+    "drone": {
+      "id": 17692654072,
+      "sha256": "c1608c7656a792c39a02943267f893ccf610fd7c071bb3b3dd9acd1890947902"
+    },
+    "quiet": {
+      "id": 17691584360,
+      "sha256": "729cc46f670da9e8605e3f950cb5b0269a45b9efba4c6c237567bd8837673e63"
+    }
+  },
+  "cases": {
+    "aerial": {
+      "baseline": {
+        "program": 11,
+        "hud": {
+          "backend": "webgl2",
+          "state": "HIGH_ENERGY",
+          "playing": true,
+          "energy": 67,
+          "camera": "Big Room · câmera manual: aérea ampla",
+          "matureHud": 3,
+          "canvas": [
+            960,
+            540
+          ],
+          "qa": "1,state=high,cam=5,beat=100.15,program=11",
+          "noAftermovie": true,
+          "tiktok": true
+        },
+        "bright_fraction": 0.26294608472400516,
+        "quantized_colors": 876,
+        "status": "rendered",
+        "software_only": true,
+        "beat": 100.15,
+        "mature_updates": 3,
+        "wristbands": "on",
+        "preset": null,
+        "wristband_logs": [
+          "%cINFO%c src/crowd.rs:845%c Audience wristbands by sector: [31, 46, 64, 64, 53, 62, 24, 27] color: whitesmoke; background: #444 color: gray; font-style: italic color: inherit"
+        ]
+      },
+      "candidate": {
+        "program": 11,
+        "hud": {
+          "backend": "webgl2",
+          "state": "HIGH_ENERGY",
+          "playing": true,
+          "energy": 67,
+          "camera": "Big Room · câmera manual: aérea ampla",
+          "matureHud": 3,
+          "canvas": [
+            960,
+            540
+          ],
+          "qa": "1,state=high,cam=5,beat=100.15,program=11",
+          "noAftermovie": true,
+          "tiktok": true
+        },
+        "bright_fraction": 0.26476893453145056,
+        "quantized_colors": 874,
+        "status": "rendered",
+        "software_only": true,
+        "beat": 100.15,
+        "mature_updates": 3,
+        "wristbands": "on",
+        "preset": null,
+        "wristband_logs": [
+          "%cINFO%c src/crowd.rs:845%c Audience wristbands by sector: [31, 46, 64, 64, 53, 62, 24, 27] color: whitesmoke; background: #444 color: gray; font-style: italic color: inherit"
+        ]
+      }
+    },
+    "wide": {
+      "baseline": {
+        "program": 11,
+        "hud": {
+          "backend": "webgl2",
+          "state": "HIGH_ENERGY",
+          "playing": true,
+          "energy": 67,
+          "camera": "Big Room · câmera manual: frontal aberto",
+          "matureHud": 3,
+          "canvas": [
+            960,
+            540
+          ],
+          "qa": "1,state=high,cam=12,beat=100.15,program=11",
+          "noAftermovie": true,
+          "tiktok": true
+        },
+        "bright_fraction": 0.23601412066752248,
+        "quantized_colors": 914,
+        "status": "rendered",
+        "software_only": true,
+        "beat": 100.15,
+        "mature_updates": 3,
+        "wristbands": "on",
+        "preset": null,
+        "wristband_logs": [
+          "%cINFO%c src/crowd.rs:845%c Audience wristbands by sector: [31, 46, 64, 64, 53, 62, 24, 27] color: whitesmoke; background: #444 color: gray; font-style: italic color: inherit"
+        ]
+      },
+      "candidate": {
+        "program": 11,
+        "hud": {
+          "backend": "webgl2",
+          "state": "HIGH_ENERGY",
+          "playing": true,
+          "energy": 67,
+          "camera": "Big Room · câmera manual: frontal aberto",
+          "matureHud": 3,
+          "canvas": [
+            960,
+            540
+          ],
+          "qa": "1,state=high,cam=12,beat=100.15,program=11",
+          "noAftermovie": true,
+          "tiktok": true
+        },
+        "bright_fraction": 0.23791078305519897,
+        "quantized_colors": 918,
+        "status": "rendered",
+        "software_only": true,
+        "beat": 100.15,
+        "mature_updates": 3,
+        "wristbands": "on",
+        "preset": null,
+        "wristband_logs": [
+          "%cINFO%c src/crowd.rs:845%c Audience wristbands by sector: [31, 46, 64, 64, 53, 62, 24, 27] color: whitesmoke; background: #444 color: gray; font-style: italic color: inherit"
+        ]
+      }
+    },
+    "drone": {
+      "baseline": {
+        "program": 11,
+        "hud": {
+          "backend": "webgl2",
+          "state": "HIGH_ENERGY",
+          "playing": true,
+          "energy": 67,
+          "camera": "Big Room · câmera manual: lateral dos drones",
+          "matureHud": 3,
+          "canvas": [
+            960,
+            540
+          ],
+          "qa": "1,state=high,cam=13,beat=100.15,program=11",
+          "noAftermovie": true,
+          "tiktok": true
+        },
+        "bright_fraction": 0.263295892169448,
+        "quantized_colors": 911,
+        "status": "rendered",
+        "software_only": true,
+        "beat": 100.15,
+        "mature_updates": 3,
+        "wristbands": "on",
+        "preset": null,
+        "wristband_logs": [
+          "%cINFO%c src/crowd.rs:845%c Audience wristbands by sector: [31, 46, 64, 64, 53, 62, 24, 27] color: whitesmoke; background: #444 color: gray; font-style: italic color: inherit"
+        ]
+      },
+      "candidate": {
+        "program": 11,
+        "hud": {
+          "backend": "webgl2",
+          "state": "HIGH_ENERGY",
+          "playing": true,
+          "energy": 67,
+          "camera": "Big Room · câmera manual: lateral dos drones",
+          "matureHud": 3,
+          "canvas": [
+            960,
+            540
+          ],
+          "qa": "1,state=high,cam=13,beat=100.15,program=11",
+          "noAftermovie": true,
+          "tiktok": true
+        },
+        "bright_fraction": 0.2665629011553273,
+        "quantized_colors": 911,
+        "status": "rendered",
+        "software_only": true,
+        "beat": 100.15,
+        "mature_updates": 3,
+        "wristbands": "on",
+        "preset": null,
+        "wristband_logs": [
+          "%cINFO%c src/crowd.rs:845%c Audience wristbands by sector: [31, 46, 64, 64, 53, 62, 24, 27] color: whitesmoke; background: #444 color: gray; font-style: italic color: inherit"
+        ]
+      }
+    },
+    "quiet": {
+      "baseline": {
+        "program": 11,
+        "hud": {
+          "backend": "webgl2",
+          "state": "BREAKDOWN",
+          "playing": true,
+          "energy": 23,
+          "camera": "Big Room · câmera manual: lateral dos drones",
+          "matureHud": 3,
+          "canvas": [
+            960,
+            540
+          ],
+          "qa": "1,state=breakdown,cam=13,beat=100.15,program=11",
+          "noAftermovie": true,
+          "tiktok": true
+        },
+        "bright_fraction": 0.26479781771501926,
+        "quantized_colors": 862,
+        "status": "rendered",
+        "software_only": true,
+        "beat": 100.15,
+        "mature_updates": 3,
+        "wristbands": "on",
+        "preset": null,
+        "wristband_logs": [
+          "%cINFO%c src/crowd.rs:845%c Audience wristbands by sector: [31, 46, 64, 64, 53, 62, 24, 27] color: whitesmoke; background: #444 color: gray; font-style: italic color: inherit"
+        ]
+      },
+      "candidate": {
+        "program": 11,
+        "hud": {
+          "backend": "webgl2",
+          "state": "BREAKDOWN",
+          "playing": true,
+          "energy": 23,
+          "camera": "Big Room · câmera manual: lateral dos drones",
+          "matureHud": 3,
+          "canvas": [
+            960,
+            540
+          ],
+          "qa": "1,state=breakdown,cam=13,beat=100.15,program=11",
+          "noAftermovie": true,
+          "tiktok": true
+        },
+        "bright_fraction": 0.2682188703465982,
+        "quantized_colors": 870,
+        "status": "rendered",
+        "software_only": true,
+        "beat": 100.15,
+        "mature_updates": 3,
+        "wristbands": "on",
+        "preset": null,
+        "wristband_logs": [
+          "%cINFO%c src/crowd.rs:845%c Audience wristbands by sector: [31, 46, 64, 64, 53, 62, 24, 27] color: whitesmoke; background: #444 color: gray; font-style: italic color: inherit"
+        ]
+      }
+    }
+  },
+  "wide_roi": {
+    "definition": "x=835..956 y=160..311; .8<=((x-835)/114)^2+((y-266)/96)^2<=1.12",
+    "pixels": 3649,
+    "baseline": {
+      "mean_peak_rgb": 32.8059742395,
+      "peak_ge_100": 243,
+      "peak_ge_160": 222
+    },
+    "v1": {
+      "mean_peak_rgb": 40.7719923267,
+      "peak_ge_100": 470,
+      "peak_ge_160": 287
+    },
+    "v2": {
+      "mean_peak_rgb": 80.7878870924,
+      "peak_ge_100": 1112,
+      "peak_ge_160": 1092
+    }
+  },
+  "limitations": "Software Chromium WebGL2 960x540 fixed synthetic beat, not physical luminance, RTX FPS or live VirtualDJ. Scene timing may differ. Not deployed."
+}

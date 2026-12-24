@@ -1,0 +1,290 @@
+{
+  "round": 72,
+  "revision": "f1328085d8e3889ae516352797365faf87ee7f39",
+  "parent": "46bb30d2a804ceadf1703598d66eff7aa550de1e",
+  "dialogueSource": "b7fef91ddda29f77d5ed77703d2ff9da1c1b5691",
+  "merge": {
+    "common": "420be1b4bd21875571e0978997c063923edbd6fe",
+    "conflicts": 0,
+    "mergedLightSha256": "8b2b486b9b731317738d4ec5db7981306bf7c5433d7fac4341014bfc20c202b7"
+  },
+  "build": {
+    "run": 51534162414,
+    "job": 159267343231,
+    "artifact": 17747481913,
+    "sha256": "fa4366e015a3d56e58e239dc52b701a7c20dbcb952e3486c1cc022621b8e55af",
+    "bytes": 18822641
+  },
+  "qa": {
+    "sha": "b9809ac0a99682168b81e0fa51b5c6c8e93bf20d",
+    "tree": "447a2d5789dd19b54b3bd199a4831f267d8af42e",
+    "runs": [
+      {
+        "id": 51538629072,
+        "name": "R72 integrated beam dialogue comparison (no deploy)",
+        "status": "queued",
+        "conclusion": null
+      },
+      {
+        "id": 51538629065,
+        "name": "R72 integrated camera director stress (no deploy)",
+        "status": "queued",
+        "conclusion": null
+      }
+    ],
+    "scope": "5 paired moving head visual scenarios and 2 real director stress scenarios, software Chromium",
+    "status": "7/7 passed; ten paired screenshots reviewed",
+    "artifacts": [
+      {
+        "id": 17749210089,
+        "name": "r72-light-reverse",
+        "digest": "sha256:d88bafb2877cd4d50a641e35f0dec7f943eee39c28491442a4977733e6b407dd",
+        "bytes": 1073605
+      },
+      {
+        "id": 17749161162,
+        "name": "r72-light-snare",
+        "digest": "sha256:2c0d6ef3971f68116afa88a324cb8f7d4467f6be44a5681401c290f0970afeae",
+        "bytes": 964890
+      },
+      {
+        "id": 17748622013,
+        "name": "r72-light-kick",
+        "digest": "sha256:8eb982ac7f75afd8a42fbe0eb4fe2c952bca9f3f68e898c35c0922da71394bce",
+        "bytes": 962440
+      },
+      {
+        "id": 17748309745,
+        "name": "r72-light-neutral-slot",
+        "digest": "sha256:274848c44b2a6b095d582e08c2a1a0f3601e75e806a77d4c07ab3138cf0492fb",
+        "bytes": 972390
+      },
+      {
+        "id": 17747429113,
+        "name": "r72-light-protected-drop",
+        "digest": "sha256:c8cdf71ec90235f2e247c9e2a608ec5fbaa40c66268280ecaa703258d28320a8",
+        "bytes": 1126887
+      },
+      {
+        "id": 17748861273,
+        "name": "r72-director-mixed",
+        "digest": "sha256:0548c9c0cb5d48c315d791b8b8b9bdd6523147670df39e1b3c1f105038d8f897",
+        "bytes": 73841
+      },
+      {
+        "id": 17747569003,
+        "name": "r72-director-buildup",
+        "digest": "sha256:de2e869e170d92ef4db66a2fa8a17a86c64fae035375a8504dceb87c1233b610",
+        "bytes": 62504
+      }
+    ],
+    "actual": {
+      "r72-light-kick": {
+        "trace": {
+          "allowed": true,
+          "beat": 22.15,
+          "balance": 0.2394,
+          "left": 0.7606,
+          "right": 1.2394,
+          "pan": 4.3098
+        },
+        "count": 11,
+        "brightFraction": 0.3884563543003851
+      },
+      "r72-light-neutral-slot": {
+        "trace": {
+          "allowed": true,
+          "beat": 6.15,
+          "balance": 0,
+          "left": 1,
+          "right": 1,
+          "pan": 0
+        },
+        "count": 11,
+        "brightFraction": 0.3884017971758665
+      },
+      "r72-light-protected-drop": {
+        "trace": {
+          "allowed": false,
+          "beat": 22.15,
+          "balance": 0,
+          "left": 1,
+          "right": 1,
+          "pan": 0
+        },
+        "count": 11,
+        "brightFraction": 0.4570795892169448
+      },
+      "r72-light-reverse": {
+        "trace": {
+          "allowed": true,
+          "beat": 54.15,
+          "balance": -0.2394,
+          "left": 1.2394,
+          "right": 0.7606,
+          "pan": -4.3098
+        },
+        "count": 11,
+        "brightFraction": 0.37630937098844675
+      },
+      "r72-light-snare": {
+        "trace": {
+          "allowed": true,
+          "beat": 22.15,
+          "balance": -0.2985,
+          "left": 1.2985,
+          "right": 0.7015,
+          "pan": -5.3729
+        },
+        "count": 12,
+        "brightFraction": 0.3960622593068036
+      },
+      "r72-director-mixed": {
+        "trace": [
+          {
+            "shot": 13,
+            "beat": 10.594,
+            "duration": 16,
+            "overview": false,
+            "booth": false
+          },
+          {
+            "shot": 6,
+            "beat": 15.9,
+            "duration": 16,
+            "overview": false,
+            "booth": false
+          },
+          {
+            "shot": 8,
+            "beat": 23.9,
+            "duration": 16,
+            "overview": true,
+            "booth": false
+          },
+          {
+            "shot": 17,
+            "beat": 39.9,
+            "duration": 12,
+            "overview": false,
+            "booth": false
+          },
+          {
+            "shot": 12,
+            "beat": 52.9,
+            "duration": 12,
+            "overview": true,
+            "booth": false
+          },
+          {
+            "shot": 10,
+            "beat": 55.9,
+            "duration": 8,
+            "overview": false,
+            "booth": true
+          },
+          {
+            "shot": 5,
+            "beat": 63.9,
+            "duration": 16,
+            "overview": true,
+            "booth": false
+          }
+        ],
+        "completed": [
+          {
+            "shot": 10,
+            "duration": 8,
+            "next": 5,
+            "nextOverview": true
+          }
+        ],
+        "dropCount": 1,
+        "states": [
+          "LOW_ENERGY",
+          "BREAKDOWN",
+          "BUILDUP",
+          "DROP",
+          "HIGH_ENERGY",
+          "GROOVE"
+        ]
+      },
+      "r72-director-buildup": {
+        "trace": [
+          {
+            "shot": 6,
+            "beat": 8.314,
+            "duration": 12,
+            "overview": false,
+            "booth": false
+          },
+          {
+            "shot": 5,
+            "beat": 21.061,
+            "duration": 16,
+            "overview": true,
+            "booth": false
+          },
+          {
+            "shot": 3,
+            "beat": 24.061,
+            "duration": 8,
+            "overview": false,
+            "booth": true
+          },
+          {
+            "shot": 12,
+            "beat": 32.061,
+            "duration": 16,
+            "overview": true,
+            "booth": false
+          },
+          {
+            "shot": 6,
+            "beat": 40.061,
+            "duration": 12,
+            "overview": false,
+            "booth": false
+          },
+          {
+            "shot": 5,
+            "beat": 53.061,
+            "duration": 8,
+            "overview": true,
+            "booth": false
+          },
+          {
+            "shot": 12,
+            "beat": 61.061,
+            "duration": 12,
+            "overview": true,
+            "booth": false
+          },
+          {
+            "shot": 10,
+            "beat": 72.061,
+            "duration": 12,
+            "overview": false,
+            "booth": true
+          }
+        ],
+        "completed": [
+          {
+            "shot": 3,
+            "duration": 8,
+            "next": 12,
+            "nextOverview": true
+          }
+        ],
+        "dropCount": 0,
+        "states": [
+          "LOW_ENERGY",
+          "BUILDUP"
+        ]
+      }
+    },
+    "softwareOnly": true
+  },
+  "deployment": false,
+  "nativeAcceptance": false
+}

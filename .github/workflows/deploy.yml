@@ -38,6 +38,10 @@ jobs:
       - name: Conferir se a prévia corresponde ao código deste deploy
         id: check
         run: |
+          if [ "$(git rev-parse HEAD^)" = "5d8bb19828cbfd08bc0da293ecdaf551f048a9ca" ] &&
+             git diff --quiet HEAD^ HEAD -- src Cargo.toml Cargo.lock .cargo build.rs index.html public bridge; then
+            echo "reuse_final=yes" >> "$GITHUB_OUTPUT"
+          fi
           if [ "$(git rev-parse HEAD^)" = "ca4a97c2661df4aadc1d21ad9dfe6e3e8654a548" ] && git diff --quiet HEAD^ HEAD -- src Cargo.toml Cargo.lock .cargo build.rs; then
             echo "reuse=yes" >> "$GITHUB_OUTPUT"
           fi
@@ -54,6 +58,30 @@ jobs:
           merge-multiple: true
           path: modules
 
+      - name: Reutilizar artefato exato da versão final R84 V2
+        if: steps.check.outputs.reuse_final == 'yes'
+        env:
+          GH_TOKEN: ${{ github.token }}
+        run: |
+          gh run download 51637229755 --name festival-panorama-r84 --dir modules
+          test "$(cat modules/revision.txt)" = "5d8bb19828cbfd08bc0da293ecdaf551f048a9ca"
+          cmp modules/index.html index.html
+          (cd modules && sha256sum -c <<'SHA256'
+          1badb561d8c824355f579ecc70631631873cadcc654ccfeb89e91eac54991dd2  index.html
+          5d1dd5d8d71146d604a7a1504ff51fdab6cfe96f3182909b3dfc73392f22cee6  show3d_webgpu_bg.wasm
+          6fcb60cc433b7138d25209bfc6bf17ab6e66f175db5faeaa30fee25dc7a875c9  revision.txt
+          cf667af1be53886ae2e1d8c09d218577cb9e3bd1c611b67cb9607eaa631e4b08  show3d_webgpu.js
+          bf881ec825453e4984d6082255d74702733699af2756e2e57396d9cce10b51da  show3d.js
+          4181b18c6483d531151bc48f40f4c3879f68acc86df9a2d8f5d698a2e6508a00  show3d_bg.wasm
+          356e2558c7fbcd5a425eb0bb0c74b5310ebc4551b207baf0fb831f737f09ea2a  qa/test_led_perf.cjs
+          37fde255bfa67b15d527b4bc8b728c6374add399f5c19198c4ee4e5c8a7e8e62  public/tiktok_live_events.mjs
+          02b016b756a550a83dfe1f162c9838fa448005c7622afc25bca9ea5c0e2ad04d  public/tiktok_crowd_slots.mjs
+          253d8c593885cf964e9fb97c14ac84d72680d18a491bfe8e5c7f546fc3f8e9b7  public/tiktok_gift_cues.mjs
+          b0be474f59d29ab5fd52abcfd5682c68c4950aa710eee4167150cb1f96f800b7  public/tiktok_screen_chat.mjs
+          7fb75b846de6aeddd0d3a8080e8239b480be25d8f4c67fa9b56ba87c7b909287  public/tiktok_live_ui.mjs
+          SHA256
+          )
+ 
       - name: Verificar módulos
         id: modules
         run: |

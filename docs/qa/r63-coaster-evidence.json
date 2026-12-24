@@ -1,0 +1,380 @@
+{
+  "baseline": "420be1b4bd21875571e0978997c063923edbd6fe",
+  "experiment": "24059ad2f17bf4d9c27bf6e4716f66fc7bfae500",
+  "build_run": 51410662650,
+  "build_artifact": 17697036150,
+  "build_sha256": "2b4790abdd89b8351df4243466410daead0d7f2f43ab23cd9c35386990935f39",
+  "visual_run": 51416314246,
+  "visual_artifacts": {
+    "loop": {
+      "id": 17699155725,
+      "sha256": "74bab6eeb23c1bb32502e4817dfbac39a9a16cc705937f5620356fc7d0f739b4"
+    },
+    "aerial": {
+      "id": 17698966146,
+      "sha256": "76849cc94e8ba33d4f0f94ca80d2849c6c13cd78e6bedfc5cf8da30a51e90d6d"
+    },
+    "quiet": {
+      "id": 17698301351,
+      "sha256": "452d0c6e79d0a12e1e9a60dab88d364135cfb352c1f44b0aa3197b21edc7b38f"
+    },
+    "close": {
+      "id": 17697762640,
+      "sha256": "80d32c456d77fffd00c21e8a42c52407669f4713c34e6f78965ce3c738c3bde5"
+    },
+    "wide": {
+      "id": 17696638532,
+      "sha256": "9f415b06cd64d4978e109d4391331886f9bc8d0da7b7b8a58e3b963f48a92a35"
+    }
+  },
+  "cases": {
+    "loop": {
+      "baseline": {
+        "program": 11,
+        "hud": {
+          "backend": "webgl2",
+          "state": "HIGH_ENERGY",
+          "playing": true,
+          "energy": 67,
+          "camera": "Big Room · câmera manual: aérea ampla",
+          "matureHud": 3,
+          "canvas": [
+            960,
+            540
+          ],
+          "qa": "1,state=high,cam=5,beat=100.15,parkview=coaster,park=loop,program=11",
+          "noAftermovie": true,
+          "tiktok": true
+        },
+        "bright_fraction": 0.18538189987163028,
+        "quantized_colors": 806,
+        "status": "rendered",
+        "software_only": true,
+        "beat": 100.15,
+        "mature_updates": 3,
+        "wristbands": "on",
+        "preset": null,
+        "wristband_logs": [
+          "%cINFO%c src/crowd.rs:845%c Audience wristbands by sector: [31, 46, 64, 64, 53, 62, 24, 27] color: whitesmoke; background: #444 color: gray; font-style: italic color: inherit"
+        ]
+      },
+      "candidate": {
+        "program": 11,
+        "hud": {
+          "backend": "webgl2",
+          "state": "HIGH_ENERGY",
+          "playing": true,
+          "energy": 67,
+          "camera": "Big Room · câmera manual: aérea ampla",
+          "matureHud": 3,
+          "canvas": [
+            960,
+            540
+          ],
+          "qa": "1,state=high,cam=5,beat=100.15,parkview=coaster,park=loop,program=11",
+          "noAftermovie": true,
+          "tiktok": true
+        },
+        "bright_fraction": 0.19687740693196407,
+        "quantized_colors": 842,
+        "status": "rendered",
+        "software_only": true,
+        "beat": 100.15,
+        "mature_updates": 3,
+        "wristbands": "on",
+        "preset": null,
+        "wristband_logs": [
+          "%cINFO%c src/crowd.rs:845%c Audience wristbands by sector: [31, 46, 64, 64, 53, 62, 24, 27] color: whitesmoke; background: #444 color: gray; font-style: italic color: inherit"
+        ]
+      }
+    },
+    "aerial": {
+      "baseline": {
+        "program": 11,
+        "hud": {
+          "backend": "webgl2",
+          "state": "HIGH_ENERGY",
+          "playing": true,
+          "energy": 67,
+          "camera": "Big Room · câmera manual: aéreo contemplativo",
+          "matureHud": 3,
+          "canvas": [
+            960,
+            540
+          ],
+          "qa": "1,state=high,cam=11,beat=100.15,program=11",
+          "noAftermovie": true,
+          "tiktok": true
+        },
+        "bright_fraction": 0.25301026957637995,
+        "quantized_colors": 1058,
+        "status": "rendered",
+        "software_only": true,
+        "beat": 100.15,
+        "mature_updates": 3,
+        "wristbands": "on",
+        "preset": null,
+        "wristband_logs": [
+          "%cINFO%c src/crowd.rs:845%c Audience wristbands by sector: [31, 46, 64, 64, 53, 62, 24, 27] color: whitesmoke; background: #444 color: gray; font-style: italic color: inherit"
+        ]
+      },
+      "candidate": {
+        "program": 11,
+        "hud": {
+          "backend": "webgl2",
+          "state": "HIGH_ENERGY",
+          "playing": true,
+          "energy": 67,
+          "camera": "Big Room · câmera manual: aéreo contemplativo",
+          "matureHud": 3,
+          "canvas": [
+            960,
+            540
+          ],
+          "qa": "1,state=high,cam=11,beat=100.15,program=11",
+          "noAftermovie": true,
+          "tiktok": true
+        },
+        "bright_fraction": 0.2532413350449294,
+        "quantized_colors": 1065,
+        "status": "rendered",
+        "software_only": true,
+        "beat": 100.15,
+        "mature_updates": 3,
+        "wristbands": "on",
+        "preset": null,
+        "wristband_logs": [
+          "%cINFO%c src/crowd.rs:845%c Audience wristbands by sector: [31, 46, 64, 64, 53, 62, 24, 27] color: whitesmoke; background: #444 color: gray; font-style: italic color: inherit"
+        ]
+      }
+    },
+    "quiet": {
+      "baseline": {
+        "program": 11,
+        "hud": {
+          "backend": "webgl2",
+          "state": "BREAKDOWN",
+          "playing": true,
+          "energy": 23,
+          "camera": "Big Room · câmera manual: aérea ampla",
+          "matureHud": 3,
+          "canvas": [
+            960,
+            540
+          ],
+          "qa": "1,state=breakdown,cam=5,beat=100.15,parkview=coaster,program=11",
+          "noAftermovie": true,
+          "tiktok": true
+        },
+        "bright_fraction": 0.18052310654685494,
+        "quantized_colors": 708,
+        "status": "rendered",
+        "software_only": true,
+        "beat": 100.15,
+        "mature_updates": 3,
+        "wristbands": "on",
+        "preset": null,
+        "wristband_logs": [
+          "%cINFO%c src/crowd.rs:845%c Audience wristbands by sector: [31, 46, 64, 64, 53, 62, 24, 27] color: whitesmoke; background: #444 color: gray; font-style: italic color: inherit"
+        ]
+      },
+      "candidate": {
+        "program": 11,
+        "hud": {
+          "backend": "webgl2",
+          "state": "BREAKDOWN",
+          "playing": true,
+          "energy": 23,
+          "camera": "Big Room · câmera manual: aérea ampla",
+          "matureHud": 3,
+          "canvas": [
+            960,
+            540
+          ],
+          "qa": "1,state=breakdown,cam=5,beat=100.15,parkview=coaster,program=11",
+          "noAftermovie": true,
+          "tiktok": true
+        },
+        "bright_fraction": 0.19302310654685495,
+        "quantized_colors": 744,
+        "status": "rendered",
+        "software_only": true,
+        "beat": 100.15,
+        "mature_updates": 3,
+        "wristbands": "on",
+        "preset": null,
+        "wristband_logs": [
+          "%cINFO%c src/crowd.rs:845%c Audience wristbands by sector: [31, 46, 64, 64, 53, 62, 24, 27] color: whitesmoke; background: #444 color: gray; font-style: italic color: inherit"
+        ]
+      }
+    },
+    "close": {
+      "baseline": {
+        "program": 11,
+        "hud": {
+          "backend": "webgl2",
+          "state": "HIGH_ENERGY",
+          "playing": true,
+          "energy": 67,
+          "camera": "Big Room · câmera manual: aérea ampla",
+          "matureHud": 3,
+          "canvas": [
+            960,
+            540
+          ],
+          "qa": "1,state=high,cam=5,beat=100.15,parkview=coaster,program=11",
+          "noAftermovie": true,
+          "tiktok": true
+        },
+        "bright_fraction": 0.18434531450577663,
+        "quantized_colors": 814,
+        "status": "rendered",
+        "software_only": true,
+        "beat": 100.15,
+        "mature_updates": 3,
+        "wristbands": "on",
+        "preset": null,
+        "wristband_logs": [
+          "%cINFO%c src/crowd.rs:845%c Audience wristbands by sector: [31, 46, 64, 64, 53, 62, 24, 27] color: whitesmoke; background: #444 color: gray; font-style: italic color: inherit"
+        ]
+      },
+      "candidate": {
+        "program": 11,
+        "hud": {
+          "backend": "webgl2",
+          "state": "HIGH_ENERGY",
+          "playing": true,
+          "energy": 67,
+          "camera": "Big Room · câmera manual: aérea ampla",
+          "matureHud": 3,
+          "canvas": [
+            960,
+            540
+          ],
+          "qa": "1,state=high,cam=5,beat=100.15,parkview=coaster,program=11",
+          "noAftermovie": true,
+          "tiktok": true
+        },
+        "bright_fraction": 0.19719833119383826,
+        "quantized_colors": 832,
+        "status": "rendered",
+        "software_only": true,
+        "beat": 100.15,
+        "mature_updates": 3,
+        "wristbands": "on",
+        "preset": null,
+        "wristband_logs": [
+          "%cINFO%c src/crowd.rs:845%c Audience wristbands by sector: [31, 46, 64, 64, 53, 62, 24, 27] color: whitesmoke; background: #444 color: gray; font-style: italic color: inherit"
+        ]
+      }
+    },
+    "wide": {
+      "baseline": {
+        "program": 11,
+        "hud": {
+          "backend": "webgl2",
+          "state": "HIGH_ENERGY",
+          "playing": true,
+          "energy": 67,
+          "camera": "Big Room · câmera manual: frontal aberto",
+          "matureHud": 3,
+          "canvas": [
+            960,
+            540
+          ],
+          "qa": "1,state=high,cam=12,beat=100.15,program=11",
+          "noAftermovie": true,
+          "tiktok": true
+        },
+        "bright_fraction": 0.23565468549422336,
+        "quantized_colors": 914,
+        "status": "rendered",
+        "software_only": true,
+        "beat": 100.15,
+        "mature_updates": 3,
+        "wristbands": "on",
+        "preset": null,
+        "wristband_logs": [
+          "%cINFO%c src/crowd.rs:845%c Audience wristbands by sector: [31, 46, 64, 64, 53, 62, 24, 27] color: whitesmoke; background: #444 color: gray; font-style: italic color: inherit"
+        ]
+      },
+      "candidate": {
+        "program": 11,
+        "hud": {
+          "backend": "webgl2",
+          "state": "HIGH_ENERGY",
+          "playing": true,
+          "energy": 67,
+          "camera": "Big Room · câmera manual: frontal aberto",
+          "matureHud": 3,
+          "canvas": [
+            960,
+            540
+          ],
+          "qa": "1,state=high,cam=12,beat=100.15,program=11",
+          "noAftermovie": true,
+          "tiktok": true
+        },
+        "bright_fraction": 0.23573491655969192,
+        "quantized_colors": 917,
+        "status": "rendered",
+        "software_only": true,
+        "beat": 100.15,
+        "mature_updates": 3,
+        "wristbands": "on",
+        "preset": null,
+        "wristband_logs": [
+          "%cINFO%c src/crowd.rs:845%c Audience wristbands by sector: [31, 46, 64, 64, 53, 62, 24, 27] color: whitesmoke; background: #444 color: gray; font-style: italic color: inherit"
+        ]
+      }
+    }
+  },
+  "cyan_signature": {
+    "predicate": "G>=100 B>=120 G-R>=25 B-R>=35; RGB 8-bit screenshot, not measured luminance",
+    "track_roi": [
+      450,
+      145,
+      526,
+      286
+    ],
+    "station_roi": [
+      330,
+      280,
+      535,
+      412
+    ],
+    "track_pixels": 10716,
+    "station_pixels": 27060,
+    "close": {
+      "track": [
+        12,
+        445
+      ],
+      "station": [
+        330,
+        1198
+      ]
+    },
+    "loop": {
+      "track": [
+        12,
+        445
+      ],
+      "station": [
+        288,
+        887
+      ]
+    },
+    "quiet": {
+      "track": [
+        12,
+        445
+      ],
+      "station": [
+        323,
+        1199
+      ]
+    }
+  },
+  "limitations": "Software Chromium WebGL2 960x540, fixed synthetic beat. Occluded parts and full ride travel not inspected; not RTX FPS or live VirtualDJ. No deployment."
+}

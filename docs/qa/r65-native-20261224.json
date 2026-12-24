@@ -1,0 +1,48 @@
+{
+  "schema": 1,
+  "revision": "5a5961fefa5b8d0f34d13d2855ce5a8d0e4abcae",
+  "hardware": "RTX 5060, WebGPU Blackwell, non-fallback, 1920x1080, MSAA, full crowd",
+  "replay": {
+    "duration_ms": 30000.4,
+    "frames": 1800,
+    "fps": 59.9992,
+    "p95_ms": 16.8,
+    "p99_ms": 16.8,
+    "over50": 0,
+    "hud": 508,
+    "engine_fps": 59.155,
+    "engine_p95_ms": 18.3,
+    "visible": true,
+    "watchdog": false,
+    "scope": "local prior real-derived control replay, not live music"
+  },
+  "legacyBridge": {
+    "version": "0.16.0",
+    "hud": 118,
+    "pcm": 118,
+    "fps": 57.9992,
+    "p95_ms": 16.8,
+    "p99_ms": 33.4,
+    "engine_fps": 39.588,
+    "engine_p95_ms": 23,
+    "gate": "incomplete"
+  },
+  "newBridge": {
+    "version": "0.17.1",
+    "seconds": 30.02,
+    "packets": 883,
+    "pcm": 883,
+    "packet_gap_p95_ms": 47,
+    "pcm_age_p95_ms": 31,
+    "micro": [
+      55,
+      43,
+      51
+    ],
+    "controls": "valid steady, no gesture changes observed",
+    "control_age_p95_ms": 575.3,
+    "invalid_fields": 0,
+    "renderer": "inconclusive due hidden/focus transitions; 51 real HUD, 49 audio/control valid"
+  },
+  "limits": "No raw PCM, titles, audio or per-event local telemetry; final integrated R84 V2 native real-time FPS not measured."
+}

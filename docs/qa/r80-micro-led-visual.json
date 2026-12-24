@@ -1,0 +1,32 @@
+{
+  "round": 80,
+  "run": 51592459375,
+  "qaRevision": "61bc9018c1070b72a832fa61e6ddcd68ae705e3f",
+  "artifacts": [
+    {
+      "id": 17771446723,
+      "name": "r80-micro-visual-r78-wide",
+      "digest": "sha256:be074d5758367240ad4de03d6766918457739c2d7a1cd307f89e4c9f22a5c672",
+      "size_in_bytes": 840098
+    },
+    {
+      "id": 17771347813,
+      "name": "r80-micro-visual-r78-front",
+      "digest": "sha256:e30f1e5921994f0f981871ba555b3e4d8981fd232d572714e321008e5db8eaad",
+      "size_in_bytes": 1019452
+    },
+    {
+      "id": 17770538036,
+      "name": "r80-micro-visual-r80-front",
+      "digest": "sha256:9c1be6b6d39a0d3d1a3743caebada6bde6e927685e9e221ab0fae2813fc58dcd",
+      "size_in_bytes": 1022314
+    },
+    {
+      "id": 17769793655,
+      "name": "r80-micro-visual-r80-wide",
+      "digest": "sha256:3a661ce194d91c99dda3fe500c6c8b8b779e5a4896a47bb27aaf8e5d079170b1",
+      "size_in_bytes": 840940
+    }
+  ],
+  "verdict": "All four exact-build/camera jobs passed 5 phases, four live and expired false, zero drops. Side rails subtly more defined at frontal view, wide difference very small; center crystal intact. No real-time latency, native RTX or claim of major effect."
+}
