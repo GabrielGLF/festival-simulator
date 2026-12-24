@@ -3078,3 +3078,11 @@ comparará R78/R80 em quatro jobs, câmeras 0/12 e telão holográfico
 médio rápido, agudo rápido/lento, áudio expirado. Sem força de
 estado musical, sem claim de latency/FPS. Evidência parcial
 `docs/qa/r80-micro-led-grid.json`. Nenhum deploy.
+
+A execução visual 51587825711 falhou nos quatro jobs antes de abrir
+Chromium: faltava registrar o modo micro-led-visual na lista de
+modos permitidos do próprio harness. Manifestos 12/12 aprovados.
+Corrigido somente o harness, sem relaxar os critérios nem alterar
+qualquer build. Revisão QA `61bc9018c1070b72a832fa61e6ddcd68ae705e3f`,
+nova CI 51592459375. A aprovação do grid permanece válida; a aceitação
+visual no palco continua pendente.
