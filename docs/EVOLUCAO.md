@@ -2881,3 +2881,21 @@ metadados de faixas ou credenciais. Não instala ou executa Bridge por
 conta própria. O aceite R65 continua primeiro; o da R72 é separado e
 opcional, sem substituir o build prioritário. Faltam a janela de
 primeiro plano e o aceite real do VirtualDJ/RTX. Sem deploy.
+
+## Rodada 74 — 24/12/2026, 05h45 BRT — estabilidade integrada em ciclos consecutivos
+
+**Status:** comparação de estabilidade funcional em andamento, sem alterar a candidata prioritária.
+Para não acumular efeitos visuais antes da validação em hardware,
+comparar o build R65 prioritário com a prévia R72 completa na rota
+normal do festival, com três ciclos de estados musicais (groove,
+buildup com previsão não confirmada, drop real, high energy e breakdown).
+Cada build deve passar as 15 fases com três impactos distintos, zero
+falsos e duplicados. O relógio de teste avança apenas ao consumir o
+pacote pelo WASM, como R58; a coleta de memória JavaScript/DOM e duas
+GC explícitas por amostra reutilizam a R59. WebGL2 software 640×360,
+sem modo QA de simplificação de cena: não é benchmark de FPS, memória
+GPU ou latência real. O manifesto dos builds exatos deriva do pacote
+R73, 12 arquivos por build. QA isolado `d397f2c3860280fcd24afd30c121fd71bf8afa96`,
+CI 51548365443 com R65 e R72 em jobs independentes; nenhuma mudança
+runtime, nenhuma publicação. Se a memória pós-coleta variar, comparar
+as duas amostras e investigar sem concluir vazamento prematuramente.
