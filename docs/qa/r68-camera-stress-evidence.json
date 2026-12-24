@@ -1,0 +1,258 @@
+{
+  "round": 68,
+  "revision": "5a5961fefa5b8d0f34d13d2855ce5a8d0e4abcae",
+  "qa_revision": "02016394899b70dc2ced720fce09093f35d145f2",
+  "run": 51485471313,
+  "software": true,
+  "viewport": [
+    480,
+    270
+  ],
+  "clock": "accelerated fixture; durations measured on real director clock",
+  "artifacts": [
+    {
+      "id": 17728285291,
+      "name": "r68-director-buildup",
+      "sha256": "sha256:1a6bf5f3d85f17a7f53049a6eb4e8ba583b5f72b870e8a70fa96e262ea6eb6b8"
+    },
+    {
+      "id": 17726552994,
+      "name": "r68-director-mixed",
+      "sha256": "sha256:cf487e6660cfefe78b50f651e491352d01af328504594da8565fd354a53a52d5"
+    }
+  ],
+  "scenarios": [
+    {
+      "scenario": "buildup",
+      "timeline": [
+        {
+          "name": "frontal monumental",
+          "beat": 4,
+          "state": "LOW_ENERGY"
+        },
+        {
+          "name": "pista baixa",
+          "beat": 16.75,
+          "state": "BUILDUP"
+        },
+        {
+          "name": "aérea ampla",
+          "beat": 36.25,
+          "state": "BUILDUP"
+        },
+        {
+          "name": "close da cabine",
+          "beat": 40.75,
+          "state": "BUILDUP"
+        },
+        {
+          "name": "frontal aberto",
+          "beat": 52.75,
+          "state": "BUILDUP"
+        },
+        {
+          "name": "pista baixa",
+          "beat": 64.75,
+          "state": "BUILDUP"
+        },
+        {
+          "name": "aérea ampla",
+          "beat": 84.25,
+          "state": "BUILDUP"
+        },
+        {
+          "name": "frontal aberto",
+          "beat": 96.25,
+          "state": "BUILDUP"
+        }
+      ],
+      "traces": [
+        {
+          "shot": 6,
+          "beat": 8.365,
+          "duration": 12,
+          "overview": false,
+          "booth": false
+        },
+        {
+          "shot": 5,
+          "beat": 21.365,
+          "duration": 16,
+          "overview": true,
+          "booth": false
+        },
+        {
+          "shot": 3,
+          "beat": 24.365,
+          "duration": 8,
+          "overview": false,
+          "booth": true
+        },
+        {
+          "shot": 12,
+          "beat": 32.365,
+          "duration": 16,
+          "overview": true,
+          "booth": false
+        },
+        {
+          "shot": 6,
+          "beat": 40.365,
+          "duration": 12,
+          "overview": false,
+          "booth": false
+        },
+        {
+          "shot": 5,
+          "beat": 53.365,
+          "duration": 8,
+          "overview": true,
+          "booth": false
+        },
+        {
+          "shot": 12,
+          "beat": 61.365,
+          "duration": 12,
+          "overview": true,
+          "booth": false
+        },
+        {
+          "shot": 10,
+          "beat": 72.365,
+          "duration": 12,
+          "overview": false,
+          "booth": true
+        }
+      ],
+      "completed": [
+        {
+          "shot": 3,
+          "duration": 8.000000000000004,
+          "next": 12,
+          "nextOverview": true
+        }
+      ],
+      "states": [
+        "LOW_ENERGY",
+        "BUILDUP"
+      ],
+      "dropCount": 0,
+      "ms": 390918
+    },
+    {
+      "scenario": "mixed",
+      "timeline": [
+        {
+          "name": "frontal monumental",
+          "beat": 4,
+          "state": "LOW_ENERGY"
+        },
+        {
+          "name": "lateral dos drones",
+          "beat": 20.5,
+          "state": "BUILDUP"
+        },
+        {
+          "name": "pista baixa",
+          "beat": 32.5,
+          "state": "BUILDUP"
+        },
+        {
+          "name": "crane de revelação",
+          "beat": 41.5,
+          "state": "BUILDUP"
+        },
+        {
+          "name": "hero referencia",
+          "beat": 64.75,
+          "state": "HIGH_ENERGY"
+        },
+        {
+          "name": "frontal aberto",
+          "beat": 84.25,
+          "state": "GROOVE"
+        },
+        {
+          "name": "cabine ombro",
+          "beat": 88.75,
+          "state": "GROOVE"
+        },
+        {
+          "name": "aérea ampla",
+          "beat": 100.75,
+          "state": "GROOVE"
+        }
+      ],
+      "traces": [
+        {
+          "shot": 13,
+          "beat": 10.867,
+          "duration": 16,
+          "overview": false,
+          "booth": false
+        },
+        {
+          "shot": 6,
+          "beat": 18.867,
+          "duration": 16,
+          "overview": false,
+          "booth": false
+        },
+        {
+          "shot": 8,
+          "beat": 24.867,
+          "duration": 16,
+          "overview": true,
+          "booth": false
+        },
+        {
+          "shot": 17,
+          "beat": 40.367,
+          "duration": 12,
+          "overview": false,
+          "booth": false
+        },
+        {
+          "shot": 12,
+          "beat": 53.367,
+          "duration": 12,
+          "overview": true,
+          "booth": false
+        },
+        {
+          "shot": 10,
+          "beat": 56.367,
+          "duration": 8,
+          "overview": false,
+          "booth": true
+        },
+        {
+          "shot": 5,
+          "beat": 64.367,
+          "duration": 16,
+          "overview": true,
+          "booth": false
+        }
+      ],
+      "completed": [
+        {
+          "shot": 10,
+          "duration": 8.000000000000007,
+          "next": 5,
+          "nextOverview": true
+        }
+      ],
+      "states": [
+        "LOW_ENERGY",
+        "BREAKDOWN",
+        "BUILDUP",
+        "DROP",
+        "HIGH_ENERGY",
+        "GROOVE"
+      ],
+      "dropCount": 1,
+      "ms": 332973
+    }
+  ],
+  "limits": "buildup second insert incomplete; no RTX/FPS/live VirtualDJ acceptance or deployment"
+}

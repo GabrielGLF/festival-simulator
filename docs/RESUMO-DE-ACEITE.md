@@ -1,6 +1,6 @@
 # Festival Simulator — resumo da evolução e aceite
 
-**Atualizado:** 23/12/2026, 22h47 (Brasília).
+**Atualizado:** 23/12/2026, 23h15 (Brasília).
 
 Este resumo separa o que já está no site do que está preparado para
 ser testado. O [diário técnico](EVOLUCAO.md) contém todas as mudanças,
@@ -104,6 +104,10 @@ festival, closes automáticos limitados e intervalo de 48
 batidas. QA do WASM confirmou dois closes de oito batidas,
 separados por 53 batidas, ambos seguidos de visão geral.
 Compilada e verificada, ainda sem aceite RTX da revisão nova.
+Rodada 68 também passou em dois cenários de estresse do mesmo WASM:
+buildup prolongado e sequência musical mista; dois closes completos
+ambos com oito batidas e retorno amplo, nenhum drop falso no buildup
+e exatamente um impacto confirmado na sequência mista.
 
 ## Aceite objetivo antes da publicação
 
@@ -206,4 +210,4 @@ auditoria ou validação; não acrescenta recurso visual.
 | 65 | diretor favorece palco e plateia, limita closes do DJ | QA funcional aprovado; RTX pendente, não publicado |
 | 66 | aviso WebGPU desaparece após recuperação e volta a vigiar | Experimento QA de navegador aprovado; não publicado |
 | 67 | chafarizes curvos e coroa com resposta à energia musical | V3 aprovada em QA visual; experimento sem deploy |
-| 68 | estresse do diretor com buildup e mudança de estado musical | QA independente em andamento; sem deploy |
+| 68 | estresse do diretor com buildup e mudança de estado musical | QA funcional 2/2 aprovado, RTX pendente; sem deploy |

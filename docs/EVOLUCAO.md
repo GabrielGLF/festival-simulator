@@ -2675,7 +2675,7 @@ Sem medição RTX ou publicação.
 
 ## Rodada 68 — 23/12/2026, 22h47 BRT — estresse de câmera em mudanças musicais
 
-**Status:** QA independente em andamento, sem alteração da candidata R65.
+**Status:** QA independente aprovado, sem alteração da candidata R65.
 O pedido de Gabriel para que a câmera mostre o festival, em vez de
 permanecer na cabine, exige testar além do groove constante da rodada 65.
 Duas cenas sintéticas alimentam o WASM exato: buildup prolongado com
@@ -2687,8 +2687,17 @@ Também verifica nenhuma confirmação falsa no primeiro caso e uma única
 confirmação na sequência mista. Captura trace real do diretor e HUD, a
 480×270 em WebGL2 software, relógio funcional acelerado; não é medição
 RTX nem áudio real, e nenhum material musical protegido é necessário.
-Verificação local `node --check` e seis casos do gate passaram. O teste
-do renderer foi iniciado; resultados ainda pendentes. Arquivos
+Verificação local `node --check` e seis casos do gate passaram. CI
+51485471313: dois testes reais em Chromium software aprovados. No buildup,
+oito cortes, quatro gerais, close completo de oito batidas retornou ao
+plano 12 (frontal aberto); outro close começou 48 batidas após o primeiro,
+mas não completou antes do fim da amostra. Nenhum drop falso. Na sequência
+mista, sete cortes registrados, três gerais, o close de oito batidas
+retornou ao plano 5 (aérea ampla), e exatamente um impacto confirmado.
+Todos os cinco estados musicais foram vistos. O relógio de fixture e o
+do diretor não são diretamente intercambiáveis; as durações usam o trace
+real do diretor. As duas capturas e JSON foram verificados pelos SHA256
+dos artefatos. Evidência: `docs/qa/r68-camera-stress-evidence.json`. Arquivos
 `tools/test_camera_stress_r68.cjs` e workflow de QA. Candidata testada
 `5a5961fefa5b8d0f34d13d2855ce5a8d0e4abcae`, revisão QA
 `02016394899b70dc2ced720fce09093f35d145f2`.
