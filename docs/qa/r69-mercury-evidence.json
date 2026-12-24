@@ -1,0 +1,47 @@
+{
+  "round": 69,
+  "buildV1": "cc000cbde508c3d5414c3847c8b12c8aa01e6fab",
+  "qaV1": "30d90676404d02bfe0238359472d5339a886cd10",
+  "ciV1": 51494141962,
+  "legacyByteIdentical": 32,
+  "newImageSha256": "9f7fe83351a50da759d63a7357fe998cf45835c947aa48a9976b249c5dcb2061",
+  "artifacts": [
+    {
+      "name": "r69-scene-front-alt",
+      "id": 17731041251,
+      "digest": "sha256:c9f3875a74849e6ad54377a54a316d842900196c51a5e302f5e1d692b0b9fbbe",
+      "size": 449182
+    },
+    {
+      "name": "r69-scene-aerial",
+      "id": 17730582474,
+      "digest": "sha256:b0f21452fe6dcfe73cbeae0de9918fc158e516d656ad5ad498925d284d80c92a",
+      "size": 400908
+    },
+    {
+      "name": "r69-painter-comparison",
+      "id": 17730188282,
+      "digest": "sha256:de40b043a82ea151dc499318b5028df04120b10cd2f9bbe27a7b71899178b5a5",
+      "size": 37910
+    },
+    {
+      "name": "r69-scene-side",
+      "id": 17730088422,
+      "digest": "sha256:0cde3b6b5820cca54b3b7293375cbde287dc29f46c6f77de33bfa1c09f16922b",
+      "size": 566965
+    },
+    {
+      "name": "r69-scene-front",
+      "id": 17729898004,
+      "digest": "sha256:ce8e8178800d2648c98e676ee0e22ac8057643bc83b7d79902a8266c1583e028",
+      "size": 959232
+    }
+  ],
+  "decision": "V1 software captures show readable centered silhouette but overly white, flattened wing faces. V2 introduces dark blue recessed folds and narrow bevel highlights. No native FPS claim.",
+  "v2": {
+    "revision": "506087b0f5a64a5e0b6226d98b582c2c85099533",
+    "tree": "c0a7c8d76fe7a4ea6022d25ddeea18d3e907931a",
+    "ci": 51498717804,
+    "status": "building"
+  }
+}

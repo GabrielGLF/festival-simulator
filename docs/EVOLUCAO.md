@@ -2704,7 +2704,7 @@ dos artefatos. Evidência: `docs/qa/r68-camera-stress-evidence.json`. Arquivos
 
 ## Rodada 69 — 23/12/2026, 23h17 BRT — Asas de Mercúrio no telão
 
-**Status:** visual experimental compilado, em revisão artística; separado da candidata R65.
+**Status:** V1 renderizada e revisada; V2 em compilação para melhorar a profundidade metálica, separada da candidata R65.
 Baseado na R60 aprovada (32 temas), acrescenta o programa 32,
 33º no total. Referências: [Anyma Sphere, Oscar Gonzalez Diez](https://oscargonzalezdiez.com/project/anymasphere)
 e [Alok Alive, André Mattos](https://ma77os.com/project/alok-alive), pela
@@ -2730,6 +2730,15 @@ WebGPU. Painter + expansão de LED 0,345 ms/quadro no programa 32,
 média dos ciclos 0,292 ms/quadro (CPU do CI, não benchmark nativo).
 Artefato 17729896285, SHA256
 `7f6ad8f40e308b92b4d16c6f303bfaa1b8963d7f1f4b3a4f386b4ccbc45bf159`.
-QA de comparação dos 32 temas anteriores e cinco capturas reais do
-palco foi iniciada na CI 51494141962. Faltam resultados, revisão visual,
-validação nativa e eventual integração. Nenhuma publicação.
+QA 51494141962: 5/5 tarefas aprovadas, 32 PPMs anteriores idênticos
+byte a byte e cinco capturas reais no Chromium software (frontal, outra
+fase, lateral, aérea e controle). A silhueta simétrica ficou legível em
+todas as câmeras, mas a luz do painel transformou as lâminas metálicas
+em uma massa prateada quase branca, sem profundidade. V1 não aceita
+artisticamente. V2 usa reentrâncias azul-escuras em cada lâmina, bevel
+mais restrito, reflexos ciano e dourado menos intensos e gemas facetadas
+com contraste; preserva a silhueta, animação e o restante do show.
+Revisão V2 `506087b0f5a64a5e0b6226d98b582c2c85099533`, CI
+51498717804 em andamento. Evidência V1 em `docs/qa/r69-mercury-evidence.json`.
+Faltam nova revisão visual, validação nativa e eventual integração.
+Nenhuma publicação.
