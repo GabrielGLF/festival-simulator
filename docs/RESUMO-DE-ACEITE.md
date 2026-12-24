@@ -216,4 +216,5 @@ auditoria ou validação; não acrescenta recurso visual.
 | 71 | prévia conjunta do entorno: roda ORBIT, trilho com rastro e fontes | QA visual integrado 6/6 aprovado; sem deploy |
 | 72 | diálogo musical dos moving heads integrado sem alterar a câmera | QA integrado 7/7 aprovado; direção preservada; sem deploy |
 | 73 | pacote consolidado de aceite R65/R72 e baseline | Verificado; aguarda teste nativo; sem deploy |
-| 74 | comparar estabilidade funcional da R65 e da prévia completa R72 | Teste prolongado em andamento; sem deploy |
+| 74 | comparar estabilidade funcional da R65 e da prévia completa R72 | QA funcional 2/2 aprovado; diagnóstico extra de memória R75; sem deploy |
+| 75 | ampliar comparação para seis ciclos e amostras pós-GC estabilizadas | Diagnóstico em andamento; sem deploy |

@@ -2884,7 +2884,7 @@ primeiro plano e o aceite real do VirtualDJ/RTX. Sem deploy.
 
 ## Rodada 74 — 24/12/2026, 05h45 BRT — estabilidade integrada em ciclos consecutivos
 
-**Status:** comparação de estabilidade funcional em andamento, sem alterar a candidata prioritária.
+**Status:** comparação funcional 2/2 aprovada, diagnóstico adicional de memória em andamento na R75.
 Para não acumular efeitos visuais antes da validação em hardware,
 comparar o build R65 prioritário com a prévia R72 completa na rota
 normal do festival, com três ciclos de estados musicais (groove,
@@ -2896,6 +2896,27 @@ GC explícitas por amostra reutilizam a R59. WebGL2 software 640×360,
 sem modo QA de simplificação de cena: não é benchmark de FPS, memória
 GPU ou latência real. O manifesto dos builds exatos deriva do pacote
 R73, 12 arquivos por build. QA isolado `d397f2c3860280fcd24afd30c121fd71bf8afa96`,
-CI 51548365443 com R65 e R72 em jobs independentes; nenhuma mudança
-runtime, nenhuma publicação. Se a memória pós-coleta variar, comparar
-as duas amostras e investigar sem concluir vazamento prematuramente.
+CI 51548365443: ambos builds aprovados, cada um com 15 fases/3
+impactos únicos e zero falsos ou duplicados. No pós-GC, nó DOM
+permanece em 318 nos quatro pontos de ambos. A heap JS da R65
+foi 5.527.596→5.651.636 bytes; R72 5.530.372→5.656.680 bytes.
+Listeners R65 87/87/87/87 e R72 87/87/87/92. Heap do embedder na
+última amostra R72 916.088 bytes contra 691.968 R65. A diferença
+isolada de cinco listeners e heap do embedder não demonstra vazamento;
+a R75 amplia a observação para seis ciclos e três amostras estabilizadas.
+Artefatos e dados em `docs/qa/r74-comparative-soak.json`.
+Sem alteração runtime, sem publicação.
+
+## Rodada 75 — 24/12/2026, 06h15 BRT — ampliar diagnóstico pós-GC
+
+**Status:** teste experimental iniciado, sem alteração em R65 ou R72.
+A R74 teve ambos os resultados funcionais aprovados, mas o último
+ponto da R72 mostrou cinco listeners além do valor pós-coleta inicial.
+Amostra isolada não permite afirmar vazamento. Repetir nos mesmos dois
+artefatos a comparação em seis ciclos (30 fases, seis impactos únicos)
+e, ao final, três amostras adicionais separadas por nova atualização
+real do HUD no breakdown, duas coletas explícitas por amostra. O
+objetivo é distinguir variação transitória de uma tendência crescente,
+não forçar um resultado aprovado. QA `a0e00efad830174a6950259989523c6adc3a3697`, CI
+51553411784. Mesmo relógio funcional e cena software 640×360, sem
+benchmark de latência, FPS ou memória GPU. Nenhuma publicação.
