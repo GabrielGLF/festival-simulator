@@ -2798,3 +2798,25 @@ as mesmas artes revisadas sem perder enquadramento. Não é FPS RTX.
 Arquivos e SHA256 em `docs/qa/r70-integrated-evidence.json`.
 Evidência de escopo em `docs/qa/R70-INTEGRATED-PREVIEW.md` na prévia.
 Não foi publicado.
+
+## Rodada 71 — 24/12/2026, 03h17 BRT — integrar as atrações do entorno
+
+**Status:** prévia experimental em compilação, R65 permanece prioritária.
+A partir da R70 aprovada em QA, inclui a roda ORBIT R62 V2, trilhos
+e portal ORBITAL R63 mais o rastro champanhe ligado à posição do trem
+R64 V2, e os chafarizes ornamentais R67 V3. As três melhorias já foram
+revisadas isoladamente; é necessário conferir o conjunto. Comparação
+confirmou que ferris.rs, park.rs e park/coaster.rs no R70 eram iguais à
+R51; light.rs no R70 é idêntico ao R65, então o ajuste de vista QA dos
+chafarizes não altera a direção normal. A única sobreposição em park.rs
+foi combinada precisamente: registro do módulo coaster_chase e sistema
+após animate_park, com sistema dos chafarizes preservado. Testes dos
+três modelos adicionados sem remover os testes anteriores. Mantém as
+mesmas atrações e trilho, sem aumentar a quantidade de peças da roda ou
+trilho; seis grupos estáticos do rastro e um lote opaco do espelho
+d'água serão avaliados futuramente na RTX. Sem mudança do palco, áudio,
+resolução ou Aftermovie/Floating Sky.
+Revisão `46bb30d2a804ceadf1703598d66eff7aa550de1e` sobre R70. CI 51525022462
+compila e testa ambos backends. Próximo gate: renderizar vistas gerais,
+roda, trilho e chafarizes no conjunto e validar a posição do rastro.
+Não publicado.
