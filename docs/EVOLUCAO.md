@@ -3166,3 +3166,11 @@ e estado do HUD, iluminação, contador de pacotes e visibilidade
 se houver timeout, sem alterar os critérios de aceite.
 Revisão QA `e10d0aab9f17863048ec459c2c443f8603a59d87`,
 CI 51612510227. Nenhuma alteração no runtime ou publicação.
+
+CI 51612510227 não chegou ao Chromium: o próprio harness exige
+largura mínima de 640 pixels; o valor 480 foi rejeitado após os
+manifestos passarem. Mantido o limite original e restaurada a
+resolução 640×360, com as novas capturas de diagnóstico intactas.
+Revisão QA `f25ad29c0d9cac303351bfe26d64dc55eb217b36`,
+CI 51617547190. Sem alteração de runtime, nenhum aceite adicional
+ou deploy.
