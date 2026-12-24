@@ -231,4 +231,4 @@ auditoria ou validação; não acrescenta recurso visual.
 
 | 83 | checkpoint portátil da prévia R81, suplemento R73 | Verificado e salvo; aguardando hardware; sem deploy |
 
-| 84 | reenquadramento da aérea contemplativa, palco e recinto completos | Implementado em prévia; compilação e QA visual pendentes; sem deploy |
+| 84 | reenquadramento da aérea contemplativa, palco e recinto completos | Build/modelos aprovados; QA visual em andamento; sem deploy |

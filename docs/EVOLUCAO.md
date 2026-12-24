@@ -3205,7 +3205,7 @@ não substitui candidato R65. Nenhuma publicação.
 
 ## Rodada 84 — 24/12/2026, 13h45 BRT — panorâmica do recinto
 
-**Status:** experimento implementado, compilação/QA pendentes.
+**Status:** build e regressões aprovados; QA visual em andamento.
 A câmera contemplativa 11 anterior cortava parte da roda ORBIT,
 a estação do trem e o limite frontal da multidão em 16:9.
 A referência é o panorama de Tomorrowland visto da Home of Amare
@@ -3226,3 +3226,19 @@ Branch `experiment/festival-panorama-r84`, revisão
 `0cb69bfa459b82fdde82d3bb76b60fba8684cd4f`, derivada da R81.
 Só se aprova depois de render real comparativo; desempenho na
 RTX e publicação continuam pendentes. R65 prioritária intacta.
+
+CI 51627671075 concluída com sucesso (modelos, contratos,
+testes JS/SSE e compilação WebGL2/WebGPU). Artefato 17785638688,
+18.614.559 bytes, SHA256
+`3cb5e4c31d93122c09cd6ed548b5f095e1f29962fd5000e3055e04c195cf78fa`.
+ZIP e 12 arquivos verificados. HTML, helper QA e cinco módulos
+TikTok idênticos à R81. Cálculo independente em 202 poses e
+2.020 pontos: limite normalizado máximo 0,737, largura mínima
+do palco 35,07% do quadro. Isso prova enquadramento geométrico,
+não visibilidade de pixels ou desempenho. QA de render real
+em execução: revisão `7a2e728ff253c954a7b80cccdfa2f53f5da5e1c0`,
+CI 51632510522, versões exatas R81/R84 em Chromium WebGL2
+software 960×540, duas cenas na aérea 11 (breakdown/groove)
+e controle frontal 0. Confere estados, nome da tomada, zero
+drops falsos, captura e auditoria de backend. Sem FPS real ou
+música, sem publicação.
