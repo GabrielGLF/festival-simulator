@@ -127,7 +127,7 @@
     "sha": "704dd67f962da05e8ce4f4ee782009eb329d2ab1",
     "tree": "4599cd0b16212e3351230251f8fa0315d95937ca",
     "ci": 51507365801,
-    "status": "build passed; visual review queued",
+    "status": "5/5 visual jobs passed; selected V3 for future integration",
     "artifact": {
       "id": 17736870263,
       "digest": "sha256:a1f636b461c18d15c8536e94388170bc50aa2e57a15f8d8cd29727044f279803",
@@ -136,6 +136,55 @@
     "painterMs": 0.187,
     "cycleMeanMs": 0.167,
     "qaRevision": "6b5b21f7941092a9f3aacc5167a6a3664f2bceaf",
-    "qaRun": 51511553474
+    "qaRun": 51511553474,
+    "legacyByteIdentical": 32,
+    "newImageSha256": "527b343801a178984c16c183ca43ba2404e787f806ea85ff027a378c111d6583",
+    "artifacts": [
+      {
+        "name": "r69-v3-scene-side",
+        "id": 17738380101,
+        "digest": "sha256:633132328fb8fe3b4775e53ad5deed351bf40f61372a048bd914a16dd91a6c11",
+        "size": 563538
+      },
+      {
+        "name": "r69-v3-painter-comparison",
+        "id": 17738187233,
+        "digest": "sha256:c058fc3737ff6ae93fddcbe5d195a213f15bf6759ea614d899cecae3b99d8476",
+        "size": 38332
+      },
+      {
+        "name": "r69-v3-scene-front-alt",
+        "id": 17738140643,
+        "digest": "sha256:803e2b3528f0b98b0ea0d5a28def2e4f51f84e60a6f5e9865be84b478f18b1c2",
+        "size": 450774
+      },
+      {
+        "name": "r69-v3-scene-aerial",
+        "id": 17737576848,
+        "digest": "sha256:faa941f84c11e48396b2a9e7c78932fb6434e2458e9e77e33e60267a1cf470f6",
+        "size": 402099
+      },
+      {
+        "name": "r69-v3-scene-front",
+        "id": 17736419142,
+        "digest": "sha256:6553efd821ed5d6172843a60a078fd3c06aa4d71b175dc0b7e99139ee5d147da",
+        "size": 960888
+      }
+    ],
+    "roi": {
+      "front": {
+        "lit": 3203,
+        "p90": 141.6,
+        "medianChroma": 31,
+        "nearWhite": 20
+      },
+      "aerial": {
+        "lit": 2894,
+        "p90": 136.6,
+        "medianChroma": 33,
+        "nearWhite": 5
+      }
+    },
+    "decision": "More distant visibility than V2 while preserving the colored and recessed facets; avoids V1 washed-out appearance. Software only; pending integration/native acceptance."
   }
 }

@@ -2704,7 +2704,7 @@ dos artefatos. Evidência: `docs/qa/r68-camera-stress-evidence.json`. Arquivos
 
 ## Rodada 69 — 23/12/2026, 23h17 BRT — Asas de Mercúrio no telão
 
-**Status:** V2 revisada em cinco capturas; V3 compilada para equilibrar a leitura nas câmeras amplas. Experimento separado da candidata R65.
+**Status:** V3 aprovada na revisão artística do palco em software; experimento separado da candidata R65.
 Baseado na R60 aprovada (32 temas), acrescenta o programa 32,
 33º no total. Referências: [Anyma Sphere, Oscar Gonzalez Diez](https://oscargonzalezdiez.com/project/anymasphere)
 e [Alok Alive, André Mattos](https://ma77os.com/project/alok-alive), pela
@@ -2754,7 +2754,15 @@ versões, revisão `704dd67f962da05e8ce4f4ee782009eb329d2ab1`; CI 51507365801 ap
 0,187 ms/quadro no novo tema e 0,167 ms/quadro nos ciclos musicais
 (CPU do CI, sujeito a variação, não desempenho RTX). Artefato
 17736870263 SHA256 `a1f636b461c18d15c8536e94388170bc50aa2e57a15f8d8cd29727044f279803`.
-QA visual V3 iniciada na CI 51511553474.
-Evidência V1 e V2 em `docs/qa/r69-mercury-evidence.json`.
-Faltam nova revisão visual, validação nativa e eventual integração.
-Nenhuma publicação.
+QA visual V3 CI 51511553474 aprovada 5/5. Os 32 temas anteriores
+continuam byte a byte idênticos; revisão de quatro enquadramentos
+em três versões, 15 capturas mais comparações do painter. V3 escolhida:
+reflexos ciano/prateados e quentes legíveis sem lavar a escultura.
+Na mesma região frontal, p90 de luminância V1/V2/V3 = 172/126,4/141,6;
+chroma mediano 11/31/31; pixels quase brancos 273/2/20. Na aérea,
+p90 159/124,7/136,6; chroma 14/34/33; quase brancos 83/0/5.
+A V3 melhora leitura distante e mantém relevo, sem custo extra de GPU
+em recursos ou passes. Teste em Chromium software, não FPS RTX.
+Evidência das três versões em `docs/qa/r69-mercury-evidence.json`.
+A revisão artística está concluída. Faltam integração futura e
+validação nativa. Nenhuma publicação.
