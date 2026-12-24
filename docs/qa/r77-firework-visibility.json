@@ -1,0 +1,22 @@
+{
+  "round": 77,
+  "run": 51563541889,
+  "revision": "f1328085d8e3889ae516352797365faf87ee7f39",
+  "qaRevision": "c0854852b18999fd16fd5b795e5452bc80cf3041",
+  "artifacts": [
+    {
+      "id": 17759430248,
+      "name": "r77-fireworks-front",
+      "digest": "sha256:0e4073aed28b941f21e935b3652c8b1c696f3424debbc353a6907ce6efe49464",
+      "size_in_bytes": 1284600
+    },
+    {
+      "id": 17757988068,
+      "name": "r77-fireworks-aerial",
+      "digest": "sha256:c5bfabd22ba3f215db0584dea00eaec8a1c34ca27335d44617053b523a1230fa",
+      "size_in_bytes": 1390593
+    }
+  ],
+  "fixture": "WebGL2 software 960x540 forced age; cameras 12,5",
+  "verdict": "Comet clear at both later phases, willow and cascade falling tails visible. Peony weak contrast in midlife. R78 tests a distinct luminous bead look. No RTX or musical timing claim."
+}

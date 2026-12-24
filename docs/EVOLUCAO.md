@@ -2960,7 +2960,7 @@ Sem alteração runtime ou publicação.
 
 ## Rodada 77 — 24/12/2026, 07h15 BRT — visibilidade da pirotecnia durante a animação
 
-**Status:** investigação visual em andamento, sem alteração do runtime.
+**Status:** revisão visual concluída, 2/2; refinamento de peônia na R78.
 A R76 confirmou preservação da cena, mas capturou peônia e cometa
 em fases de pouca visibilidade. Revisar dois instantes da peônia
 (1,4 e 1,7), dois do cometa (1,2 e 1,55), salgueiro (3,0) e cascata
@@ -2970,3 +2970,29 @@ concluir pela diversidade de hashes. Capturas virtuais forçadas no
 WebGL2 software 960×540; não teste musical, RTX ou de timing real.
 QA `c0854852b18999fd16fd5b795e5452bc80cf3041`, CI 51563541889.
 Nenhuma publicação. A R65 prioritária permanece congelada.
+
+CI 51563541889 aprovada 2/2, arquivos conferidos por SHA256. Doze
+capturas revisadas. Cometa está bem legível nas duas câmeras em
+1,2 e 1,55, formando leques dourados que emergem atrás do palco;
+a captura de 0,65 era simplesmente precoce. Salgueiro mantém
+rastros visíveis em 3,0 e cascata mostra as brasas finais. Peônia
+é reconhecível mas os pontos coloridos perdem contraste rapidamente
+no céu, principalmente no frontal em 1,7; é oportunidade concreta
+de melhorar a apresentação sem adicionar partículas. A câmera aérea
+corta parte da altura em picos, o plano 12 aberto complementa.
+Evidência `docs/qa/r77-firework-visibility.json`. Sem deploy.
+
+## Rodada 78 — 24/12/2026, 07h45 BRT — peônia de joias luminosas
+
+**Status:** refinamento implementado em branch isolada, compilação em andamento.
+A peônia colorida deve parecer uma coroa esférica de brasas brilhantes,
+não uma versão apagada do crisântemo. Aumentamos o ponto luminoso
+do sprite, suavizamos sua saturação interna e prolongamos a fase em
+que a cor é legível, terminando em pequenas brasas quentes. Mantidos
+caminhos virtuais, malha, número de elementos e outros cinco estilos;
+sem geometria/material/textura adicional. Teste de modelo verifica
+legibilidade do alpha em duas fases, índices únicos dentro da malha
+e extinção final. Ainda precisa compilar e passar comparação visual
+do artefato real; a alteração não foi aprovada nem publicada.
+Branch `experiment/peony-beads-r78`, revisão `56b22f2d9b60f019931b462b3ad1225090ff147e`,
+CI 51568406579. A R65 prioritária permanece congelada.
