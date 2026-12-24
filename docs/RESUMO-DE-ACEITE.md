@@ -214,4 +214,5 @@ auditoria ou validação; não acrescenta recurso visual.
 | 69 | Asas de Mercúrio, 33º visual no experimento R60 | V3 aprovada visualmente, 32 temas intactos; experimento sem publicação |
 | 70 | prévia conjunta: R65, watchdog e dois novos temas R60/R69 | QA integrado 6/6 aprovado, 33 temas exatos; R65 prioritária preservada; sem deploy |
 | 71 | prévia conjunta do entorno: roda ORBIT, trilho com rastro e fontes | QA visual integrado 6/6 aprovado; sem deploy |
-| 72 | diálogo musical dos moving heads integrado sem alterar a câmera | Compilado; QA integrado em andamento; sem deploy |
+| 72 | diálogo musical dos moving heads integrado sem alterar a câmera | QA integrado 7/7 aprovado; direção preservada; sem deploy |
+| 73 | pacote consolidado de aceite R65/R72 e baseline | Verificado; aguarda teste nativo; sem deploy |

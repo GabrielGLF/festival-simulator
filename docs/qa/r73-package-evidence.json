@@ -1,0 +1,36 @@
+{
+  "round": 73,
+  "filename": "Festival-Aceite-R73.zip",
+  "bytes": 55790567,
+  "sha256": "a86484d7c7e19236fcf23f5c8784c6f58b83430c18138632d5f108eda4849fdb",
+  "entries": 48,
+  "assetsVerified": {
+    "baseline": 10,
+    "R65": 12,
+    "R72": 12
+  },
+  "harnessSelfTests": {
+    "native-hardware": 6,
+    "native-director-replay": 6,
+    "native-wide-replay": 6
+  },
+  "revisions": {
+    "baseline": "8ca2f7bc4e7ebfd33cb1404cb171a0ca4b82796e",
+    "primary": "5a5961fefa5b8d0f34d13d2855ce5a8d0e4abcae",
+    "preview": "f1328085d8e3889ae516352797365faf87ee7f39"
+  },
+  "sourceArchives": {
+    "R65": {
+      "id": 17712238363,
+      "sha256": "ac10de30fc2aff109e64dcd1ad5d16d5c45d5a2d21053720b72c0e1c12e692a1"
+    },
+    "R72": {
+      "id": 17747481913,
+      "sha256": "fa4366e015a3d56e58e239dc52b701a7c20dbcb952e3486c1cc022621b8e55af"
+    }
+  },
+  "checkpoint": "private library",
+  "localReplayIncluded": false,
+  "nativeAcceptance": false,
+  "deployment": false
+}

@@ -2837,7 +2837,7 @@ Aprovação visual/funcional em software, não desempenho nativo. Não publicado
 
 ## Rodada 72 — 24/12/2026, 04h17 BRT — diálogo musical dos feixes na prévia integrada
 
-**Status:** prévia experimental compilada, QA funcional e visual em andamento; R65 prioritária intacta.
+**Status:** QA funcional e visual integrado aprovado; R65 prioritária intacta.
 A prévia R71 passa a incluir R61 V2: resposta alternada dos moving heads
 entre kick e snare com conservação do orçamento de intensidade do par,
 pan suavizado e prioridades de drops, pyro, cenas especiais e controles
@@ -2849,8 +2849,35 @@ permanecem. Testes do modelo incluídos sem retirar os anteriores.
 Revisão `f1328085d8e3889ae516352797365faf87ee7f39`, CI 51534162414 aprovada,
 modelos, regressões, ambos backends, watchdog real e Bridge.
 Artefato 17747481913 SHA256 `fa4366e015a3d56e58e239dc52b701a7c20dbcb952e3486c1cc022621b8e55af`.
-QA iniciada: CI 51538629072 cinco pares de kick, snare, reverso, neutro
-e drop protegido; CI 51538629065 dois cenários do diretor real no
-WASM integrado. Os oito beats de close e o intervalo de 48 seguem
-como critérios funcionais. Nenhuma métrica de FPS nativo.
+QA CI 51538629072 e 51538629065 aprovada 7/7. Dez capturas reais
+pareadas revisadas: a resposta espacial dos moving heads permanece
+perceptível no kick, snare e reverso, e drop protegido não muda.
+Trace: kick +0,2394 pan +4,3098; snare −0,2985 pan −5,3729;
+reverso −0,2394 pan −4,3098. Somas dos pares = 2 dentro da tolerância;
+neutro e drop ficam 1/1 e pan zero, drop desabilita o diálogo.
+Diretor no WASM: buildup 8 cortes, 4 gerais, close 8 beats, outro
+close começa 48 beats depois (fim da amostra antes da saída), zero
+falsos drops; misto 7 cortes, 3 gerais, close 8 beats retorna à aérea,
+cinco estados musicais e um impacto confirmado. Evidência
+`docs/qa/r72-integrated-light-evidence.json`. QA software, nenhum FPS
+nativo.
 Não publicado.
+
+## Rodada 73 — 24/12/2026, 05h17 BRT — pacote de aceite consolidado
+
+**Status:** checkpoint portátil validado, pronto para o próximo teste nativo.
+O pacote Festival-Aceite-R73.zip contém o baseline publicado exato,
+R65 prioritária e prévia R72 acumulada em diretórios separados, os
+três harnesses de teste nativo, script passivo Bridge 0.17.1,
+manifesto SHA256 e instruções. Os dois artefatos novos tiveram seus
+SHA256 originais validados antes da extração; baseline 10 arquivos,
+R65 12, R72 12, todos passaram no verificador sem abrir Chrome.
+Os três harnesses passaram nos seis casos de autoteste cada. O ZIP
+final contém 48 entradas, 55.790.567 bytes, SHA256
+`a86484d7c7e19236fcf23f5c8784c6f58b83430c18138632d5f108eda4849fdb`.
+Cada entrada verificada com manifesto próprio, ZIP íntegro e checkpoint
+salvo na biblioteca privada. Não inclui telemetria real, áudio, música,
+metadados de faixas ou credenciais. Não instala ou executa Bridge por
+conta própria. O aceite R65 continua primeiro; o da R72 é separado e
+opcional, sem substituir o build prioritário. Faltam a janela de
+primeiro plano e o aceite real do VirtualDJ/RTX. Sem deploy.
