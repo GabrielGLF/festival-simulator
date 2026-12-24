@@ -1,0 +1,322 @@
+{
+  "schema": 1,
+  "builds": {
+    "8ca2f7bc4e7ebfd33cb1404cb171a0ca4b82796e": {
+      "artifact_id": 17618495514,
+      "zip_sha256": "1eccc7ebe748e4275ba6f37301c5163cd3e1163de5c58759935d2e53b90489f4",
+      "files": {
+        "8ca2f7bc4e7ebfd33cb1404cb171a0ca4b82796e/show3d.js": {
+          "bytes": 105567,
+          "sha256": "a774c3598c4c79b2c719df31f136f6cd211d88f682387c9ce925116edf8fcc99"
+        },
+        "8ca2f7bc4e7ebfd33cb1404cb171a0ca4b82796e/show3d_bg.wasm": {
+          "bytes": 37671796,
+          "sha256": "aaad750c2d0e753246f2274b72eec26503c8661b03952ccc03eabd8518638d5f"
+        },
+        "8ca2f7bc4e7ebfd33cb1404cb171a0ca4b82796e/show3d_webgpu.js": {
+          "bytes": 161342,
+          "sha256": "4cb5dc20b836fc65162115f8c0c660b69a256dcd0427f734a4b9c79878e56343"
+        },
+        "8ca2f7bc4e7ebfd33cb1404cb171a0ca4b82796e/show3d_webgpu_bg.wasm": {
+          "bytes": 48047422,
+          "sha256": "160f07e816cee28ea6e646bcf283332bdc5b70e3356df4c01d43ad4dc78b1188"
+        },
+        "8ca2f7bc4e7ebfd33cb1404cb171a0ca4b82796e/tiktok_crowd_slots.mjs": {
+          "bytes": 3370,
+          "sha256": "02b016b756a550a83dfe1f162c9838fa448005c7622afc25bca9ea5c0e2ad04d"
+        },
+        "8ca2f7bc4e7ebfd33cb1404cb171a0ca4b82796e/tiktok_gift_cues.mjs": {
+          "bytes": 2363,
+          "sha256": "253d8c593885cf964e9fb97c14ac84d72680d18a491bfe8e5c7f546fc3f8e9b7"
+        },
+        "8ca2f7bc4e7ebfd33cb1404cb171a0ca4b82796e/tiktok_live_events.mjs": {
+          "bytes": 8805,
+          "sha256": "37fde255bfa67b15d527b4bc8b728c6374add399f5c19198c4ee4e5c8a7e8e62"
+        },
+        "8ca2f7bc4e7ebfd33cb1404cb171a0ca4b82796e/tiktok_live_ui.mjs": {
+          "bytes": 10074,
+          "sha256": "7fb75b846de6aeddd0d3a8080e8239b480be25d8f4c67fa9b56ba87c7b909287"
+        },
+        "8ca2f7bc4e7ebfd33cb1404cb171a0ca4b82796e/tiktok_screen_chat.mjs": {
+          "bytes": 2618,
+          "sha256": "b0be474f59d29ab5fd52abcfd5682c68c4950aa710eee4167150cb1f96f800b7"
+        },
+        "index.html": {
+          "bytes": 45856,
+          "sha256": "409c6e42b3d963cf55f6bac6b2a647293ef751d0b09ad113f671ef9ed04816a3"
+        }
+      },
+      "public_base": "https://gabrielglf.github.io/festival-simulator/"
+    },
+    "5a5961fefa5b8d0f34d13d2855ce5a8d0e4abcae": {
+      "artifact_id": 17712238363,
+      "zip_sha256": "ac10de30fc2aff109e64dcd1ad5d16d5c45d5a2d21053720b72c0e1c12e692a1",
+      "files": {
+        "index.html": {
+          "bytes": 45658,
+          "sha256": "a0c5e7919c82abffdd43ce81217f389a93939bd6aae2047e909e895007d75216"
+        },
+        "show3d_webgpu_bg.wasm": {
+          "bytes": 48113092,
+          "sha256": "b0076c6e9e74e0ed40597b668ffd73cc802124c090867a36d597463af1f1012c"
+        },
+        "revision.txt": {
+          "bytes": 41,
+          "sha256": "e180ee3ea9a10decd22727da328a17dc350716b2febec7b99cff316867c4b9bb"
+        },
+        "show3d_webgpu.js": {
+          "bytes": 161342,
+          "sha256": "94196515b6c357f410e191c736e3edc651c64bfaaa5fd7f651fa6fb92844cd36"
+        },
+        "show3d.js": {
+          "bytes": 105567,
+          "sha256": "ef8a4dc6e4fa5e7673085d3c718000bdfbd293063c75700252f1815cc16015a9"
+        },
+        "show3d_bg.wasm": {
+          "bytes": 37730761,
+          "sha256": "3e09557cac1383ae2e2f9bbaea16840457ea8c5bc9402ed115f5d2269dbf45cc"
+        },
+        "qa/test_led_perf.cjs": {
+          "bytes": 40525,
+          "sha256": "356e2558c7fbcd5a425eb0bb0c74b5310ebc4551b207baf0fb831f737f09ea2a"
+        },
+        "public/tiktok_live_events.mjs": {
+          "bytes": 8805,
+          "sha256": "37fde255bfa67b15d527b4bc8b728c6374add399f5c19198c4ee4e5c8a7e8e62"
+        },
+        "public/tiktok_crowd_slots.mjs": {
+          "bytes": 3370,
+          "sha256": "02b016b756a550a83dfe1f162c9838fa448005c7622afc25bca9ea5c0e2ad04d"
+        },
+        "public/tiktok_gift_cues.mjs": {
+          "bytes": 2363,
+          "sha256": "253d8c593885cf964e9fb97c14ac84d72680d18a491bfe8e5c7f546fc3f8e9b7"
+        },
+        "public/tiktok_screen_chat.mjs": {
+          "bytes": 2618,
+          "sha256": "b0be474f59d29ab5fd52abcfd5682c68c4950aa710eee4167150cb1f96f800b7"
+        },
+        "public/tiktok_live_ui.mjs": {
+          "bytes": 10074,
+          "sha256": "7fb75b846de6aeddd0d3a8080e8239b480be25d8f4c67fa9b56ba87c7b909287"
+        }
+      }
+    },
+    "f1328085d8e3889ae516352797365faf87ee7f39": {
+      "artifact_id": 17747481913,
+      "zip_sha256": "fa4366e015a3d56e58e239dc52b701a7c20dbcb952e3486c1cc022621b8e55af",
+      "files": {
+        "index.html": {
+          "bytes": 46244,
+          "sha256": "c5e4925fe4e36094f92b6d57fae4df772fcceb639e56f60c55bfc133c7df3fef"
+        },
+        "show3d_webgpu_bg.wasm": {
+          "bytes": 48188277,
+          "sha256": "ab312218b8cb358dcc1af32a3550a23c62241d9615db1c5bf90954bc5b9b3c0f"
+        },
+        "revision.txt": {
+          "bytes": 41,
+          "sha256": "bbe858d05bc4069f78f5d3081f6740ac4ee4453f1d4b6d193438787b3356feaa"
+        },
+        "show3d_webgpu.js": {
+          "bytes": 161342,
+          "sha256": "640e9095e97dbd10c3c9d9f8de800dfa102e615b2c680406663ebba213960bb1"
+        },
+        "show3d.js": {
+          "bytes": 105567,
+          "sha256": "c5ea702cb02dd1e3392024bd1a74e811383dbf17ed6c4067daedb4a9c4d0824a"
+        },
+        "show3d_bg.wasm": {
+          "bytes": 37772815,
+          "sha256": "527b07903a7debc134c1d4302f8bcb7fbe91fbf0a3ac3f6f60525b5f84b025ab"
+        },
+        "qa/test_led_perf.cjs": {
+          "bytes": 40525,
+          "sha256": "356e2558c7fbcd5a425eb0bb0c74b5310ebc4551b207baf0fb831f737f09ea2a"
+        },
+        "public/tiktok_live_events.mjs": {
+          "bytes": 8805,
+          "sha256": "37fde255bfa67b15d527b4bc8b728c6374add399f5c19198c4ee4e5c8a7e8e62"
+        },
+        "public/tiktok_crowd_slots.mjs": {
+          "bytes": 3370,
+          "sha256": "02b016b756a550a83dfe1f162c9838fa448005c7622afc25bca9ea5c0e2ad04d"
+        },
+        "public/tiktok_gift_cues.mjs": {
+          "bytes": 2363,
+          "sha256": "253d8c593885cf964e9fb97c14ac84d72680d18a491bfe8e5c7f546fc3f8e9b7"
+        },
+        "public/tiktok_screen_chat.mjs": {
+          "bytes": 2618,
+          "sha256": "b0be474f59d29ab5fd52abcfd5682c68c4950aa710eee4167150cb1f96f800b7"
+        },
+        "public/tiktok_live_ui.mjs": {
+          "bytes": 10074,
+          "sha256": "7fb75b846de6aeddd0d3a8080e8239b480be25d8f4c67fa9b56ba87c7b909287"
+        }
+      }
+    },
+    "56b22f2d9b60f019931b462b3ad1225090ff147e": {
+      "artifact_id": 17760144478,
+      "zip_sha256": "4a2374c7dc8ccffebb180478eeeba209d0f3f594d80626950ab520c22ab44558",
+      "files": {
+        "index.html": {
+          "bytes": 46244,
+          "sha256": "c5e4925fe4e36094f92b6d57fae4df772fcceb639e56f60c55bfc133c7df3fef"
+        },
+        "public/tiktok_crowd_slots.mjs": {
+          "bytes": 3370,
+          "sha256": "02b016b756a550a83dfe1f162c9838fa448005c7622afc25bca9ea5c0e2ad04d"
+        },
+        "public/tiktok_gift_cues.mjs": {
+          "bytes": 2363,
+          "sha256": "253d8c593885cf964e9fb97c14ac84d72680d18a491bfe8e5c7f546fc3f8e9b7"
+        },
+        "public/tiktok_live_events.mjs": {
+          "bytes": 8805,
+          "sha256": "37fde255bfa67b15d527b4bc8b728c6374add399f5c19198c4ee4e5c8a7e8e62"
+        },
+        "public/tiktok_live_ui.mjs": {
+          "bytes": 10074,
+          "sha256": "7fb75b846de6aeddd0d3a8080e8239b480be25d8f4c67fa9b56ba87c7b909287"
+        },
+        "public/tiktok_screen_chat.mjs": {
+          "bytes": 2618,
+          "sha256": "b0be474f59d29ab5fd52abcfd5682c68c4950aa710eee4167150cb1f96f800b7"
+        },
+        "qa/test_led_perf.cjs": {
+          "bytes": 40525,
+          "sha256": "356e2558c7fbcd5a425eb0bb0c74b5310ebc4551b207baf0fb831f737f09ea2a"
+        },
+        "revision.txt": {
+          "bytes": 41,
+          "sha256": "3a7f0af3fa4c153a5df791111ee5013169b0d38f5f4483c3371a135f2283673a"
+        },
+        "show3d.js": {
+          "bytes": 105567,
+          "sha256": "c5ea702cb02dd1e3392024bd1a74e811383dbf17ed6c4067daedb4a9c4d0824a"
+        },
+        "show3d_bg.wasm": {
+          "bytes": 37772932,
+          "sha256": "2787632b66b1f4466617862701d8902f966451c8f5267c326d84bc5f40114021"
+        },
+        "show3d_webgpu.js": {
+          "bytes": 161342,
+          "sha256": "47e2eee0e4833957317831a48926d13fc6c6ca299b3f7fa263c70e40136752ec"
+        },
+        "show3d_webgpu_bg.wasm": {
+          "bytes": 48188054,
+          "sha256": "e7377ba5563d2b37f118186b16555ef8df67c034958df36433c881b0436ec437"
+        }
+      }
+    },
+    "e1786d6734551bb8ec8a50445f8c0612afa102a8": {
+      "artifact_id": 17768155426,
+      "zip_sha256": "599e383a72eda1b156bed917faacbe30715800892bbdae872a28db69a5c87c82",
+      "files": {
+        "index.html": {
+          "bytes": 46244,
+          "sha256": "c5e4925fe4e36094f92b6d57fae4df772fcceb639e56f60c55bfc133c7df3fef"
+        },
+        "public/tiktok_crowd_slots.mjs": {
+          "bytes": 3370,
+          "sha256": "02b016b756a550a83dfe1f162c9838fa448005c7622afc25bca9ea5c0e2ad04d"
+        },
+        "public/tiktok_gift_cues.mjs": {
+          "bytes": 2363,
+          "sha256": "253d8c593885cf964e9fb97c14ac84d72680d18a491bfe8e5c7f546fc3f8e9b7"
+        },
+        "public/tiktok_live_events.mjs": {
+          "bytes": 8805,
+          "sha256": "37fde255bfa67b15d527b4bc8b728c6374add399f5c19198c4ee4e5c8a7e8e62"
+        },
+        "public/tiktok_live_ui.mjs": {
+          "bytes": 10074,
+          "sha256": "7fb75b846de6aeddd0d3a8080e8239b480be25d8f4c67fa9b56ba87c7b909287"
+        },
+        "public/tiktok_screen_chat.mjs": {
+          "bytes": 2618,
+          "sha256": "b0be474f59d29ab5fd52abcfd5682c68c4950aa710eee4167150cb1f96f800b7"
+        },
+        "qa/test_led_perf.cjs": {
+          "bytes": 40525,
+          "sha256": "356e2558c7fbcd5a425eb0bb0c74b5310ebc4551b207baf0fb831f737f09ea2a"
+        },
+        "revision.txt": {
+          "bytes": 41,
+          "sha256": "94ec72b75de1fc3d6c966be89c74250a5f99c59fb93511a966f52a50a73eb29c"
+        },
+        "show3d.js": {
+          "bytes": 105567,
+          "sha256": "c5ea702cb02dd1e3392024bd1a74e811383dbf17ed6c4067daedb4a9c4d0824a"
+        },
+        "show3d_bg.wasm": {
+          "bytes": 37773666,
+          "sha256": "91d1bbdf244ab20c1377062d6b5297eaa3c57ced7848f7a7251f57e28042d817"
+        },
+        "show3d_webgpu.js": {
+          "bytes": 161342,
+          "sha256": "47e2eee0e4833957317831a48926d13fc6c6ca299b3f7fa263c70e40136752ec"
+        },
+        "show3d_webgpu_bg.wasm": {
+          "bytes": 48188909,
+          "sha256": "cbb326ab23939fa572d436a0c66afbbb152a7537f6bb2a94b54b886edcd8802f"
+        }
+      }
+    },
+    "8183dc4cd25accafd2138b2b3890713d56848ea6": {
+      "artifact_id": 17771984509,
+      "zip_sha256": "630716ac097d8f7148234b37162010ee5b7e027fd704b4494f73c24f3b3ce8ad",
+      "files": {
+        "index.html": {
+          "bytes": 46272,
+          "sha256": "1badb561d8c824355f579ecc70631631873cadcc654ccfeb89e91eac54991dd2"
+        },
+        "public/tiktok_crowd_slots.mjs": {
+          "bytes": 3370,
+          "sha256": "02b016b756a550a83dfe1f162c9838fa448005c7622afc25bca9ea5c0e2ad04d"
+        },
+        "public/tiktok_gift_cues.mjs": {
+          "bytes": 2363,
+          "sha256": "253d8c593885cf964e9fb97c14ac84d72680d18a491bfe8e5c7f546fc3f8e9b7"
+        },
+        "public/tiktok_live_events.mjs": {
+          "bytes": 8805,
+          "sha256": "37fde255bfa67b15d527b4bc8b728c6374add399f5c19198c4ee4e5c8a7e8e62"
+        },
+        "public/tiktok_live_ui.mjs": {
+          "bytes": 10074,
+          "sha256": "7fb75b846de6aeddd0d3a8080e8239b480be25d8f4c67fa9b56ba87c7b909287"
+        },
+        "public/tiktok_screen_chat.mjs": {
+          "bytes": 2618,
+          "sha256": "b0be474f59d29ab5fd52abcfd5682c68c4950aa710eee4167150cb1f96f800b7"
+        },
+        "qa/test_led_perf.cjs": {
+          "bytes": 40525,
+          "sha256": "356e2558c7fbcd5a425eb0bb0c74b5310ebc4551b207baf0fb831f737f09ea2a"
+        },
+        "revision.txt": {
+          "bytes": 41,
+          "sha256": "c9b201748ad42004d25218b1b89f7a703e39c6293a9bc3f187953337cf2a022c"
+        },
+        "show3d.js": {
+          "bytes": 105585,
+          "sha256": "8b2aa96db73e7546cc963c5d440db0ce1be9f2801a347dceac863244a6c3c217"
+        },
+        "show3d_bg.wasm": {
+          "bytes": 37773965,
+          "sha256": "1dea187c0e68c35c79e65c599f5ddaaf9c3e848264cb229e1ca24f64a6a04f54"
+        },
+        "show3d_webgpu.js": {
+          "bytes": 161360,
+          "sha256": "5e95de73a62d736c1ea532c400827ad5f13e8a2a3d3e082fc115ba416e325b85"
+        },
+        "show3d_webgpu_bg.wasm": {
+          "bytes": 48191762,
+          "sha256": "db65930c7eac1624332d5bd7743a62c1f84b2560010a12d1d847595769ef7bfd"
+        }
+      }
+    }
+  }
+}

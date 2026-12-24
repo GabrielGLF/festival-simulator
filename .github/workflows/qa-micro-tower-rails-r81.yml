@@ -1,0 +1,45 @@
+name: R81 virtual tower optics actual renderer (no deploy)
+on:
+  push:
+    branches: [qa/micro-tower-rails-r81]
+permissions:
+  contents: read
+  actions: read
+jobs:
+  tower:
+    runs-on: ubuntu-latest
+    timeout-minutes: 32
+    strategy:
+      fail-fast: false
+      matrix:
+        include:
+          - {id: r80-front, cam: 0, revision: e1786d6734551bb8ec8a50445f8c0612afa102a8, build: 51583040317, artifact: festival-micro-led-rails-r80}
+          - {id: r80-wide, cam: 12, revision: e1786d6734551bb8ec8a50445f8c0612afa102a8, build: 51583040317, artifact: festival-micro-led-rails-r80}
+          - {id: r81-front, cam: 0, revision: 8183dc4cd25accafd2138b2b3890713d56848ea6, build: 51597680754, artifact: festival-micro-tower-rails-r81}
+          - {id: r81-wide, cam: 12, revision: 8183dc4cd25accafd2138b2b3890713d56848ea6, build: 51597680754, artifact: festival-micro-tower-rails-r81}
+    env:
+      CANDIDATE_SHA: ${{ matrix.revision }}
+    steps:
+      - uses: actions/checkout@v4
+      - uses: actions/setup-node@v4
+        with:
+          node-version: 22
+      - name: Restore and hash-check exact version
+        env:
+          GH_TOKEN: ${{ github.token }}
+        run: |
+          gh run download ${{ matrix.build }} --name ${{ matrix.artifact }} --dir candidate
+          test "$(cat candidate/revision.txt)" = "$CANDIDATE_SHA"
+          node tools/test_integrated_soak_r74.cjs candidate --verify-only --expected-new="$CANDIDATE_SHA" --manifest=tools/qa_release_manifest_r81.json
+      - name: Verify micro slot and optical rail counts in actual renderer
+        run: |
+          browser="$(command -v google-chrome || command -v chromium)"
+          test -n "$browser"
+          node tools/test_micro_tower_rails_r81.cjs candidate --mode=micro-tower-visual --micro-cam=${{ matrix.cam }} --software --backend=webgl2 --width=960 --chrome="$browser" --expected-new="$CANDIDATE_SHA" --manifest=tools/qa_release_manifest_r81.json --out=evidence
+      - uses: actions/upload-artifact@v4
+        if: always()
+        with:
+          name: r81-tower-visual-${{ matrix.id }}
+          path: evidence/
+          if-no-files-found: warn
+          retention-days: 7
