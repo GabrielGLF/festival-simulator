@@ -3205,7 +3205,7 @@ não substitui candidato R65. Nenhuma publicação.
 
 ## Rodada 84 — 24/12/2026, 13h45 BRT — panorâmica do recinto
 
-**Status:** build e regressões aprovados; QA visual em andamento.
+**Status:** V1 passou funcionalmente; V2 da composição em compilação.
 A câmera contemplativa 11 anterior cortava parte da roda ORBIT,
 a estação do trem e o limite frontal da multidão em 16:9.
 A referência é o panorama de Tomorrowland visto da Home of Amare
@@ -3242,3 +3242,22 @@ software 960×540, duas cenas na aérea 11 (breakdown/groove)
 e controle frontal 0. Confere estados, nome da tomada, zero
 drops falsos, captura e auditoria de backend. Sem FPS real ou
 música, sem publicação.
+
+CI 51632510522 passou 2/2; seis capturas verificadas por SHA.
+Os HUDs confirmam as duas câmeras, os estados previstos e zero
+drops em todos os casos. Na V1 o parque, a roda inteira, os
+pórticos e a avenida lateral aparecem muito melhor, porém o
+buraco negro original fica cortado no topo e sobra muito
+chão escuro. O frontal de controle manteve a composição
+(diferença média absoluta de apenas 1,01 em 255 níveis RGB;
+não é pixel-idêntico, pois a simulação continua). Evidência
+`docs/qa/r84-panorama-v1.json`. Não aceito a primeira
+composição como final: a V2 abaixa ligeiramente a câmera e
+eleva o alvo, inclui o céu original e mantém o recinto.
+Novo trajeto (14,44,120) a (5,40,114), alvo (0,35,-22).
+Testes geométricos incorporam extremos do disco e silhueta
+do buraco negro; antigo recorte é controle negativo.
+Apenas constantes/contrato de projeção em src/camera_panorama.rs;
+mesma câmera 11 e proteção das demais. Revisão
+`5d8bb19828cbfd08bc0da293ecdaf551f048a9ca`, CI 51637229755.
+Aguardar compilação e nova comparação visual; sem deploy.
