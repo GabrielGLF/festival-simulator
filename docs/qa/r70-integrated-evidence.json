@@ -1,0 +1,24 @@
+{
+  "round": 70,
+  "candidate": "a1c91611fa8f2e45c286956948cb0a827d17e6f3",
+  "baseR66": "9c15df7962024c4f0ab549265ed40f7f2a4ba7e5",
+  "primaryR65": "5a5961fefa5b8d0f34d13d2855ce5a8d0e4abcae",
+  "approvedR69": "704dd67f962da05e8ce4f4ee782009eb329d2ab1",
+  "buildRun": 51516188112,
+  "buildJob": 159208943956,
+  "artifact": {
+    "id": 17740272301,
+    "sha256": "4c6afb14e496d7166931674ee85f36b46d01d196330f1396474b817d5edb94c8",
+    "bytes": 18805594
+  },
+  "painterMs": 0.283,
+  "cycleMeanMs": 0.265,
+  "qa": {
+    "revision": "d1aa906e03a58e60186c8909f0f528f1c674d7d8",
+    "tree": "b73a526f677a16eab09222f126758d8e106702ed",
+    "run": 51520292185,
+    "status": "queued"
+  },
+  "deployment": false,
+  "nativeAcceptance": false
+}

@@ -2769,7 +2769,7 @@ validação nativa. Nenhuma publicação.
 
 ## Rodada 70 — 24/12/2026, 02h17 BRT — prévia integrada dos emblemas e recuperação
 
-**Status:** candidata experimental em compilação, não substitui R65.
+**Status:** candidata experimental compilada; teste funcional integrado em andamento, não substitui R65.
 As melhorias independentes R60 (Mosaico Cinético), R69 V3 (Asas de
 Mercúrio) e R66 (aviso WebGPU que some após recuperação) passam a
 coexistir em uma prévia separada com a direção R65 e os cinco recursos
@@ -2780,8 +2780,13 @@ aplicado sem sobrescrever câmera, luzes ou watchdog. Não há Aftermovie,
 Floating Sky, alteração de resolução ou mudança da captura de áudio.
 A R65 permanece congelada para o aceite RTX prioritário. A prévia
 `a1c91611fa8f2e45c286956948cb0a827d17e6f3` usa R66 como base,
-CI 51516188112 compila os dois backends, roda testes Rust, JS, Bridge,
-watchdog, SSE e HTTP. Próximo gate: comparar todos os 33 temas com os
-empreendidos isoladamente e validar direção/cenas no artefato integrado.
+CI 51516188112 aprovada: ambos os backends, testes Rust, JS, Bridge,
+watchdog (travamento, recuperação e rearmamento), SSE e HTTP.
+Artefato 17740272301, SHA256 `4c6afb14e496d7166931674ee85f36b46d01d196330f1396474b817d5edb94c8`.
+No CI, o painter do novo tema custou 0,283 ms/quadro e os ciclos em
+média 0,265 ms/quadro (CPU, não FPS nativo). Gate funcional iniciado
+na CI 51520292185: comparar os 31 temas originais da R65 e os 33
+temas revisados da R69, repetir os dois testes do diretor e cinco
+capturas (geral, aérea, cabine) no artefato exato R70.
 Evidência de escopo em `docs/qa/R70-INTEGRATED-PREVIEW.md` na prévia.
 Não foi publicado.

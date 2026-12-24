@@ -212,4 +212,4 @@ auditoria ou validação; não acrescenta recurso visual.
 | 67 | chafarizes curvos e coroa com resposta à energia musical | V3 aprovada em QA visual; experimento sem deploy |
 | 68 | estresse do diretor com buildup e mudança de estado musical | QA funcional 2/2 aprovado, RTX pendente; sem deploy |
 | 69 | Asas de Mercúrio, 33º visual no experimento R60 | V3 aprovada visualmente, 32 temas intactos; experimento sem publicação |
-| 70 | prévia conjunta: R65, watchdog e dois novos temas R60/R69 | Compilação em andamento; R65 prioritária preservada; sem deploy |
+| 70 | prévia conjunta: R65, watchdog e dois novos temas R60/R69 | Compilado; QA integrado em andamento; R65 prioritária preservada; sem deploy |
