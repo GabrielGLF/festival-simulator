@@ -2628,6 +2628,24 @@ do show. Arquivos: src/park.rs, src/park/fountains.rs, src/fountain_motion.rs,
 src/light.rs, tests/test_show_models.sh e workflow do experimento.
 Modelo de referência em Python confirmou extremos 5,13→1,58 m, pico
 6,99 m, ganho de energia 1,247 e repouso 0,432 após 90 frames cada.
-Cinco testes Rust, builds WebGL2/WebGPU e QA visual ainda pendentes;
-sem medição RTX e sem afirmação de desempenho ou qualidade final.
-Revisão `fa2010e05e4eb979ea43d434c1019de5f41e4edd`.
+Cinco testes Rust, regressões, Chromium SSE/HTTP e builds WebGL2/WebGPU
+passaram na CI 51471390579. Artefato 17720753221, SHA256
+`5fd19ba08a1d0721fa30cd573fd0852018b8ec918dac617d5e8ba333d2cf9bbc`.
+Revisão v1 `fa2010e05e4eb979ea43d434c1019de5f41e4edd`.
+CI visual 51471634104: quatro pares em Chromium WebGL2 software 960×540,
+12 atualizações de HUD, com oito capturas efetivas e arquivos verificados.
+O stock foi compilado de R65 com somente as duas câmeras QA idênticas.
+A comparação confirmou a remoção do cone, a continuidade dos jatos,
+a redução da coroa no breakdown e a presença discreta no quadro aéreo.
+A v1 ainda tinha reservatório inferior quase preto e água parecida
+com tubos de luz branca; a tomada próxima também tinha oclusão por
+uma estrutura cenográfica existente. A revisão foi refinada antes do aceite.
+
+**V2 (21h45 BRT):** textura 128×128 de água em azul-petróleo, ondulações
+sutis e brilhos perto da área de queda dos jatos, sobre os dois níveis
+existentes de cada fonte. Uma textura e um grupo estático opaco extras;
+sem iluminação dinâmica ou passes de quadro adicionais. Jatos com tom
+mais suave e menos saturação branca. Modelo de referência: canal azul
+36–80 (variação 44), seis testes Rust e captura comparativa ainda em curso.
+Revisão `0858c3ba3e25e9d1ec455efb1c19b4469215441a`, CI 51476017220.
+Sem medição RTX, sem aceite visual final da v2 e sem publicação.
