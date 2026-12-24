@@ -1,6 +1,6 @@
 # Festival Simulator — resumo da evolução e aceite
 
-**Atualizado:** 23/12/2026, 20h45 (Brasília).
+**Atualizado:** 23/12/2026, 21h15 (Brasília).
 
 Este resumo separa o que já está no site do que está preparado para
 ser testado. O [diário técnico](EVOLUCAO.md) contém todas as mudanças,
@@ -84,6 +84,10 @@ Rodada 66, aviso WebGPU recuperável: o aviso deixa de permanecer na tela
 após o retorno do HUD, e o detector volta a vigiar. Chromium com heartbeat
 simulado passou dois ciclos e pausa de aba oculta. Experimento separado,
 sem teste de GPU real ou publicação.
+
+Rodada 67, chafarizes cenográficos: curvas de água com origem e destino
+nos reservatórios, coroa suavemente modulada pela música. Experimento
+em teste, sem captura visual ou publicação ainda.
 
 **Aceite atual na RTX e VirtualDJ:** [evidência parcial R51](qa/r51-rtx-live-replay-evidence.json).
 Teste controlado: mesmo trecho real normalizado, frontal
@@ -198,3 +202,4 @@ auditoria ou validação; não acrescenta recurso visual.
 | 64 | rastro champanhe ligado à posição do trem ORBITAL | Experimento aprovado em QA; não publicado |
 | 65 | diretor favorece palco e plateia, limita closes do DJ | QA funcional aprovado; RTX pendente, não publicado |
 | 66 | aviso WebGPU desaparece após recuperação e volta a vigiar | Experimento QA de navegador aprovado; não publicado |
+| 67 | chafarizes curvos e coroa com resposta à energia musical | Experimento em teste; não publicado |

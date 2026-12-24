@@ -2609,3 +2609,25 @@ Aftermovie, quatro testes de retenção de revisão, epoch de visibilidade e
 28 testes JavaScript. Revisão `9c15df7962024c4f0ab549265ed40f7f2a4ba7e5`.
 Não mediu a RTX nem uma falha real de GPU. O site e a candidata R65
 permanecem congelados até o aceite nativo.
+
+## Rodada 67 — 23/12/2026, 21h15 BRT — chafarizes cenográficos
+
+**Status:** experimento em teste, separado da candidata R65; sem deploy.
+Referências: [Tomorrowland Consciencia](https://www.tomorrowland.com/article/tomorrowland-belgium-2026-mainstage-reveal/),
+[WET, Fountains of Bellagio](https://prod.wetdesign.com/creations/the-fountains-of-bellagio).
+Dois chafarizes no entorno do festival tinham cone translúcido grande,
+segmentos retos e lâmpada flutuante. O experimento substitui cada cone
+por uma coroa de seis jatos curvos, e os oito arcos externos passam a
+nascer na taça e cair no reservatório inferior. A altura da coroa sobe
+conforme a energia da música e baixa suavemente no silêncio, mantendo
+ambas as pontas ancoradas na taça. Sem novas luzes, materiais ou entidades
+de desenho; reutiliza o batch estático e a entidade do cone por fonte.
+Mantém palco, telão, lasers, efeitos e direção R65. Câmeras QA específicas
+foram adicionadas apenas para inspecionar a fonte, não como novos planos
+do show. Arquivos: src/park.rs, src/park/fountains.rs, src/fountain_motion.rs,
+src/light.rs, tests/test_show_models.sh e workflow do experimento.
+Modelo de referência em Python confirmou extremos 5,13→1,58 m, pico
+6,99 m, ganho de energia 1,247 e repouso 0,432 após 90 frames cada.
+Cinco testes Rust, builds WebGL2/WebGPU e QA visual ainda pendentes;
+sem medição RTX e sem afirmação de desempenho ou qualidade final.
+Revisão `fa2010e05e4eb979ea43d434c1019de5f41e4edd`.
