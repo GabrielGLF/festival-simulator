@@ -72,7 +72,9 @@ pub(crate) fn paint(out:&mut[Rgb],cols:usize,rows:usize,x0:usize,y0:usize,x1:usi
                 c=mix(c,stone,fill*(0.77+0.18*k));
                 add(&mut c,warm,bump(gem_radius-0.96,0.18)*(0.14+0.17*high));
             }
-            out[y*cols+x]=c.map(|v|v.clamp(0.,0.98));
+            // Lift the midtones for distant festival cameras while preserving dark
+            // folds: no global change to the existing LED exposure or other programs.
+            out[y*cols+x]=c.map(|v|(v*1.38).clamp(0.,0.98));
         }
     }
 }
