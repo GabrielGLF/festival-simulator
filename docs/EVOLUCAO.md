@@ -3046,7 +3046,7 @@ Sem publicação.
 
 ## Rodada 80 — 24/12/2026, 09h15 BRT — trilhas de microbatidas no telão
 
-**Status:** experimento em compilação.
+**Status:** compilação e grid de teste aprovados; comparação no palco em andamento.
 Gabriel quer que ataques rápidos de médios e agudos sejam tão
 perceptíveis quanto as batidas graves. Refinamos a camada de
 acentos do telão: rápidas sequências ganham uma linha com núcleo
@@ -3058,7 +3058,23 @@ cinco amostras por coluna e região lateral protegida. O gate do
 drop confirmado permanece inalterado. Testes host com a pintura
 anterior como controle, 300 combinações de banda, lado, idade
 e intervalo; nove pares de imagens do grid de teste. O pacote
-será compilado e avaliado visualmente antes de aceitar.
+será avaliado no palco real antes de aceitar.
 Branch `experiment/micro-led-rails-r80`, revisão
 `e1786d6734551bb8ec8a50445f8c0612afa102a8`, CI 51583040317.
 Nenhum FPS ou sincronização real validado; nenhuma publicação.
+
+CI 51583040317 aprovada, incluindo testes host e versão WebGL2/WebGPU.
+Artefato 17768155426, SHA256
+`599e383a72eda1b156bed917faacbe30715800892bbdae872a28db69a5c87c82`
+(18.822.095 bytes, 12 arquivos conferidos), HTML, módulos TikTok e
+ambos JS gerados idênticos à R78. Os nove pares PPM renderizados
+pelo modelo exato foram revistos. Mids rápidos alteraram 208/189
+pixels em 43/68 ms; agudos 208/188, com centro intacto (colunas
+42–85). Nenhuma diferença em graves ou gaps de 190 ms, conforme
+proposto. A diferença é discreta, sem ofuscar conteúdo. CI
+51587825711, QA `9bf81bff7d1ccf963daf28c377ff943fa7559a58`,
+comparará R78/R80 em quatro jobs, câmeras 0/12 e telão holográfico
+28, cinco condições do pacote sintético com HUD fresco: neutro,
+médio rápido, agudo rápido/lento, áudio expirado. Sem força de
+estado musical, sem claim de latency/FPS. Evidência parcial
+`docs/qa/r80-micro-led-grid.json`. Nenhum deploy.

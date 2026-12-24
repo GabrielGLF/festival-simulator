@@ -1,0 +1,78 @@
+{
+  "round": 80,
+  "buildRun": 51583040317,
+  "qaRun": 51587825711,
+  "buildRevision": "e1786d6734551bb8ec8a50445f8c0612afa102a8",
+  "qaRevision": "9bf81bff7d1ccf963daf28c377ff943fa7559a58",
+  "artifacts": [
+    {
+      "id": 17768155426,
+      "name": "festival-micro-led-rails-r80",
+      "digest": "sha256:599e383a72eda1b156bed917faacbe30715800892bbdae872a28db69a5c87c82",
+      "size_in_bytes": 18822095
+    },
+    {
+      "id": 17766092952,
+      "name": "r80-micro-led-fixtures",
+      "digest": "sha256:66f33dd7938ec950523246303c941b7be4cc7641618150b190a12e18b43f1c8e",
+      "size_in_bytes": 12542
+    }
+  ],
+  "stats": {
+    "mid-43": {
+      "pixels_changed": 208,
+      "center_changed": 0,
+      "max_delta": 31,
+      "max_rgb": 198
+    },
+    "mid-68": {
+      "pixels_changed": 189,
+      "center_changed": 0,
+      "max_delta": 25,
+      "max_rgb": 194
+    },
+    "mid-190": {
+      "pixels_changed": 0,
+      "center_changed": 0,
+      "max_delta": 0,
+      "max_rgb": 152
+    },
+    "treble-43": {
+      "pixels_changed": 208,
+      "center_changed": 0,
+      "max_delta": 31,
+      "max_rgb": 168
+    },
+    "treble-68": {
+      "pixels_changed": 188,
+      "center_changed": 0,
+      "max_delta": 25,
+      "max_rgb": 146
+    },
+    "treble-190": {
+      "pixels_changed": 0,
+      "center_changed": 0,
+      "max_delta": 0,
+      "max_rgb": 124
+    },
+    "bass-43": {
+      "pixels_changed": 0,
+      "center_changed": 0,
+      "max_delta": 0,
+      "max_rgb": 124
+    },
+    "bass-68": {
+      "pixels_changed": 0,
+      "center_changed": 0,
+      "max_delta": 0,
+      "max_rgb": 121
+    },
+    "bass-190": {
+      "pixels_changed": 0,
+      "center_changed": 0,
+      "max_delta": 0,
+      "max_rgb": 121
+    }
+  },
+  "notes": "Exact host painter with patterned 128x40 grid; nine pairs. No actual screen visibility, timing or native FPS claim yet."
+}
