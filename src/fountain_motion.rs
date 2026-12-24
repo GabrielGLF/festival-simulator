@@ -39,8 +39,8 @@ pub(super) fn water_pixel(x: u32, y: u32) -> [u8;4] {
                  (0.5+0.5*(v*21.0-u*9.0).sin())).powi(4);
     let edge = (1.0-((r-0.99)/0.04).abs()).clamp(0.0,1.0);
     let glow = 0.045*radial + 0.095*ripple*(0.25+0.75*land) + 0.045*glint;
-    let rgb = [0.045+glow*0.64+edge*0.025, 0.095+glow*1.25+edge*0.018,
-               0.14+glow*1.36+edge*0.01];
+    let rgb = [0.085+glow*0.64+edge*0.025, 0.175+glow*1.25+edge*0.018,
+               0.245+glow*1.36+edge*0.01];
     [(rgb[0]*255.0).round() as u8, (rgb[1]*255.0).round() as u8,
      (rgb[2]*255.0).round() as u8,255]
 }
@@ -94,10 +94,10 @@ mod tests {
         for y in 0..WATER_RES { for x in 0..WATER_RES {
             let p=water_pixel(x,y);
             assert_eq!(p[3],255);
-            assert!(p[0]<p[1] && p[1]<p[2] && p[2]<100);
+            assert!(p[0]<p[1] && p[1]<p[2] && p[2]<135);
             low=low.min(p[2]); high=high.max(p[2]);
         }}
-        assert!(high-low>18);
+        assert!(low>=62 && high-low>18);
         assert_eq!(water_pixel(33,64),water_pixel(33,64));
     }
     #[test] fn fixed_topology_budget() {
