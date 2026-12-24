@@ -227,4 +227,6 @@ auditoria ou validação; não acrescenta recurso visual.
 
 | 81 | microacentos rápidos nas quatro torres com perfil óptico mais definido | QA 4/4 aprovado; raios rápidos mais legíveis, nenhum drop falso; sem deploy |
 
-| 82 | regressão da iluminação no backend WebGPU | Timeout neutro nos dois builds; diagnóstico em resolução suportada; sem deploy |
+| 82 | regressão da iluminação no backend WebGPU | Diagnóstico concluído: SwiftShader travou em ambos; sem aceite WebGPU |
+
+| 83 | checkpoint portátil da prévia R81, suplemento R73 | Verificado e salvo; aguardando hardware; sem deploy |

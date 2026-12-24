@@ -3144,7 +3144,7 @@ de software, sem teste RTX ou publicação.
 
 ## Rodada 82 — 24/12/2026, 11h45 BRT — confirmação no backend WebGPU
 
-**Status:** QA em andamento, sem alteração de runtime.
+**Status:** diagnóstico concluído; gate WebGPU software não aprovado.
 A R81 foi aprovada no WebGL2, mas o caminho prioritário da RTX
 é WebGPU. Antes de ampliar a cena, repetir a contagem dos
 micro-raios, validade do áudio e drop protegido com os artefatos
@@ -3174,3 +3174,31 @@ resolução 640×360, com as novas capturas de diagnóstico intactas.
 Revisão QA `f25ad29c0d9cac303351bfe26d64dc55eb217b36`,
 CI 51617547190. Sem alteração de runtime, nenhum aceite adicional
 ou deploy.
+
+CI 51617547190 concluiu os dois diagnósticos. Os arquivos foram
+verificados por SHA256. R65 e R81 identificaram SwiftShader com
+fallback=true, renderizador CPU, 640×360, MSAA, janela visível e
+focada. Ambas tiveram primeiro HUD e iluminação, mas na fase neutra
+permaneceram exatamente no primeiro HUD e contador seq=1, beat=4.
+A mensagem de recuperação WebGPU apareceu em ambos. Isso documenta
+travamento do ciclo de renderização neste ambiente de software,
+não uma regressão exclusiva de R81, nem desempenho/resultado
+na RTX 5060. O consumidor dos pacotes não avançou, logo os sete
+casos não foram concluídos. Evidência `docs/qa/r82-webgpu-diagnostic.json`.
+Sem insistir no mesmo ambiente, sem alteração de runtime ou deploy.
+
+## Rodada 83 — 24/12/2026, 13h15 BRT — preservar a prévia R81
+
+**Status:** checkpoint portátil verificado e salvo.
+A prévia experimental R81 (R72 + fogos R78 + micro LED R80 + torres
+R81) continua separada da R65 prioritária. O artefato original do
+build 51597680754 foi novamente obtido e validado por SHA256; seus
+12 arquivos conferidos com o manifesto, revisão exata preservada.
+Criado suplemento Festival-Previa-R81-Aceite.zip com ZIP original,
+manifesto, instruções de recuperação e diagnóstico sintético de
+WebGPU. Quatro entradas, 18.692.595 bytes, SHA256
+`b9df5bab0982cfb0c43f5c2207276c3a5d7fc34da2403792b08ed36ff7770927`.
+Integridade e conteúdo verificados e salvo na biblioteca privada.
+Não contém música, áudio, telemetria real ou credenciais; não
+instala/roda nada. O pacote R73 continua a base de aceite; R81
+não substitui candidato R65. Nenhuma publicação.
