@@ -84,3 +84,89 @@ mod contract {
         }
     }
 }
+
+#[cfg(test)]
+#[path = "../../../src/micro_led.rs"]
+mod micro_led;
+#[cfg(test)]
+mod r80_visual_contract {
+    use super::{audio_detail::MicroHit,micro_led};
+    mod previous {
+//! Localized accents over the screen program, not a full-screen strobe.
+use crate::audio_detail::MicroHit;
+
+pub(super) fn paint(grid: &mut [[f32; 3]], cols: usize, rows: usize, hit: MicroHit) {
+    let strength = hit.strength * (1.0 - hit.age_ms / 155.0).clamp(0.0, 1.0);
+    if strength < 0.035 || rows < 12 || cols < 24 || grid.len() < cols * rows {
+        return;
+    }
+    let slot = hit.slot();
+    let right = slot % 2 == 1;
+    let second = slot >= 2;
+    let roll = hit.roll();
+    let color = hit.color();
+    let low = hit.band == 0;
+    let travel = ((hit.age_ms * (0.075 + 0.09 * roll)) as usize).min(cols / 5);
+    let lane = if low { rows - 6 } else if hit.band == 1 { (rows - 3).min(10) } else { 5 };
+    let span = 9 + (roll * 9.0) as usize + if low { 4 } else { 0 };
+    for offset in 0..span {
+        let edge_x = 3 + travel + offset + if second { 5 } else { 0 };
+        if edge_x >= cols { break; }
+        let x = if right { cols - 1 - edge_x } else { edge_x };
+        let slope = if low { offset / 6 } else { offset / 4 };
+        let center = if low { lane - slope } else { lane + slope };
+        let fade = 1.0 - offset as f32 / span as f32;
+        for (row, gain) in [(center - 1, 0.29), (center, 0.85), (center + 1, 0.36)] {
+            if row >= rows { continue; }
+            let c = &mut grid[row * cols + x];
+            let a = (gain * fade * strength).min(0.72);
+            for i in 0..3 {
+                c[i] += a * (0.72 * color[i] - 0.20 * c[i]);
+                c[i] = c[i].min(1.32);
+            }
+        }
+    }
+}
+
+
+    }
+    #[test]
+    fn bass_and_slow_accents_are_exact_and_rapid_upper_bands_are_local() {
+        for seq in 1..=4 {
+            for band in 0..3 {
+                for age in [0.,25.,65.,110.,155.] {
+                    for gap in [43.,68.,160.,190.,215.] {
+                        let mut prior=[[0.2,0.1,0.25];128*40];let mut candidate=prior;
+                        let hit=MicroHit{seq,band,strength:0.85,age_ms:age,gap_ms:gap};
+                        previous::paint(&mut prior,128,40,hit);micro_led::paint(&mut candidate,128,40,hit);
+                        if band==0||gap>=160.||age>=155. {assert_eq!(prior,candidate);}
+                        else {assert!(candidate.iter().enumerate().all(|(i,c)| *c==[0.2,0.1,0.25]||if seq%2==0 {i%128<42}else{i%128>=86}));}
+                    }
+                }
+            }
+        }
+    }
+    #[test]
+    fn optional_screen_grid_fixtures() {
+        let Some(dir)=std::env::var_os("LED_MICRO_FIXTURES_DIR") else{return;};
+        let dir=std::path::PathBuf::from(dir);std::fs::create_dir_all(&dir).unwrap();
+        for (bandname,band) in [("mid",1),("treble",2),("bass",0)] {
+            for gap in [43,68,190] {
+                let grid=std::array::from_fn::<_,{128*40},_>(|i|{
+                    let x=(i%128) as f32/128.0;let y=(i/128)as f32/40.0;
+                    let line=if ((x*7.0+y*3.0).fract()-0.5).abs()<0.06{0.30}else{0.03};
+                    [line*0.5,line*0.34,line]
+                });
+                for (variant,paint) in [("prior",previous::paint as fn(&mut [[f32;3]],usize,usize,MicroHit)),("new",micro_led::paint)] {
+                    let mut out=grid;
+                    for (seq,age,strength) in [(1,73.0,0.8),(2,25.0,0.9)] {
+                        paint(&mut out,128,40,MicroHit{seq,band,strength,age_ms:age,gap_ms:gap as f32});
+                    }
+                    let mut ppm=b"P6\n128 40\n255\n".to_vec();
+                    for pixel in out {for c in pixel {ppm.push((c.clamp(0.,1.)*255.).round() as u8);}}
+                    std::fs::write(dir.join(format!("{bandname}-{gap}-{variant}.ppm")),ppm).unwrap();
+                }
+            }
+        }
+    }
+}
