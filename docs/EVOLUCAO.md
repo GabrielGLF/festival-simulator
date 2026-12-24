@@ -2704,7 +2704,7 @@ dos artefatos. Evidência: `docs/qa/r68-camera-stress-evidence.json`. Arquivos
 
 ## Rodada 69 — 23/12/2026, 23h17 BRT — Asas de Mercúrio no telão
 
-**Status:** visual experimental em compilação, separado da candidata R65.
+**Status:** visual experimental compilado, em revisão artística; separado da candidata R65.
 Baseado na R60 aprovada (32 temas), acrescenta o programa 32,
 33º no total. Referências: [Anyma Sphere, Oscar Gonzalez Diez](https://oscargonzalezdiez.com/project/anymasphere)
 e [Alok Alive, André Mattos](https://ma77os.com/project/alok-alive), pela
@@ -2724,5 +2724,12 @@ Arquivos src/led_mercury.rs, src/main.rs, tools/qa_led_layout.py,
 tests/test_show_models.sh e workflow experimental. Revisão
 `cc000cbde508c3d5414c3847c8b12c8aa01e6fab` sobre R60
 `5860208c36d7cc2ff59e80cfc42b901b05588884`.
-Faltam compilação, igualdade dos 32 temas anteriores, captura visual,
+CI 51490052426 aprovada: três testes Rust específicos, 4/250 casos de
+seleção esperados aprovados, regressões, Chromium SSE/HTTP, WebGL2 e
+WebGPU. Painter + expansão de LED 0,345 ms/quadro no programa 32,
+média dos ciclos 0,292 ms/quadro (CPU do CI, não benchmark nativo).
+Artefato 17729896285, SHA256
+`7f6ad8f40e308b92b4d16c6f303bfaa1b8963d7f1f4b3a4f386b4ccbc45bf159`.
+QA de comparação dos 32 temas anteriores e cinco capturas reais do
+palco foi iniciada na CI 51494141962. Faltam resultados, revisão visual,
 validação nativa e eventual integração. Nenhuma publicação.
