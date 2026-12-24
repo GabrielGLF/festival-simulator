@@ -1,0 +1,43 @@
+name: R84 venue panorama actual renderer (no deploy)
+on:
+  push:
+    branches: [qa/festival-panorama-r84]
+permissions:
+  contents: read
+  actions: read
+jobs:
+  panorama:
+    runs-on: ubuntu-latest
+    timeout-minutes: 30
+    strategy:
+      fail-fast: false
+      matrix:
+        include:
+          - {id: r81, revision: 8183dc4cd25accafd2138b2b3890713d56848ea6, build: 51597680754, artifact: festival-micro-tower-rails-r81}
+          - {id: r84, revision: 0cb69bfa459b82fdde82d3bb76b60fba8684cd4f, build: 51627671075, artifact: festival-panorama-r84}
+    env:
+      CANDIDATE_SHA: ${{ matrix.revision }}
+    steps:
+      - uses: actions/checkout@v4
+      - uses: actions/setup-node@v4
+        with:
+          node-version: 22
+      - name: Restore and verify exact version
+        env:
+          GH_TOKEN: ${{ github.token }}
+        run: |
+          gh run download ${{ matrix.build }} --name ${{ matrix.artifact }} --dir candidate
+          test "$(cat candidate/revision.txt)" = "$CANDIDATE_SHA"
+          node tools/test_festival_panorama_r84.cjs candidate --verify-only --expected-new="$CANDIDATE_SHA" --manifest=tools/qa_release_manifest_r84.json
+      - name: Compare contemplative and frontal camera fixtures
+        run: |
+          browser="$(command -v google-chrome || command -v chromium)"
+          test -n "$browser"
+          node tools/test_festival_panorama_r84.cjs candidate --mode=festival-panorama --software --backend=webgl2 --width=960 --chrome="$browser" --expected-new="$CANDIDATE_SHA" --manifest=tools/qa_release_manifest_r84.json --out=evidence
+      - uses: actions/upload-artifact@v4
+        if: always()
+        with:
+          name: r84-panorama-${{ matrix.id }}
+          path: evidence/
+          if-no-files-found: warn
+          retention-days: 7
