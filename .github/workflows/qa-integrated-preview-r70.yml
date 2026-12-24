@@ -1,0 +1,119 @@
+name: R70 integrated preview acceptance (no deploy)
+on:
+  push:
+    branches: [qa/integrated-preview-r70]
+permissions:
+  contents: read
+  actions: read
+env:
+  CANDIDATE_SHA: a1c91611fa8f2e45c286956948cb0a827d17e6f3
+  R65_SHA: 5a5961fefa5b8d0f34d13d2855ce5a8d0e4abcae
+  R69_SHA: 704dd67f962da05e8ce4f4ee782009eb329d2ab1
+jobs:
+  painter:
+    runs-on: ubuntu-latest
+    timeout-minutes: 12
+    steps:
+      - uses: actions/checkout@v4
+        with:
+          fetch-depth: 0
+      - uses: dtolnay/rust-toolchain@stable
+      - name: Confirm all 33 painters identical to reviewed sources
+        run: |
+          python3 tools/qa_led_layout.py --revision "$R65_SHA" --out base --bench 20 | tee base.log
+          python3 tools/qa_led_layout.py --revision "$R69_SHA" --out original --bench 20 | tee original.log
+          python3 tools/qa_led_layout.py --revision "$CANDIDATE_SHA" --out candidate --bench 20 | tee candidate.log
+          python3 - <<'PY'
+          from pathlib import Path
+          import hashlib,json,os
+          sets=[{p.name:p for p in Path(d).glob('*.ppm')} for d in ['base','original','candidate']]
+          base,original,candidate=sets
+          assert [len(d) for d in sets]==[31,33,33]
+          assert set(original)==set(candidate) and set(base)<=set(candidate)
+          assert set(candidate)-set(base)=={'31-mosaico-cinetico.ppm','32-asas-de-mercurio.ppm'}
+          assert all(p.read_bytes()==candidate[n].read_bytes() for n,p in base.items())
+          assert all(p.read_bytes()==candidate[n].read_bytes() for n,p in original.items())
+          summary={'candidate':os.environ['CANDIDATE_SHA'],'base':os.environ['R65_SHA'],'reviewed':os.environ['R69_SHA'],'unchanged_base':31,'unchanged_reviewed':33,'sha256':{n:hashlib.sha256(p.read_bytes()).hexdigest() for n,p in candidate.items()}}
+          Path('comparison.json').write_text(json.dumps(summary,indent=2))
+          PY
+      - uses: actions/upload-artifact@v4
+        with:
+          name: r70-painter-comparison
+          path: |
+            comparison.json
+            base.log
+            original.log
+            candidate.log
+          retention-days: 7
+  director:
+    runs-on: ubuntu-latest
+    timeout-minutes: 23
+    strategy:
+      fail-fast: false
+      matrix:
+        scenario: [buildup, mixed]
+    steps:
+      - uses: actions/checkout@v4
+      - uses: actions/setup-node@v4
+        with:
+          node-version: '22'
+      - name: Restore exact R70 build
+        env:
+          GH_TOKEN: ${{ github.token }}
+        run: |
+          gh run download 51516188112 --name festival-integrated-preview-r70 --dir candidate
+          test "$(cat candidate/revision.txt)" = "$CANDIDATE_SHA"
+      - name: Run real director with synthetic music states
+        run: |
+          browser="$(command -v google-chrome || command -v chromium)"
+          test -n "$browser"
+          node --check tools/test_camera_stress_r68.cjs
+          node tools/test_camera_stress_r68.cjs --self-test
+          node tools/test_camera_stress_r68.cjs candidate --expected-new="$CANDIDATE_SHA" --mode=director --variant=new --director-case=${{ matrix.scenario }} --software --backend=webgl2 --width=480 --chrome="$browser" --out=evidence
+      - uses: actions/upload-artifact@v4
+        if: always()
+        with:
+          name: r70-director-${{ matrix.scenario }}
+          path: evidence/
+          retention-days: 7
+  scene:
+    runs-on: ubuntu-latest
+    timeout-minutes: 22
+    strategy:
+      fail-fast: false
+      matrix:
+        include:
+          - id: wide
+            cam: 0
+            programs: '31,32'
+          - id: aerial
+            cam: 5
+            programs: '31,32'
+          - id: booth
+            cam: 3
+            programs: '30'
+    steps:
+      - uses: actions/checkout@v4
+      - name: Restore exact R70 build
+        env:
+          GH_TOKEN: ${{ github.token }}
+        run: |
+          gh run download 51516188112 --name festival-integrated-preview-r70 --dir candidate
+          test "$(cat candidate/revision.txt)" = "$CANDIDATE_SHA"
+      - name: Prepare software browser
+        run: |
+          python3 -m venv "$RUNNER_TEMP/smoke-env"
+          source "$RUNNER_TEMP/smoke-env/bin/activate"
+          python3 -m pip install --only-binary=:all: playwright==1.66.1 pillow
+      - name: Render actual integrated scene
+        run: |
+          source "$RUNNER_TEMP/smoke-env/bin/activate"
+          browser="$(command -v google-chrome || command -v chromium)"
+          test -n "$browser"
+          python3 tools/test_software_scene_smoke.py --site candidate --revision "$CANDIDATE_SHA" --executable "$browser" --backend webgl2 --camera ${{ matrix.cam }} --state high --beat 100.15 --mature-updates 2 --programs "${{ matrix.programs }}" --character progressive --out evidence
+      - uses: actions/upload-artifact@v4
+        if: always()
+        with:
+          name: r70-scene-${{ matrix.id }}
+          path: evidence/
+          retention-days: 7
