@@ -1,0 +1,1407 @@
+{
+  "round": 75,
+  "ci": 51553411784,
+  "qaRevision": "a0e00efad830174a6950259989523c6adc3a3697",
+  "artifacts": [
+    {
+      "id": 17756590297,
+      "name": "r75-soak-r65",
+      "digest": "sha256:1016270bed5d5b031acf4f4149155a878237eebb6226f809b76d11576063ac30",
+      "bytes": 3730
+    },
+    {
+      "id": 17756012413,
+      "name": "r75-soak-r72",
+      "digest": "sha256:6743d9cd2e9b6edd0c98b75b0acfdfa2a609d9e09890074c384548beda072e49",
+      "bytes": 3765
+    }
+  ],
+  "results": {
+    "r75-soak-r65": {
+      "audit": {
+        "backend": "webgl2",
+        "canvas": [
+          640,
+          360
+        ],
+        "wasm": "http://127.0.0.1:34813/new/show3d_bg.wasm",
+        "hudAdapter": "ANGLE (Google, Vulkan 1.3.0 (SwiftShader Device (Subzero) (0x0000C0DE)), SwiftShader driver) Cpu",
+        "qa": "",
+        "crowd": "",
+        "profile": {
+          "quality": "unico",
+          "scale": 1,
+          "aa": "msaa",
+          "isolate": []
+        },
+        "flags": "",
+        "wristbandLogs": [
+          "%cINFO%c src/crowd.rs:845%c Audience wristbands by sector: [51, 63, 64, 64, 64, 64, 33, 36] color: whitesmoke; background: #444 color: gray; font-style: italic color: inherit"
+        ]
+      },
+      "cycles": 6,
+      "states": [
+        {
+          "label": "1-groove",
+          "state": "GROOVE",
+          "drops": 0,
+          "dropBeat": null,
+          "fixtureBeat": 4.75,
+          "camera": "Big Room · câmera diretor: frontal monumental",
+          "audio": true,
+          "control": true
+        },
+        {
+          "label": "1-false-forecast",
+          "state": "BUILDUP",
+          "drops": 0,
+          "dropBeat": null,
+          "fixtureBeat": 6.25,
+          "camera": "Big Room · câmera diretor: frontal monumental",
+          "audio": true,
+          "control": true
+        },
+        {
+          "label": "1-confirmed",
+          "state": "DROP",
+          "drops": 1,
+          "dropBeat": 8.283332824707031,
+          "fixtureBeat": 7.75,
+          "camera": "Big Room · câmera diretor: hero do palco",
+          "audio": true,
+          "control": true
+        },
+        {
+          "label": "1-high",
+          "state": "HIGH_ENERGY",
+          "drops": 1,
+          "dropBeat": 8.283332824707031,
+          "fixtureBeat": 9.25,
+          "camera": "Big Room · câmera diretor: frontal aberto",
+          "audio": true,
+          "control": true
+        },
+        {
+          "label": "1-breakdown",
+          "state": "BREAKDOWN",
+          "drops": 1,
+          "dropBeat": 8.283332824707031,
+          "fixtureBeat": 10.75,
+          "camera": "Big Room · câmera diretor: frontal aberto",
+          "audio": true,
+          "control": false
+        },
+        {
+          "label": "2-groove",
+          "state": "GROOVE",
+          "drops": 1,
+          "dropBeat": 8.283332824707031,
+          "fixtureBeat": 20.5,
+          "camera": "Big Room · câmera diretor: frontal aberto",
+          "audio": true,
+          "control": true
+        },
+        {
+          "label": "2-false-forecast",
+          "state": "BUILDUP",
+          "drops": 1,
+          "dropBeat": 8.283332824707031,
+          "fixtureBeat": 22,
+          "camera": "Big Room · câmera diretor: frontal aberto",
+          "audio": true,
+          "control": true
+        },
+        {
+          "label": "2-confirmed",
+          "state": "DROP",
+          "drops": 2,
+          "dropBeat": 24.00115394592285,
+          "fixtureBeat": 23.5,
+          "camera": "Big Room · câmera diretor: frontal aberto",
+          "audio": true,
+          "control": true
+        },
+        {
+          "label": "2-high",
+          "state": "HIGH_ENERGY",
+          "drops": 2,
+          "dropBeat": 24.00115394592285,
+          "fixtureBeat": 25,
+          "camera": "Big Room · câmera diretor: frontal aberto",
+          "audio": true,
+          "control": true
+        },
+        {
+          "label": "2-breakdown",
+          "state": "BREAKDOWN",
+          "drops": 2,
+          "dropBeat": 24.00115394592285,
+          "fixtureBeat": 26.5,
+          "camera": "Big Room · câmera diretor: frontal aberto",
+          "audio": true,
+          "control": false
+        },
+        {
+          "label": "3-groove",
+          "state": "GROOVE",
+          "drops": 2,
+          "dropBeat": 24.00115394592285,
+          "fixtureBeat": 36.25,
+          "camera": "Big Room · câmera diretor: frontal aberto",
+          "audio": true,
+          "control": true
+        },
+        {
+          "label": "3-false-forecast",
+          "state": "BUILDUP",
+          "drops": 2,
+          "dropBeat": 24.00115394592285,
+          "fixtureBeat": 37.75,
+          "camera": "Big Room · câmera diretor: frontal aberto",
+          "audio": true,
+          "control": true
+        },
+        {
+          "label": "3-confirmed",
+          "state": "DROP",
+          "drops": 3,
+          "dropBeat": 39.75115203857422,
+          "fixtureBeat": 39.25,
+          "camera": "Big Room · câmera diretor: frontal aberto",
+          "audio": true,
+          "control": true
+        },
+        {
+          "label": "3-high",
+          "state": "HIGH_ENERGY",
+          "drops": 3,
+          "dropBeat": 39.75115203857422,
+          "fixtureBeat": 40.75,
+          "camera": "Big Room · câmera diretor: frontal aberto",
+          "audio": true,
+          "control": true
+        },
+        {
+          "label": "3-breakdown",
+          "state": "BREAKDOWN",
+          "drops": 3,
+          "dropBeat": 39.75115203857422,
+          "fixtureBeat": 42.25,
+          "camera": "Big Room · câmera diretor: frontal aberto",
+          "audio": true,
+          "control": false
+        },
+        {
+          "label": "4-groove",
+          "state": "GROOVE",
+          "drops": 3,
+          "dropBeat": 39.75115203857422,
+          "fixtureBeat": 52,
+          "camera": "Big Room · câmera diretor: frontal aberto",
+          "audio": true,
+          "control": true
+        },
+        {
+          "label": "4-false-forecast",
+          "state": "BUILDUP",
+          "drops": 3,
+          "dropBeat": 39.75115203857422,
+          "fixtureBeat": 53.5,
+          "camera": "Big Room · câmera diretor: frontal aberto",
+          "audio": true,
+          "control": true
+        },
+        {
+          "label": "4-confirmed",
+          "state": "DROP",
+          "drops": 4,
+          "dropBeat": 55.535465240478516,
+          "fixtureBeat": 55,
+          "camera": "Big Room · câmera diretor: frontal aberto",
+          "audio": true,
+          "control": true
+        },
+        {
+          "label": "4-high",
+          "state": "HIGH_ENERGY",
+          "drops": 4,
+          "dropBeat": 55.535465240478516,
+          "fixtureBeat": 56.5,
+          "camera": "Big Room · câmera diretor: frontal aberto",
+          "audio": true,
+          "control": true
+        },
+        {
+          "label": "4-breakdown",
+          "state": "BREAKDOWN",
+          "drops": 4,
+          "dropBeat": 55.535465240478516,
+          "fixtureBeat": 58,
+          "camera": "Big Room · câmera diretor: frontal aberto",
+          "audio": true,
+          "control": false
+        },
+        {
+          "label": "5-groove",
+          "state": "GROOVE",
+          "drops": 4,
+          "dropBeat": 55.535465240478516,
+          "fixtureBeat": 67.75,
+          "camera": "Big Room · câmera diretor: frontal aberto",
+          "audio": true,
+          "control": true
+        },
+        {
+          "label": "5-false-forecast",
+          "state": "BUILDUP",
+          "drops": 4,
+          "dropBeat": 55.535465240478516,
+          "fixtureBeat": 69.25,
+          "camera": "Big Room · câmera diretor: frontal aberto",
+          "audio": true,
+          "control": true
+        },
+        {
+          "label": "5-confirmed",
+          "state": "DROP",
+          "drops": 5,
+          "dropBeat": 71.25264739990234,
+          "fixtureBeat": 70.75,
+          "camera": "Big Room · câmera diretor: frontal aberto",
+          "audio": true,
+          "control": true
+        },
+        {
+          "label": "5-high",
+          "state": "HIGH_ENERGY",
+          "drops": 5,
+          "dropBeat": 71.25264739990234,
+          "fixtureBeat": 72.25,
+          "camera": "Big Room · câmera diretor: frontal aberto",
+          "audio": true,
+          "control": true
+        },
+        {
+          "label": "5-breakdown",
+          "state": "BREAKDOWN",
+          "drops": 5,
+          "dropBeat": 71.25264739990234,
+          "fixtureBeat": 73.75,
+          "camera": "Big Room · câmera diretor: frontal aberto",
+          "audio": true,
+          "control": false
+        },
+        {
+          "label": "6-groove",
+          "state": "GROOVE",
+          "drops": 5,
+          "dropBeat": 71.25264739990234,
+          "fixtureBeat": 83.5,
+          "camera": "Big Room · estética melódica · câmera diretor: frontal aberto",
+          "audio": true,
+          "control": true
+        },
+        {
+          "label": "6-false-forecast",
+          "state": "BUILDUP",
+          "drops": 5,
+          "dropBeat": 71.25264739990234,
+          "fixtureBeat": 85,
+          "camera": "Big Room · estética melódica · câmera diretor: frontal aberto",
+          "audio": true,
+          "control": true
+        },
+        {
+          "label": "6-confirmed",
+          "state": "DROP",
+          "drops": 6,
+          "dropBeat": 87.03333282470703,
+          "fixtureBeat": 86.5,
+          "camera": "Big Room · estética melódica · câmera diretor: frontal aberto",
+          "audio": true,
+          "control": true
+        },
+        {
+          "label": "6-high",
+          "state": "HIGH_ENERGY",
+          "drops": 6,
+          "dropBeat": 87.03333282470703,
+          "fixtureBeat": 88,
+          "camera": "Big Room · estética melódica · câmera diretor: frontal aberto",
+          "audio": true,
+          "control": true
+        },
+        {
+          "label": "6-breakdown",
+          "state": "BREAKDOWN",
+          "drops": 6,
+          "dropBeat": 87.03333282470703,
+          "fixtureBeat": 89.5,
+          "camera": "Big Room · estética melódica · câmera diretor: frontal aberto",
+          "audio": true,
+          "control": false
+        }
+      ],
+      "memory": [
+        {
+          "label": "warmup",
+          "heap": {
+            "usedSize": 5637656,
+            "totalSize": 7823360,
+            "embedderHeapUsedSize": 1173208,
+            "backingStorageSize": 1038290
+          },
+          "dom": {
+            "documents": 1,
+            "nodes": 334,
+            "jsEventListeners": 92
+          },
+          "postGc": {
+            "heap": {
+              "usedSize": 5526836,
+              "totalSize": 5988352,
+              "embedderHeapUsedSize": 610720,
+              "backingStorageSize": 190839
+            },
+            "dom": {
+              "documents": 1,
+              "nodes": 318,
+              "jsEventListeners": 87
+            }
+          }
+        },
+        {
+          "label": "cycle-1",
+          "heap": {
+            "usedSize": 6141592,
+            "totalSize": 6774784,
+            "embedderHeapUsedSize": 1287336,
+            "backingStorageSize": 196793
+          },
+          "dom": {
+            "documents": 1,
+            "nodes": 326,
+            "jsEventListeners": 152
+          },
+          "postGc": {
+            "heap": {
+              "usedSize": 5594652,
+              "totalSize": 6250496,
+              "embedderHeapUsedSize": 637944,
+              "backingStorageSize": 190866
+            },
+            "dom": {
+              "documents": 1,
+              "nodes": 318,
+              "jsEventListeners": 87
+            }
+          }
+        },
+        {
+          "label": "cycle-2",
+          "heap": {
+            "usedSize": 6404424,
+            "totalSize": 7299072,
+            "embedderHeapUsedSize": 1442296,
+            "backingStorageSize": 301983
+          },
+          "dom": {
+            "documents": 1,
+            "nodes": 325,
+            "jsEventListeners": 247
+          },
+          "postGc": {
+            "heap": {
+              "usedSize": 5608532,
+              "totalSize": 6512640,
+              "embedderHeapUsedSize": 653864,
+              "backingStorageSize": 190874
+            },
+            "dom": {
+              "documents": 1,
+              "nodes": 318,
+              "jsEventListeners": 87
+            }
+          }
+        },
+        {
+          "label": "cycle-3",
+          "heap": {
+            "usedSize": 6407452,
+            "totalSize": 7299072,
+            "embedderHeapUsedSize": 1367648,
+            "backingStorageSize": 203478
+          },
+          "dom": {
+            "documents": 1,
+            "nodes": 325,
+            "jsEventListeners": 252
+          },
+          "postGc": {
+            "heap": {
+              "usedSize": 5617920,
+              "totalSize": 6512640,
+              "embedderHeapUsedSize": 691408,
+              "backingStorageSize": 190872
+            },
+            "dom": {
+              "documents": 1,
+              "nodes": 318,
+              "jsEventListeners": 87
+            }
+          }
+        },
+        {
+          "label": "cycle-4",
+          "heap": {
+            "usedSize": 6463148,
+            "totalSize": 7299072,
+            "embedderHeapUsedSize": 1434560,
+            "backingStorageSize": 204045
+          },
+          "dom": {
+            "documents": 1,
+            "nodes": 325,
+            "jsEventListeners": 252
+          },
+          "postGc": {
+            "heap": {
+              "usedSize": 5658784,
+              "totalSize": 6512640,
+              "embedderHeapUsedSize": 715800,
+              "backingStorageSize": 190867
+            },
+            "dom": {
+              "documents": 1,
+              "nodes": 318,
+              "jsEventListeners": 87
+            }
+          }
+        },
+        {
+          "label": "cycle-5",
+          "heap": {
+            "usedSize": 6424676,
+            "totalSize": 7299072,
+            "embedderHeapUsedSize": 1362936,
+            "backingStorageSize": 204066
+          },
+          "dom": {
+            "documents": 1,
+            "nodes": 325,
+            "jsEventListeners": 257
+          },
+          "postGc": {
+            "heap": {
+              "usedSize": 5660252,
+              "totalSize": 6512640,
+              "embedderHeapUsedSize": 745144,
+              "backingStorageSize": 190865
+            },
+            "dom": {
+              "documents": 1,
+              "nodes": 318,
+              "jsEventListeners": 87
+            }
+          }
+        },
+        {
+          "label": "cycle-6",
+          "heap": {
+            "usedSize": 6426176,
+            "totalSize": 7299072,
+            "embedderHeapUsedSize": 1580960,
+            "backingStorageSize": 204438
+          },
+          "dom": {
+            "documents": 1,
+            "nodes": 326,
+            "jsEventListeners": 257
+          },
+          "postGc": {
+            "heap": {
+              "usedSize": 5661460,
+              "totalSize": 6512640,
+              "embedderHeapUsedSize": 769776,
+              "backingStorageSize": 190866
+            },
+            "dom": {
+              "documents": 1,
+              "nodes": 318,
+              "jsEventListeners": 87
+            }
+          }
+        },
+        {
+          "label": "settled-1",
+          "heap": {
+            "usedSize": 5994224,
+            "totalSize": 7036928,
+            "embedderHeapUsedSize": 1208112,
+            "backingStorageSize": 198617
+          },
+          "dom": {
+            "documents": 1,
+            "nodes": 318,
+            "jsEventListeners": 182
+          },
+          "postGc": {
+            "heap": {
+              "usedSize": 5662484,
+              "totalSize": 6512640,
+              "embedderHeapUsedSize": 781752,
+              "backingStorageSize": 190866
+            },
+            "dom": {
+              "documents": 1,
+              "nodes": 318,
+              "jsEventListeners": 87
+            }
+          }
+        },
+        {
+          "label": "settled-2",
+          "heap": {
+            "usedSize": 5694544,
+            "totalSize": 6774784,
+            "embedderHeapUsedSize": 1038528,
+            "backingStorageSize": 191630
+          },
+          "dom": {
+            "documents": 1,
+            "nodes": 318,
+            "jsEventListeners": 92
+          },
+          "postGc": {
+            "heap": {
+              "usedSize": 5662168,
+              "totalSize": 6512640,
+              "embedderHeapUsedSize": 781256,
+              "backingStorageSize": 190866
+            },
+            "dom": {
+              "documents": 1,
+              "nodes": 318,
+              "jsEventListeners": 87
+            }
+          }
+        },
+        {
+          "label": "settled-3",
+          "heap": {
+            "usedSize": 5695236,
+            "totalSize": 6774784,
+            "embedderHeapUsedSize": 1251536,
+            "backingStorageSize": 191616
+          },
+          "dom": {
+            "documents": 1,
+            "nodes": 319,
+            "jsEventListeners": 97
+          },
+          "postGc": {
+            "heap": {
+              "usedSize": 5661984,
+              "totalSize": 6512640,
+              "embedderHeapUsedSize": 781824,
+              "backingStorageSize": 190866
+            },
+            "dom": {
+              "documents": 1,
+              "nodes": 318,
+              "jsEventListeners": 87
+            }
+          }
+        }
+      ],
+      "settled": [
+        {
+          "label": "settled-1",
+          "heap": {
+            "usedSize": 5994224,
+            "totalSize": 7036928,
+            "embedderHeapUsedSize": 1208112,
+            "backingStorageSize": 198617
+          },
+          "dom": {
+            "documents": 1,
+            "nodes": 318,
+            "jsEventListeners": 182
+          },
+          "postGc": {
+            "heap": {
+              "usedSize": 5662484,
+              "totalSize": 6512640,
+              "embedderHeapUsedSize": 781752,
+              "backingStorageSize": 190866
+            },
+            "dom": {
+              "documents": 1,
+              "nodes": 318,
+              "jsEventListeners": 87
+            }
+          }
+        },
+        {
+          "label": "settled-2",
+          "heap": {
+            "usedSize": 5694544,
+            "totalSize": 6774784,
+            "embedderHeapUsedSize": 1038528,
+            "backingStorageSize": 191630
+          },
+          "dom": {
+            "documents": 1,
+            "nodes": 318,
+            "jsEventListeners": 92
+          },
+          "postGc": {
+            "heap": {
+              "usedSize": 5662168,
+              "totalSize": 6512640,
+              "embedderHeapUsedSize": 781256,
+              "backingStorageSize": 190866
+            },
+            "dom": {
+              "documents": 1,
+              "nodes": 318,
+              "jsEventListeners": 87
+            }
+          }
+        },
+        {
+          "label": "settled-3",
+          "heap": {
+            "usedSize": 5695236,
+            "totalSize": 6774784,
+            "embedderHeapUsedSize": 1251536,
+            "backingStorageSize": 191616
+          },
+          "dom": {
+            "documents": 1,
+            "nodes": 319,
+            "jsEventListeners": 97
+          },
+          "postGc": {
+            "heap": {
+              "usedSize": 5661984,
+              "totalSize": 6512640,
+              "embedderHeapUsedSize": 781824,
+              "backingStorageSize": 190866
+            },
+            "dom": {
+              "documents": 1,
+              "nodes": 318,
+              "jsEventListeners": 87
+            }
+          }
+        }
+      ],
+      "revisions": {
+        "new": "5a5961fefa5b8d0f34d13d2855ce5a8d0e4abcae",
+        "stock": null
+      },
+      "manifestChecked": {
+        "candidate": 12
+      },
+      "stepClock": true,
+      "pass": "production-soak",
+      "collectGc": true,
+      "notes": "Software functional step-clock scene integrity; not real-time audio, FPS or leak guarantee."
+    },
+    "r75-soak-r72": {
+      "audit": {
+        "backend": "webgl2",
+        "canvas": [
+          640,
+          360
+        ],
+        "wasm": "http://127.0.0.1:46367/new/show3d_bg.wasm",
+        "hudAdapter": "ANGLE (Google, Vulkan 1.3.0 (SwiftShader Device (Subzero) (0x0000C0DE)), SwiftShader driver) Cpu",
+        "qa": "",
+        "crowd": "",
+        "profile": {
+          "quality": "unico",
+          "scale": 1,
+          "aa": "msaa",
+          "isolate": []
+        },
+        "flags": "",
+        "wristbandLogs": [
+          "%cINFO%c src/crowd.rs:845%c Audience wristbands by sector: [51, 63, 64, 64, 64, 64, 33, 36] color: whitesmoke; background: #444 color: gray; font-style: italic color: inherit"
+        ]
+      },
+      "cycles": 6,
+      "states": [
+        {
+          "label": "1-groove",
+          "state": "GROOVE",
+          "drops": 0,
+          "dropBeat": null,
+          "fixtureBeat": 4.75,
+          "camera": "Big Room · câmera diretor: frontal monumental",
+          "audio": true,
+          "control": true
+        },
+        {
+          "label": "1-false-forecast",
+          "state": "BUILDUP",
+          "drops": 0,
+          "dropBeat": null,
+          "fixtureBeat": 6.25,
+          "camera": "Big Room · câmera diretor: frontal monumental",
+          "audio": true,
+          "control": true
+        },
+        {
+          "label": "1-confirmed",
+          "state": "DROP",
+          "drops": 1,
+          "dropBeat": 8.285466194152832,
+          "fixtureBeat": 7.75,
+          "camera": "Big Room · câmera diretor: hero do palco",
+          "audio": true,
+          "control": true
+        },
+        {
+          "label": "1-high",
+          "state": "HIGH_ENERGY",
+          "drops": 1,
+          "dropBeat": 8.285466194152832,
+          "fixtureBeat": 9.25,
+          "camera": "Big Room · câmera diretor: frontal aberto",
+          "audio": true,
+          "control": true
+        },
+        {
+          "label": "1-breakdown",
+          "state": "BREAKDOWN",
+          "drops": 1,
+          "dropBeat": 8.285466194152832,
+          "fixtureBeat": 10.75,
+          "camera": "Big Room · câmera diretor: frontal aberto",
+          "audio": true,
+          "control": false
+        },
+        {
+          "label": "2-groove",
+          "state": "GROOVE",
+          "drops": 1,
+          "dropBeat": 8.285466194152832,
+          "fixtureBeat": 20.5,
+          "camera": "Big Room · câmera diretor: frontal aberto",
+          "audio": true,
+          "control": true
+        },
+        {
+          "label": "2-false-forecast",
+          "state": "BUILDUP",
+          "drops": 1,
+          "dropBeat": 8.285466194152832,
+          "fixtureBeat": 22,
+          "camera": "Big Room · câmera diretor: frontal aberto",
+          "audio": true,
+          "control": true
+        },
+        {
+          "label": "2-confirmed",
+          "state": "DROP",
+          "drops": 2,
+          "dropBeat": 24.002113342285156,
+          "fixtureBeat": 23.5,
+          "camera": "Big Room · câmera diretor: frontal aberto",
+          "audio": true,
+          "control": true
+        },
+        {
+          "label": "2-high",
+          "state": "HIGH_ENERGY",
+          "drops": 2,
+          "dropBeat": 24.002113342285156,
+          "fixtureBeat": 25,
+          "camera": "Big Room · câmera diretor: frontal aberto",
+          "audio": true,
+          "control": true
+        },
+        {
+          "label": "2-breakdown",
+          "state": "BREAKDOWN",
+          "drops": 2,
+          "dropBeat": 24.002113342285156,
+          "fixtureBeat": 26.5,
+          "camera": "Big Room · câmera diretor: frontal aberto",
+          "audio": true,
+          "control": false
+        },
+        {
+          "label": "3-groove",
+          "state": "GROOVE",
+          "drops": 2,
+          "dropBeat": 24.002113342285156,
+          "fixtureBeat": 36.25,
+          "camera": "Big Room · câmera diretor: frontal aberto",
+          "audio": true,
+          "control": true
+        },
+        {
+          "label": "3-false-forecast",
+          "state": "BUILDUP",
+          "drops": 2,
+          "dropBeat": 24.002113342285156,
+          "fixtureBeat": 37.75,
+          "camera": "Big Room · câmera diretor: frontal aberto",
+          "audio": true,
+          "control": true
+        },
+        {
+          "label": "3-confirmed",
+          "state": "DROP",
+          "drops": 3,
+          "dropBeat": 39.78333282470703,
+          "fixtureBeat": 39.25,
+          "camera": "Big Room · câmera diretor: frontal aberto",
+          "audio": true,
+          "control": true
+        },
+        {
+          "label": "3-high",
+          "state": "HIGH_ENERGY",
+          "drops": 3,
+          "dropBeat": 39.78333282470703,
+          "fixtureBeat": 40.75,
+          "camera": "Big Room · câmera diretor: frontal aberto",
+          "audio": true,
+          "control": true
+        },
+        {
+          "label": "3-breakdown",
+          "state": "BREAKDOWN",
+          "drops": 3,
+          "dropBeat": 39.78333282470703,
+          "fixtureBeat": 42.25,
+          "camera": "Big Room · câmera diretor: frontal aberto",
+          "audio": true,
+          "control": false
+        },
+        {
+          "label": "4-groove",
+          "state": "GROOVE",
+          "drops": 3,
+          "dropBeat": 39.78333282470703,
+          "fixtureBeat": 52,
+          "camera": "Big Room · câmera diretor: frontal aberto",
+          "audio": true,
+          "control": true
+        },
+        {
+          "label": "4-false-forecast",
+          "state": "BUILDUP",
+          "drops": 3,
+          "dropBeat": 39.78333282470703,
+          "fixtureBeat": 53.5,
+          "camera": "Big Room · câmera diretor: frontal aberto",
+          "audio": true,
+          "control": true
+        },
+        {
+          "label": "4-confirmed",
+          "state": "DROP",
+          "drops": 4,
+          "dropBeat": 55.502647399902344,
+          "fixtureBeat": 55,
+          "camera": "Big Room · câmera diretor: frontal aberto",
+          "audio": true,
+          "control": true
+        },
+        {
+          "label": "4-high",
+          "state": "HIGH_ENERGY",
+          "drops": 4,
+          "dropBeat": 55.502647399902344,
+          "fixtureBeat": 56.5,
+          "camera": "Big Room · câmera diretor: frontal aberto",
+          "audio": true,
+          "control": true
+        },
+        {
+          "label": "4-breakdown",
+          "state": "BREAKDOWN",
+          "drops": 4,
+          "dropBeat": 55.502647399902344,
+          "fixtureBeat": 58,
+          "camera": "Big Room · câmera diretor: frontal aberto",
+          "audio": true,
+          "control": false
+        },
+        {
+          "label": "5-groove",
+          "state": "GROOVE",
+          "drops": 4,
+          "dropBeat": 55.502647399902344,
+          "fixtureBeat": 67.75,
+          "camera": "Big Room · estética melódica · câmera diretor: frontal aberto",
+          "audio": true,
+          "control": true
+        },
+        {
+          "label": "5-false-forecast",
+          "state": "BUILDUP",
+          "drops": 4,
+          "dropBeat": 55.502647399902344,
+          "fixtureBeat": 69.25,
+          "camera": "Big Room · estética melódica · câmera diretor: frontal aberto",
+          "audio": true,
+          "control": true
+        },
+        {
+          "label": "5-confirmed",
+          "state": "DROP",
+          "drops": 5,
+          "dropBeat": 71.2508316040039,
+          "fixtureBeat": 70.75,
+          "camera": "Big Room · estética melódica · câmera diretor: frontal aberto",
+          "audio": true,
+          "control": true
+        },
+        {
+          "label": "5-high",
+          "state": "HIGH_ENERGY",
+          "drops": 5,
+          "dropBeat": 71.2508316040039,
+          "fixtureBeat": 72.25,
+          "camera": "Big Room · estética melódica · câmera diretor: frontal aberto",
+          "audio": true,
+          "control": true
+        },
+        {
+          "label": "5-breakdown",
+          "state": "BREAKDOWN",
+          "drops": 5,
+          "dropBeat": 71.2508316040039,
+          "fixtureBeat": 73.75,
+          "camera": "Big Room · estética melódica · câmera diretor: frontal aberto",
+          "audio": true,
+          "control": false
+        },
+        {
+          "label": "6-groove",
+          "state": "GROOVE",
+          "drops": 5,
+          "dropBeat": 71.2508316040039,
+          "fixtureBeat": 83.5,
+          "camera": "Big Room · estética melódica · câmera diretor: frontal aberto",
+          "audio": true,
+          "control": true
+        },
+        {
+          "label": "6-false-forecast",
+          "state": "BUILDUP",
+          "drops": 5,
+          "dropBeat": 71.2508316040039,
+          "fixtureBeat": 85,
+          "camera": "Big Room · estética melódica · câmera diretor: frontal aberto",
+          "audio": true,
+          "control": true
+        },
+        {
+          "label": "6-confirmed",
+          "state": "DROP",
+          "drops": 6,
+          "dropBeat": 87.03333282470703,
+          "fixtureBeat": 86.5,
+          "camera": "Big Room · estética melódica · câmera diretor: frontal aberto",
+          "audio": true,
+          "control": true
+        },
+        {
+          "label": "6-high",
+          "state": "HIGH_ENERGY",
+          "drops": 6,
+          "dropBeat": 87.03333282470703,
+          "fixtureBeat": 88,
+          "camera": "Big Room · estética melódica · câmera diretor: frontal aberto",
+          "audio": true,
+          "control": true
+        },
+        {
+          "label": "6-breakdown",
+          "state": "BREAKDOWN",
+          "drops": 6,
+          "dropBeat": 87.03333282470703,
+          "fixtureBeat": 89.5,
+          "camera": "Big Room · estética melódica · câmera diretor: frontal aberto",
+          "audio": true,
+          "control": false
+        }
+      ],
+      "memory": [
+        {
+          "label": "warmup",
+          "heap": {
+            "usedSize": 6233600,
+            "totalSize": 8871936,
+            "embedderHeapUsedSize": 1161792,
+            "backingStorageSize": 1038879
+          },
+          "dom": {
+            "documents": 1,
+            "nodes": 334,
+            "jsEventListeners": 92
+          },
+          "postGc": {
+            "heap": {
+              "usedSize": 5532056,
+              "totalSize": 5988352,
+              "embedderHeapUsedSize": 611368,
+              "backingStorageSize": 191425
+            },
+            "dom": {
+              "documents": 1,
+              "nodes": 318,
+              "jsEventListeners": 87
+            }
+          }
+        },
+        {
+          "label": "cycle-1",
+          "heap": {
+            "usedSize": 6101136,
+            "totalSize": 6774784,
+            "embedderHeapUsedSize": 1273272,
+            "backingStorageSize": 196751
+          },
+          "dom": {
+            "documents": 1,
+            "nodes": 326,
+            "jsEventListeners": 157
+          },
+          "postGc": {
+            "heap": {
+              "usedSize": 5600300,
+              "totalSize": 6250496,
+              "embedderHeapUsedSize": 639808,
+              "backingStorageSize": 191452
+            },
+            "dom": {
+              "documents": 1,
+              "nodes": 318,
+              "jsEventListeners": 87
+            }
+          }
+        },
+        {
+          "label": "cycle-2",
+          "heap": {
+            "usedSize": 6480352,
+            "totalSize": 7561216,
+            "embedderHeapUsedSize": 1456152,
+            "backingStorageSize": 303198
+          },
+          "dom": {
+            "documents": 1,
+            "nodes": 325,
+            "jsEventListeners": 247
+          },
+          "postGc": {
+            "heap": {
+              "usedSize": 5647076,
+              "totalSize": 6512640,
+              "embedderHeapUsedSize": 658184,
+              "backingStorageSize": 191460
+            },
+            "dom": {
+              "documents": 1,
+              "nodes": 318,
+              "jsEventListeners": 87
+            }
+          }
+        },
+        {
+          "label": "cycle-3",
+          "heap": {
+            "usedSize": 6457800,
+            "totalSize": 7299072,
+            "embedderHeapUsedSize": 1404536,
+            "backingStorageSize": 204647
+          },
+          "dom": {
+            "documents": 1,
+            "nodes": 325,
+            "jsEventListeners": 257
+          },
+          "postGc": {
+            "heap": {
+              "usedSize": 5653424,
+              "totalSize": 6512640,
+              "embedderHeapUsedSize": 685360,
+              "backingStorageSize": 191458
+            },
+            "dom": {
+              "documents": 1,
+              "nodes": 318,
+              "jsEventListeners": 92
+            }
+          }
+        },
+        {
+          "label": "cycle-4",
+          "heap": {
+            "usedSize": 6448928,
+            "totalSize": 7299072,
+            "embedderHeapUsedSize": 1454888,
+            "backingStorageSize": 204628
+          },
+          "dom": {
+            "documents": 1,
+            "nodes": 325,
+            "jsEventListeners": 267
+          },
+          "postGc": {
+            "heap": {
+              "usedSize": 5662640,
+              "totalSize": 6512640,
+              "embedderHeapUsedSize": 716488,
+              "backingStorageSize": 191453
+            },
+            "dom": {
+              "documents": 1,
+              "nodes": 318,
+              "jsEventListeners": 87
+            }
+          }
+        },
+        {
+          "label": "cycle-5",
+          "heap": {
+            "usedSize": 6433028,
+            "totalSize": 7299072,
+            "embedderHeapUsedSize": 1352472,
+            "backingStorageSize": 204390
+          },
+          "dom": {
+            "documents": 1,
+            "nodes": 326,
+            "jsEventListeners": 252
+          },
+          "postGc": {
+            "heap": {
+              "usedSize": 5666008,
+              "totalSize": 6512640,
+              "embedderHeapUsedSize": 752096,
+              "backingStorageSize": 191451
+            },
+            "dom": {
+              "documents": 1,
+              "nodes": 318,
+              "jsEventListeners": 87
+            }
+          }
+        },
+        {
+          "label": "cycle-6",
+          "heap": {
+            "usedSize": 6438208,
+            "totalSize": 7299072,
+            "embedderHeapUsedSize": 1432288,
+            "backingStorageSize": 205044
+          },
+          "dom": {
+            "documents": 1,
+            "nodes": 325,
+            "jsEventListeners": 262
+          },
+          "postGc": {
+            "heap": {
+              "usedSize": 5666860,
+              "totalSize": 6512640,
+              "embedderHeapUsedSize": 777656,
+              "backingStorageSize": 191452
+            },
+            "dom": {
+              "documents": 1,
+              "nodes": 318,
+              "jsEventListeners": 87
+            }
+          }
+        },
+        {
+          "label": "settled-1",
+          "heap": {
+            "usedSize": 6000860,
+            "totalSize": 7036928,
+            "embedderHeapUsedSize": 1237464,
+            "backingStorageSize": 199187
+          },
+          "dom": {
+            "documents": 1,
+            "nodes": 318,
+            "jsEventListeners": 187
+          },
+          "postGc": {
+            "heap": {
+              "usedSize": 5668148,
+              "totalSize": 6512640,
+              "embedderHeapUsedSize": 790112,
+              "backingStorageSize": 191452
+            },
+            "dom": {
+              "documents": 1,
+              "nodes": 318,
+              "jsEventListeners": 87
+            }
+          }
+        },
+        {
+          "label": "settled-2",
+          "heap": {
+            "usedSize": 5700544,
+            "totalSize": 6774784,
+            "embedderHeapUsedSize": 1017120,
+            "backingStorageSize": 192205
+          },
+          "dom": {
+            "documents": 1,
+            "nodes": 318,
+            "jsEventListeners": 92
+          },
+          "postGc": {
+            "heap": {
+              "usedSize": 5667876,
+              "totalSize": 6512640,
+              "embedderHeapUsedSize": 789744,
+              "backingStorageSize": 191452
+            },
+            "dom": {
+              "documents": 1,
+              "nodes": 318,
+              "jsEventListeners": 87
+            }
+          }
+        },
+        {
+          "label": "settled-3",
+          "heap": {
+            "usedSize": 5700840,
+            "totalSize": 6774784,
+            "embedderHeapUsedSize": 1225160,
+            "backingStorageSize": 192212
+          },
+          "dom": {
+            "documents": 1,
+            "nodes": 319,
+            "jsEventListeners": 97
+          },
+          "postGc": {
+            "heap": {
+              "usedSize": 5667584,
+              "totalSize": 6512640,
+              "embedderHeapUsedSize": 789928,
+              "backingStorageSize": 191452
+            },
+            "dom": {
+              "documents": 1,
+              "nodes": 318,
+              "jsEventListeners": 87
+            }
+          }
+        }
+      ],
+      "settled": [
+        {
+          "label": "settled-1",
+          "heap": {
+            "usedSize": 6000860,
+            "totalSize": 7036928,
+            "embedderHeapUsedSize": 1237464,
+            "backingStorageSize": 199187
+          },
+          "dom": {
+            "documents": 1,
+            "nodes": 318,
+            "jsEventListeners": 187
+          },
+          "postGc": {
+            "heap": {
+              "usedSize": 5668148,
+              "totalSize": 6512640,
+              "embedderHeapUsedSize": 790112,
+              "backingStorageSize": 191452
+            },
+            "dom": {
+              "documents": 1,
+              "nodes": 318,
+              "jsEventListeners": 87
+            }
+          }
+        },
+        {
+          "label": "settled-2",
+          "heap": {
+            "usedSize": 5700544,
+            "totalSize": 6774784,
+            "embedderHeapUsedSize": 1017120,
+            "backingStorageSize": 192205
+          },
+          "dom": {
+            "documents": 1,
+            "nodes": 318,
+            "jsEventListeners": 92
+          },
+          "postGc": {
+            "heap": {
+              "usedSize": 5667876,
+              "totalSize": 6512640,
+              "embedderHeapUsedSize": 789744,
+              "backingStorageSize": 191452
+            },
+            "dom": {
+              "documents": 1,
+              "nodes": 318,
+              "jsEventListeners": 87
+            }
+          }
+        },
+        {
+          "label": "settled-3",
+          "heap": {
+            "usedSize": 5700840,
+            "totalSize": 6774784,
+            "embedderHeapUsedSize": 1225160,
+            "backingStorageSize": 192212
+          },
+          "dom": {
+            "documents": 1,
+            "nodes": 319,
+            "jsEventListeners": 97
+          },
+          "postGc": {
+            "heap": {
+              "usedSize": 5667584,
+              "totalSize": 6512640,
+              "embedderHeapUsedSize": 789928,
+              "backingStorageSize": 191452
+            },
+            "dom": {
+              "documents": 1,
+              "nodes": 318,
+              "jsEventListeners": 87
+            }
+          }
+        }
+      ],
+      "revisions": {
+        "new": "f1328085d8e3889ae516352797365faf87ee7f39",
+        "stock": null
+      },
+      "manifestChecked": {
+        "candidate": 12
+      },
+      "stepClock": true,
+      "pass": "production-soak",
+      "collectGc": true,
+      "notes": "Software functional step-clock scene integrity; not real-time audio, FPS or leak guarantee."
+    }
+  },
+  "interpretation": "Both functional tests passed. R72 temporary extra 5 JS event listeners at cycle3 return to87 beginning cycle4, retained through all three settled points. DOM stable; final postGC JS heap R72 5600 bytes above R65. No evidence of persistent listener growth over this sample, not general leak proof.",
+  "softwareOnly": true
+}

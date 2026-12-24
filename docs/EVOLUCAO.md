@@ -2909,7 +2909,7 @@ Sem alteração runtime, sem publicação.
 
 ## Rodada 75 — 24/12/2026, 06h15 BRT — ampliar diagnóstico pós-GC
 
-**Status:** teste experimental iniciado, sem alteração em R65 ou R72.
+**Status:** diagnóstico ampliado 2/2 aprovado, sem alteração em R65 ou R72.
 A R74 teve ambos os resultados funcionais aprovados, mas o último
 ponto da R72 mostrou cinco listeners além do valor pós-coleta inicial.
 Amostra isolada não permite afirmar vazamento. Repetir nos mesmos dois
@@ -2918,5 +2918,31 @@ e, ao final, três amostras adicionais separadas por nova atualização
 real do HUD no breakdown, duas coletas explícitas por amostra. O
 objetivo é distinguir variação transitória de uma tendência crescente,
 não forçar um resultado aprovado. QA `a0e00efad830174a6950259989523c6adc3a3697`, CI
-51553411784. Mesmo relógio funcional e cena software 640×360, sem
-benchmark de latência, FPS ou memória GPU. Nenhuma publicação.
+51553411784 aprovada 2/2. Ambas completaram 30 fases, seis impactos
+únicos, zero falsos/duplicados e três amostras estabilizadas no breakdown.
+Pós-GC: a R65 manteve 87 listeners; R72 apresentou 92 apenas no ciclo
+3 e retornou a 87 a partir do ciclo 4, inclusive nos últimos três
+pontos. DOM permaneceu 318 nós nos dez pontos de ambas. As heaps JS
+nos três pontos estabilizados foram 5.662.484 / 5.662.168 / 5.661.984
+(R65) e 5.668.148 / 5.667.876 / 5.667.584 bytes (R72). A diferença
+final é 5.600 bytes. Embedder final 781.824 vs 789.928 bytes. Isso
+favorece a interpretação de retenção transitória de wrappers, não
+mostra crescimento persistente dos listeners ou DOM na amostra;
+não prova ausência de vazamento em qualquer sessão. Evidência
+`docs/qa/r75-settled-soak.json`. Relógio funcional e software 640×360,
+sem benchmark de latência, FPS ou memória GPU. Nenhuma publicação.
+
+## Rodada 76 — 24/12/2026, 06h45 BRT — preservar os seis tipos de fogos de artifício
+
+**Status:** comparação visual iniciada, não altera o runtime.
+Gabriel pediu fogos variados e realistas, e as atrações e luzes integradas
+não podem reduzir o destaque da pirotecnia. Comparar o build prioritário
+R65 e a prévia R72, seis tipos existentes (peônia, crisântemo, salgueiro,
+palmeira, cometa e cascata) em enquadramento frontal aberto. Captura do
+WASM real em modo QA de desenho, idade fixa (cometa 0,65; demais 2,2),
+Chromium software 960×540. Cada build tem manifesto validado e gate
+de diversidade de imagem; a análise visual confere se as seis formas
+permanecem legíveis no céu e sem obstrução adicional. Não confundir
+captura forçada com timing musical real nem desempenho RTX.
+QA `f8420b52b9b785bb438264255375e54b5156716b`, CI 51558470926, dois jobs. Nenhuma alteração
+no palco, áudio, efeitos existentes ou deploy.
