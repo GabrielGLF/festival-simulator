@@ -1,0 +1,45 @@
+name: R80 micro LED actual screen comparisons (no deploy)
+on:
+  push:
+    branches: [qa/micro-led-rails-r80]
+permissions:
+  contents: read
+  actions: read
+jobs:
+  micro:
+    runs-on: ubuntu-latest
+    timeout-minutes: 32
+    strategy:
+      fail-fast: false
+      matrix:
+        include:
+          - {id: r78-front, cam: 0, revision: 56b22f2d9b60f019931b462b3ad1225090ff147e, build: 51568406579, artifact: festival-peony-beads-r78}
+          - {id: r78-wide, cam: 12, revision: 56b22f2d9b60f019931b462b3ad1225090ff147e, build: 51568406579, artifact: festival-peony-beads-r78}
+          - {id: r80-front, cam: 0, revision: e1786d6734551bb8ec8a50445f8c0612afa102a8, build: 51583040317, artifact: festival-micro-led-rails-r80}
+          - {id: r80-wide, cam: 12, revision: e1786d6734551bb8ec8a50445f8c0612afa102a8, build: 51583040317, artifact: festival-micro-led-rails-r80}
+    env:
+      CANDIDATE_SHA: ${{ matrix.revision }}
+    steps:
+      - uses: actions/checkout@v4
+      - uses: actions/setup-node@v4
+        with:
+          node-version: 22
+      - name: Restore and hash-check exact version
+        env:
+          GH_TOKEN: ${{ github.token }}
+        run: |
+          gh run download ${{ matrix.build }} --name ${{ matrix.artifact }} --dir candidate
+          test "$(cat candidate/revision.txt)" = "$CANDIDATE_SHA"
+          node tools/test_integrated_soak_r74.cjs candidate --verify-only --expected-new="$CANDIDATE_SHA" --manifest=tools/qa_release_manifest_r80.json
+      - name: Capture fixed synthetic micro accent phases on the actual LED
+        run: |
+          browser="$(command -v google-chrome || command -v chromium)"
+          test -n "$browser"
+          node tools/test_micro_led_rails_r80.cjs candidate --mode=micro-led-visual --micro-cam=${{ matrix.cam }} --software --backend=webgl2 --width=960 --chrome="$browser" --expected-new="$CANDIDATE_SHA" --manifest=tools/qa_release_manifest_r80.json --out=evidence
+      - uses: actions/upload-artifact@v4
+        if: always()
+        with:
+          name: r80-micro-visual-${{ matrix.id }}
+          path: evidence/
+          if-no-files-found: warn
+          retention-days: 7
