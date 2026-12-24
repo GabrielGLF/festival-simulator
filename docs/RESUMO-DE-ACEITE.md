@@ -220,4 +220,6 @@ auditoria ou validação; não acrescenta recurso visual.
 | 75 | ampliar comparação para seis ciclos e amostras pós-GC estabilizadas | QA 2/2 aprovado; 87 listeners estabilizados nas duas versões; sem deploy |
 | 76 | revisar visualmente os seis fogos na R65 e R72 | Preservação 2/2; peônia e cometa pedem revisão de fase; sem deploy |
 | 77 | verificar visibilidade dos fogos em fases e câmeras distintas | 2/2; cometa legível, peônia pede contraste; sem deploy |
-| 78 | peônia com brasas coloridas mais legíveis | Compilação e testes aprovados; QA visual comparativo em andamento; sem deploy |
+| 78 | peônia com brasas coloridas mais legíveis | QA visual 4/4 aprovado; experimento não publicado |
+
+| 79 | regressão de validade dos controles e áudio na rota normal | QA em andamento; sem deploy |

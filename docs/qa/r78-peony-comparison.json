@@ -1,0 +1,147 @@
+{
+  "round": 78,
+  "run": 51573325400,
+  "qaRevision": "bb1911c0792a82d28cdbf556f80679819e05ab35",
+  "build": "56b22f2d9b60f019931b462b3ad1225090ff147e",
+  "artifacts": [
+    {
+      "id": 17763461356,
+      "name": "r78-fireworks-r72-aerial",
+      "digest": "sha256:f2ae295293510575f7578802efbb1d5b569b18098454de7c68615b759cdcf4e7",
+      "size_in_bytes": 1113110
+    },
+    {
+      "id": 17762722254,
+      "name": "r78-fireworks-r78-aerial",
+      "digest": "sha256:711bdb2874b300163d47a696f87c2ec0c5d1ee8edb2ee2d0e0c60317ef3dbf5c",
+      "size_in_bytes": 1118434
+    },
+    {
+      "id": 17761799814,
+      "name": "r78-fireworks-r78-front",
+      "digest": "sha256:fcac4ea267c7d4fd0b42bddcc39dffbbab0247ce7b1f175628f46cc4a5501726",
+      "size_in_bytes": 1038452
+    },
+    {
+      "id": 17761794655,
+      "name": "r78-fireworks-r72-front",
+      "digest": "sha256:464895810d70670c27f097fd19d4a91418bb6c75690c14b02c0b7a82123e5481",
+      "size_in_bytes": 1034018
+    }
+  ],
+  "fixture": "Exact WebGL2 software 960x540, camera 12 and 5 forced peony stages/comet control",
+  "verdict": "Improved midlife colored beads, controlled initial flash, final fade and unchanged comet, no RTX or real-time timing claim.",
+  "roi": "Side sky x145–359 and x570–759, y0–179 front or y0–101 aerial. warm_bright r>110 and r>1.35*g and r>1.12*b; near_white min RGB>235. Includes other scene elements, not particle count.",
+  "stats": {
+    "front-1.4": {
+      "r72": {
+        "warm_bright": 673,
+        "near_white": 8
+      },
+      "r78": {
+        "warm_bright": 591,
+        "near_white": 20
+      },
+      "sky_mean_abs_delta": 2.535
+    },
+    "front-1.7": {
+      "r72": {
+        "warm_bright": 97,
+        "near_white": 12
+      },
+      "r78": {
+        "warm_bright": 138,
+        "near_white": 37
+      },
+      "sky_mean_abs_delta": 1.909
+    },
+    "front-2.2": {
+      "r72": {
+        "warm_bright": 99,
+        "near_white": 4
+      },
+      "r78": {
+        "warm_bright": 131,
+        "near_white": 24
+      },
+      "sky_mean_abs_delta": 1.597
+    },
+    "front-3.4": {
+      "r72": {
+        "warm_bright": 92,
+        "near_white": 0
+      },
+      "r78": {
+        "warm_bright": 92,
+        "near_white": 0
+      },
+      "sky_mean_abs_delta": 0.198
+    },
+    "front-comet-1.2": {
+      "r72": {
+        "warm_bright": 107,
+        "near_white": 73
+      },
+      "r78": {
+        "warm_bright": 108,
+        "near_white": 73
+      },
+      "sky_mean_abs_delta": 0.666
+    },
+    "aerial-1.4": {
+      "r72": {
+        "warm_bright": 1390,
+        "near_white": 12
+      },
+      "r78": {
+        "warm_bright": 1255,
+        "near_white": 13
+      },
+      "sky_mean_abs_delta": 8.116
+    },
+    "aerial-1.7": {
+      "r72": {
+        "warm_bright": 310,
+        "near_white": 13
+      },
+      "r78": {
+        "warm_bright": 346,
+        "near_white": 32
+      },
+      "sky_mean_abs_delta": 3.922
+    },
+    "aerial-2.2": {
+      "r72": {
+        "warm_bright": 318,
+        "near_white": 4
+      },
+      "r78": {
+        "warm_bright": 353,
+        "near_white": 28
+      },
+      "sky_mean_abs_delta": 4.558
+    },
+    "aerial-3.4": {
+      "r72": {
+        "warm_bright": 294,
+        "near_white": 0
+      },
+      "r78": {
+        "warm_bright": 295,
+        "near_white": 0
+      },
+      "sky_mean_abs_delta": 0.672
+    },
+    "aerial-comet-1.2": {
+      "r72": {
+        "warm_bright": 308,
+        "near_white": 51
+      },
+      "r78": {
+        "warm_bright": 309,
+        "near_white": 52
+      },
+      "sky_mean_abs_delta": 0.736
+    }
+  }
+}

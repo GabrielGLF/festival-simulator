@@ -2984,7 +2984,7 @@ Evidência `docs/qa/r77-firework-visibility.json`. Sem deploy.
 
 ## Rodada 78 — 24/12/2026, 07h45 BRT — peônia de joias luminosas
 
-**Status:** compilação e testes concluídos; comparação visual em andamento.
+**Status:** compilação e QA visual 4/4 aprovados em software.
 A peônia colorida deve parecer uma coroa esférica de brasas brilhantes,
 não uma versão apagada do crisântemo. Aumentamos o ponto luminoso
 do sprite, suavizamos sua saturação interna e prolongamos a fase em
@@ -2992,8 +2992,7 @@ que a cor é legível, terminando em pequenas brasas quentes. Mantidos
 caminhos virtuais, malha, número de elementos e outros cinco estilos;
 sem geometria/material/textura adicional. Teste de modelo verifica
 legibilidade do alpha em duas fases, índices únicos dentro da malha
-e extinção final. Ainda precisa passar comparação visual
-do artefato real; a alteração não foi aprovada nem publicada.
+e extinção final. A comparação visual do artefato real foi aprovada; ainda sem aceite nativo ou publicação.
 Branch `experiment/peony-beads-r78`, revisão `56b22f2d9b60f019931b462b3ad1225090ff147e`,
 CI 51568406579. A R65 prioritária permanece congelada.
 
@@ -3006,3 +3005,30 @@ idênticos à R72. Comparação isolada CI 51573325400, revisão QA
 duas câmeras, três fases da peônia, extinção final e cometa de
 controle. São 20 capturas reais em software WebGL2, 960×540.
 Sem alegação de FPS nativo, sem deploy.
+
+CI 51573325400 aprovada 4/4; os quatro ZIPs verificados e as vinte
+capturas revisadas. A R78 apresenta pontos de luz coloridos mais
+legíveis em 1,7 e 2,2 e flash inicial ligeiramente mais claro, sem
+perder desenho, nem criar halos dominantes sobre o palco. Em 3,4
+a extinção volta ao mesmo fundo, e o cometa de controle permanece
+visualmente equivalente. Nas regiões laterais do céu, as amostras
+quentes brilhantes passam de 97→138 e 99→131 no frontal; no aéreo,
+310→346 e 318→353 (idades 1,7/2,2). É métrica de pixels da imagem,
+não número de partículas ou prova de latência. Em 1,4 parte do
+vermelho fica mais branco, coerente com o flash inicial. Evidência
+`docs/qa/r78-peony-comparison.json`. R78 aprovada como prévia
+isolada, não publicada, requer validação RTX.
+
+## Rodada 79 — 24/12/2026, 08h45 BRT — regressão de controles e áudio no caminho real
+
+**Status:** QA funcional em andamento, sem alteração do runtime.
+Antes de acumular mais recursos, comparar R65 prioritária com R78.
+Renderer WASM via rota normal, pacotes artificiais no relógio funcional
+já usado na R74. Treze fases com filtro baixo/alto, loop de 1/4,
+FX, sobreposição de decks, dados ausentes, vencidos, deck incorreto
+e recuperação dos controles e espectro. Cada fase exige HUD novo
+e depois novo HUD estabilizado, sem drop falso. Por fim, um impacto
+sintético confirmado com controles ativos deve gerar exatamente um
+drop. Chromium WebGL2 software 640×360, não teste de VirtualDJ real,
+latência ou FPS. QA `1ae8eb20156a9490fa2c8a38bcc7f39fad9726ad`,
+CI 51578191991. R65 permanece congelada; nenhum deploy.
