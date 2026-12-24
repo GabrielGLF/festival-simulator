@@ -3021,7 +3021,7 @@ isolada, não publicada, requer validação RTX.
 
 ## Rodada 79 — 24/12/2026, 08h45 BRT — regressão de controles e áudio no caminho real
 
-**Status:** QA funcional em andamento, sem alteração do runtime.
+**Status:** QA funcional 2/2 aprovado, sem alteração do runtime.
 Antes de acumular mais recursos, comparar R65 prioritária com R78.
 Renderer WASM via rota normal, pacotes artificiais no relógio funcional
 já usado na R74. Treze fases com filtro baixo/alto, loop de 1/4,
@@ -3032,3 +3032,33 @@ sintético confirmado com controles ativos deve gerar exatamente um
 drop. Chromium WebGL2 software 640×360, não teste de VirtualDJ real,
 latência ou FPS. QA `1ae8eb20156a9490fa2c8a38bcc7f39fad9726ad`,
 CI 51578191991. R65 permanece congelada; nenhum deploy.
+
+CI 51578191991 concluída 2/2. ZIPs conferidos por SHA256. Ambas
+versões aceitaram controles válidos, ignoraram controles nulos,
+vencidos e do deck incorreto, trataram espectro vencido/nulo sem
+invalidar os controles e recuperaram ambos depois. Cada uma teve
+13 transições em GROOVE com zero drops, e exatamente um após
+o impacto confirmado. R65 e R78 usaram a rota normal, escala 1
+e MSAA, WebGL2 software; o relógio foi funcional, não real.
+Evidência `docs/qa/r79-live-control-contract.json`. Não comprova
+reação de cada luz, desempenho RTX ou conexão com VirtualDJ real.
+Sem publicação.
+
+## Rodada 80 — 24/12/2026, 09h15 BRT — trilhas de microbatidas no telão
+
+**Status:** experimento em compilação.
+Gabriel quer que ataques rápidos de médios e agudos sejam tão
+perceptíveis quanto as batidas graves. Refinamos a camada de
+acentos do telão: rápidas sequências ganham uma linha com núcleo
+mais definido, duas bordas suaves e um pequeno aumento de extensão,
+somente nas laterais do painel, sem interromper o programa central.
+Graves e ataques lentos mantêm exatamente a pintura anterior.
+Sem partículas, materiais ou passes adicionais, com limite de
+cinco amostras por coluna e região lateral protegida. O gate do
+drop confirmado permanece inalterado. Testes host com a pintura
+anterior como controle, 300 combinações de banda, lado, idade
+e intervalo; nove pares de imagens do grid de teste. O pacote
+será compilado e avaliado visualmente antes de aceitar.
+Branch `experiment/micro-led-rails-r80`, revisão
+`e1786d6734551bb8ec8a50445f8c0612afa102a8`, CI 51583040317.
+Nenhum FPS ou sincronização real validado; nenhuma publicação.

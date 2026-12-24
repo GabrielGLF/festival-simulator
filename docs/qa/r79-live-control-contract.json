@@ -1,0 +1,282 @@
+{
+  "round": 79,
+  "run": 51578191991,
+  "qaRevision": "1ae8eb20156a9490fa2c8a38bcc7f39fad9726ad",
+  "artifacts": [
+    {
+      "id": 17765392026,
+      "name": "r79-controls-r78",
+      "digest": "sha256:ce6403a979f5624b4c55447d8cb71a802fa2ed65ee4d62ba01605691baae5f1c",
+      "size_in_bytes": 1638
+    },
+    {
+      "id": 17763938641,
+      "name": "r79-controls-r65",
+      "digest": "sha256:843762fb2ba4febb384c9f3a14fff259f67f25952cbf6f0cab45a7ac6f56d277",
+      "size_in_bytes": 1647
+    }
+  ],
+  "results": {
+    "r65": {
+      "audit": {
+        "backend": "webgl2",
+        "canvas": [
+          640,
+          360
+        ],
+        "qa": "",
+        "profile": {
+          "quality": "unico",
+          "scale": 1,
+          "aa": "msaa",
+          "isolate": []
+        }
+      },
+      "initialDrops": 0,
+      "traces": [
+        {
+          "label": "neutral",
+          "live": true,
+          "audio": true,
+          "drops": 0,
+          "state": "GROOVE",
+          "beat": 6.25
+        },
+        {
+          "label": "low-pass",
+          "live": true,
+          "audio": true,
+          "drops": 0,
+          "state": "GROOVE",
+          "beat": 7.75
+        },
+        {
+          "label": "high-pass",
+          "live": true,
+          "audio": true,
+          "drops": 0,
+          "state": "GROOVE",
+          "beat": 9.25
+        },
+        {
+          "label": "quarter-loop",
+          "live": true,
+          "audio": true,
+          "drops": 0,
+          "state": "GROOVE",
+          "beat": 10.75
+        },
+        {
+          "label": "active-fx",
+          "live": true,
+          "audio": true,
+          "drops": 0,
+          "state": "GROOVE",
+          "beat": 13.75
+        },
+        {
+          "label": "deck-overlap",
+          "live": true,
+          "audio": true,
+          "drops": 0,
+          "state": "GROOVE",
+          "beat": 16.75
+        },
+        {
+          "label": "legacy-null",
+          "live": false,
+          "audio": true,
+          "drops": 0,
+          "state": "GROOVE",
+          "beat": 18.25
+        },
+        {
+          "label": "recover-control",
+          "live": true,
+          "audio": true,
+          "drops": 0,
+          "state": "GROOVE",
+          "beat": 19.75
+        },
+        {
+          "label": "expired",
+          "live": false,
+          "audio": true,
+          "drops": 0,
+          "state": "GROOVE",
+          "beat": 21.25
+        },
+        {
+          "label": "wrong-deck",
+          "live": false,
+          "audio": true,
+          "drops": 0,
+          "state": "GROOVE",
+          "beat": 22.75
+        },
+        {
+          "label": "audio-expired",
+          "live": true,
+          "audio": false,
+          "drops": 0,
+          "state": "GROOVE",
+          "beat": 24.25
+        },
+        {
+          "label": "audio-null",
+          "live": true,
+          "audio": false,
+          "drops": 0,
+          "state": "GROOVE",
+          "beat": 25.75
+        },
+        {
+          "label": "recover-all",
+          "live": true,
+          "audio": true,
+          "drops": 0,
+          "state": "GROOVE",
+          "beat": 27.25
+        },
+        {
+          "label": "confirmed-drop",
+          "live": true,
+          "audio": true,
+          "drops": 1,
+          "state": "DROP"
+        }
+      ]
+    },
+    "r78": {
+      "audit": {
+        "backend": "webgl2",
+        "canvas": [
+          640,
+          360
+        ],
+        "qa": "",
+        "profile": {
+          "quality": "unico",
+          "scale": 1,
+          "aa": "msaa",
+          "isolate": []
+        }
+      },
+      "initialDrops": 0,
+      "traces": [
+        {
+          "label": "neutral",
+          "live": true,
+          "audio": true,
+          "drops": 0,
+          "state": "GROOVE",
+          "beat": 6.25
+        },
+        {
+          "label": "low-pass",
+          "live": true,
+          "audio": true,
+          "drops": 0,
+          "state": "GROOVE",
+          "beat": 7.75
+        },
+        {
+          "label": "high-pass",
+          "live": true,
+          "audio": true,
+          "drops": 0,
+          "state": "GROOVE",
+          "beat": 9.25
+        },
+        {
+          "label": "quarter-loop",
+          "live": true,
+          "audio": true,
+          "drops": 0,
+          "state": "GROOVE",
+          "beat": 10.75
+        },
+        {
+          "label": "active-fx",
+          "live": true,
+          "audio": true,
+          "drops": 0,
+          "state": "GROOVE",
+          "beat": 13.75
+        },
+        {
+          "label": "deck-overlap",
+          "live": true,
+          "audio": true,
+          "drops": 0,
+          "state": "GROOVE",
+          "beat": 15.25
+        },
+        {
+          "label": "legacy-null",
+          "live": false,
+          "audio": true,
+          "drops": 0,
+          "state": "GROOVE",
+          "beat": 16.75
+        },
+        {
+          "label": "recover-control",
+          "live": true,
+          "audio": true,
+          "drops": 0,
+          "state": "GROOVE",
+          "beat": 18.25
+        },
+        {
+          "label": "expired",
+          "live": false,
+          "audio": true,
+          "drops": 0,
+          "state": "GROOVE",
+          "beat": 19.75
+        },
+        {
+          "label": "wrong-deck",
+          "live": false,
+          "audio": true,
+          "drops": 0,
+          "state": "GROOVE",
+          "beat": 21.25
+        },
+        {
+          "label": "audio-expired",
+          "live": true,
+          "audio": false,
+          "drops": 0,
+          "state": "GROOVE",
+          "beat": 24.25
+        },
+        {
+          "label": "audio-null",
+          "live": true,
+          "audio": false,
+          "drops": 0,
+          "state": "GROOVE",
+          "beat": 25.75
+        },
+        {
+          "label": "recover-all",
+          "live": true,
+          "audio": true,
+          "drops": 0,
+          "state": "GROOVE",
+          "beat": 27.25
+        },
+        {
+          "label": "confirmed-drop",
+          "live": true,
+          "audio": true,
+          "drops": 1,
+          "state": "DROP"
+        }
+      ]
+    }
+  },
+  "notes": "Synthetic step clock, exact normal browser route with CPU rendering; not actual music timing, visual strength, native FPS or live VirtualDJ."
+}
