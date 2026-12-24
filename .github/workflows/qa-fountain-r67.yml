@@ -1,0 +1,89 @@
+name: R67 paired fountain review (no deploy)
+on:
+  push:
+    branches: [qa/fountains-r67-baseline]
+permissions:
+  contents: read
+  actions: read
+env:
+  EXPERIMENT: fa2010e05e4eb979ea43d434c1019de5f41e4edd
+jobs:
+  stock:
+    runs-on: ubuntu-latest
+    timeout-minutes: 30
+    steps:
+      - uses: actions/checkout@v4
+      - uses: dtolnay/rust-toolchain@stable
+        with:
+          targets: wasm32-unknown-unknown
+      - uses: Swatinem/rust-cache@v2
+        with:
+          key: festival-integrated-preview
+      - name: Build stock R65 with only QA camera addition
+        run: |
+          curl -fsSL https://github.com/wasm-bindgen/wasm-bindgen/releases/download/0.2.130/wasm-bindgen-0.2.130-x86_64-unknown-linux-musl.tar.gz | tar xz
+          cargo build --locked --release --target wasm32-unknown-unknown
+          ./wasm-bindgen-0.2.130-x86_64-unknown-linux-musl/wasm-bindgen --target web --no-typescript --out-dir baseline --out-name show3d target/wasm32-unknown-unknown/release/show3d.wasm
+          cp index.html baseline/
+          cp -R public baseline/
+          printf '%s\n' "$GITHUB_SHA" > baseline/revision.txt
+      - uses: actions/upload-artifact@v4
+        with:
+          name: r67-stock-qa-camera
+          path: baseline/
+          retention-days: 7
+  visual:
+    needs: stock
+    runs-on: ubuntu-latest
+    timeout-minutes: 25
+    strategy:
+      fail-fast: false
+      matrix:
+        include:
+          - id: close-high
+            camera: 5
+            state: high
+            parkview: fountain
+          - id: close-quiet
+            camera: 5
+            state: breakdown
+            parkview: fountain
+          - id: wide
+            camera: 5
+            state: high
+            parkview: fountain-wide
+          - id: aerial
+            camera: 11
+            state: high
+            parkview: none
+    steps:
+      - uses: actions/checkout@v4
+      - uses: actions/download-artifact@v4
+        with:
+          name: r67-stock-qa-camera
+          path: baseline
+      - name: Restore exact experiment
+        env:
+          GH_TOKEN: ${{ github.token }}
+        run: |
+          gh run watch 51471390579 --exit-status --interval 10
+          gh run download 51471390579 --name festival-ornamental-fountains-r67 --dir candidate
+          test "$(cat candidate/revision.txt)" = "$EXPERIMENT"
+          test "$(cat baseline/revision.txt)" = "$GITHUB_SHA"
+      - name: Render paired actual software Chromium
+        run: |
+          python3 -m venv "$RUNNER_TEMP/smoke-env"
+          source "$RUNNER_TEMP/smoke-env/bin/activate"
+          python3 -m pip install --only-binary=:all: playwright==1.66.1 pillow
+          browser="$(command -v google-chrome || command -v chromium)"
+          test -n "$browser"
+          for variant in baseline candidate; do
+            rev="$GITHUB_SHA"; if [[ "$variant" == candidate ]]; then rev="$EXPERIMENT"; fi
+            python3 tools/test_fountain_visual.py --site "$variant" --revision "$rev" --executable "$browser" --backend webgl2 --camera ${{ matrix.camera }} --state ${{ matrix.state }} --beat 100.15 --mature-updates 12 --programs 11 --parkview ${{ matrix.parkview }} --out "evidence/$variant"
+          done
+      - uses: actions/upload-artifact@v4
+        if: always()
+        with:
+          name: r67-water-${{ matrix.id }}
+          path: evidence/
+          retention-days: 7
