@@ -2934,7 +2934,7 @@ sem benchmark de latência, FPS ou memória GPU. Nenhuma publicação.
 
 ## Rodada 76 — 24/12/2026, 06h45 BRT — preservar os seis tipos de fogos de artifício
 
-**Status:** comparação visual iniciada, não altera o runtime.
+**Status:** QA de preservação 2/2 aprovado; qualidade por fase será revisada na R77.
 Gabriel pediu fogos variados e realistas, e as atrações e luzes integradas
 não podem reduzir o destaque da pirotecnia. Comparar o build prioritário
 R65 e a prévia R72, seis tipos existentes (peônia, crisântemo, salgueiro,
@@ -2946,3 +2946,27 @@ permanecem legíveis no céu e sem obstrução adicional. Não confundir
 captura forçada com timing musical real nem desempenho RTX.
 QA `f8420b52b9b785bb438264255375e54b5156716b`, CI 51558470926, dois jobs. Nenhuma alteração
 no palco, áudio, efeitos existentes ou deploy.
+
+CI 51558470926 concluída, 2/2. Os dois ZIPs foram verificados por SHA256
+e as doze capturas comparadas visualmente. O céu e os efeitos aparecem
+praticamente iguais nos dois builds; a roda iluminada da R72 não obstrui
+as formas. Região superior (960×180): desvio absoluto médio de RGB
+de 0,383–0,987 em 255 níveis, entre 0,1233% e 0,3021% de pixels com
+diferença >20 em algum canal. Crisântemo, salgueiro, palmeira e cascata
+são reconhecíveis nessa fase. A peônia está perto da extinção e o
+cometa ainda atrás da estrutura na idade escolhida: não é aceite
+estético completo desses dois efeitos. Evidência `docs/qa/r76-fireworks.json`.
+Sem alteração runtime ou publicação.
+
+## Rodada 77 — 24/12/2026, 07h15 BRT — visibilidade da pirotecnia durante a animação
+
+**Status:** investigação visual em andamento, sem alteração do runtime.
+A R76 confirmou preservação da cena, mas capturou peônia e cometa
+em fases de pouca visibilidade. Revisar dois instantes da peônia
+(1,4 e 1,7), dois do cometa (1,2 e 1,55), salgueiro (3,0) e cascata
+(2,85), nos planos frontal aberto (12) e aéreo (5) do exato R72.
+Inspecionar as formas no céu e a relação com o palco, em vez de
+concluir pela diversidade de hashes. Capturas virtuais forçadas no
+WebGL2 software 960×540; não teste musical, RTX ou de timing real.
+QA `c0854852b18999fd16fd5b795e5452bc80cf3041`, CI 51563541889.
+Nenhuma publicação. A R65 prioritária permanece congelada.

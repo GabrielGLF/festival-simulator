@@ -218,4 +218,6 @@ auditoria ou validação; não acrescenta recurso visual.
 | 73 | pacote consolidado de aceite R65/R72 e baseline | Verificado; aguarda teste nativo; sem deploy |
 | 74 | comparar estabilidade funcional da R65 e da prévia completa R72 | QA funcional 2/2 aprovado; diagnóstico extra de memória R75; sem deploy |
 | 75 | ampliar comparação para seis ciclos e amostras pós-GC estabilizadas | QA 2/2 aprovado; 87 listeners estabilizados nas duas versões; sem deploy |
-| 76 | revisar visualmente os seis fogos na R65 e R72 | QA visual em andamento; sem deploy |
+| 76 | revisar visualmente os seis fogos na R65 e R72 | Preservação 2/2; peônia e cometa pedem revisão de fase; sem deploy |
+
+| 77 | verificar visibilidade dos fogos em fases e câmeras distintas | QA em andamento; sem deploy |

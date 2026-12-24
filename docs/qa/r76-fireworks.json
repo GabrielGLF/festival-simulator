@@ -1,0 +1,45 @@
+{
+  "round": 76,
+  "run": 51558470926,
+  "qaRevision": "f8420b52b9b785bb438264255375e54b5156716b",
+  "software": "WebGL2 960x540 forced QA camera12",
+  "artifacts": [
+    {
+      "id": 17755908027,
+      "name": "r76-fireworks-r72",
+      "digest": "sha256:70f3a8a1da05999ea45bd1e5ed073ed8cd5e0ca399de50e9bdf3e6a4acde9d42",
+      "size_in_bytes": 1269164
+    },
+    {
+      "id": 17755189774,
+      "name": "r76-fireworks-r65",
+      "digest": "sha256:fbc2721d606b1708d62cb249f00bbd6cddc13d4203f7f93ffe5837311216d812",
+      "size_in_bytes": 1242933
+    }
+  ],
+  "verdict": "No regression seen in paired screenshots, four shapes legible; peony near extinguishing and comet partly hidden by stage at chosen ages. R77 to sample phases; no timing or RTX claim.",
+  "roi": {
+    "bounds": [
+      0,
+      0,
+      960,
+      180
+    ],
+    "meanAbsRGB": {
+      "cascade": 0.383,
+      "chrysanthemum": 0.778,
+      "comet": 0.713,
+      "palm": 0.987,
+      "peony": 0.466,
+      "willow": 0.412
+    },
+    "fracPixelsAnyChannelGt20": {
+      "cascade": 0.001285,
+      "chrysanthemum": 0.002321,
+      "comet": 0.002407,
+      "palm": 0.003021,
+      "peony": 0.00173,
+      "willow": 0.001233
+    }
+  }
+}
