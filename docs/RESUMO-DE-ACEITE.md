@@ -207,7 +207,7 @@ auditoria ou validação; não acrescenta recurso visual.
 | 62 | roda ORBIT, halo e iluminação arquitetural das cabines | Experimento aprovado em QA; não publicado |
 | 63 | iluminação arquitetural ORBITAL no trilho, estação e carros | Experimento aprovado em QA; não publicado |
 | 64 | rastro champanhe ligado à posição do trem ORBITAL | Experimento aprovado em QA; não publicado |
-| 65 | diretor favorece palco e plateia, limita closes do DJ | QA funcional + replay nativo RTX 60 FPS aprovados; ao vivo pendente, sem publicação |
+| 65 | diretor favorece palco e plateia, limita closes do DJ | Replay RTX 60 FPS e integração real aprovados; gate gráfico ao vivo inconclusivo por janela oculta; sem publicação |
 | 66 | aviso WebGPU desaparece após recuperação e volta a vigiar | Experimento QA de navegador aprovado; não publicado |
 | 67 | chafarizes curvos e coroa com resposta à energia musical | V3 aprovada em QA visual; experimento sem deploy |
 | 68 | estresse do diretor com buildup e mudança de estado musical | QA funcional 2/2 aprovado, RTX pendente; sem deploy |

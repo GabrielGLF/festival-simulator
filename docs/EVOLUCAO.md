@@ -3283,3 +3283,36 @@ e frontal aberto. Aceite do teste nativo de direção/replay
 aprovado; não equivale a música ao vivo nesta sessão.
 VirtualDJ e Bridge estavam fechados; solicitado abrir e
 tocar música para terminar validação ao vivo. Sem deploy.
+
+## Complemento da rodada 65 — 24/12/2026, 15h15 BRT — integração real ao vivo
+
+VirtualDJ e Bridge 0.16.0 normais ativos. R65 exata em rota
+normal, 1080p nativo, RTX 5060 WebGPU Blackwell, MSAA, 30 s
+de música real já tocando. 118/118 HUDs reais e PCM válido;
+sem controls novos (versão anterior), todos visíveis.
+rAF 1.740 frames/30.000,4 ms = 57,999 FPS, p95 16,8 ms,
+p99 33,4 ms, zero intervalos >50 ms, sem watchdog. Engine
+39,59 FPS estimados nas 118 amostras e p95 23 ms: gate
+nativo completo não aprovado. A música variou (breakdown,
+buildup, groove); 7 câmeras, apenas 15/118 amostras close DJ.
+Janela inicialmente sem foco e carga concorrente de GPU
+(5.275 MiB alocados após teste), sem concluir causa exclusiva.
+Compatibilidade funcional do Bridge 0.16 confirmada.
+
+Bridge 0.17.1 exato (SHA256 f3f44305a29a81acbd98d120e9aba200ae25436696e5ff1f479e765f1802a96e)
+iniciado em porta separada 5002, sem atualização/instalação,
+sem parar Bridge 0.16 nem tocar comandos VirtualDJ. GET
+passivo por 30,02 s: 883/883 pacotes vdj+audio, PCM válido,
+idade p95 31 ms, intervalo p95 47 ms; microacentos distintos
+55 graves, 43 médios, 51 agudos. Controles válidos; filtro
+0,5, loop/FX desligados e mix 1,0 constantes (não testou a
+mudança deles nesta passagem), idade de controle p95 575,3 ms,
+zero campo inválido. O harness redirecionou somente loopback
+5001→5002 para o artefato exato R65, sem editar binários.
+51 amostras reais, 49 PCM e 49 controles válidos; porém a
+janela ficou oculta em vários períodos (intervalo de 34 s),
+invalidando o desempenho. Não é medida confiável de FPS
+nativo ao vivo. Processo temporário identificado e encerrado;
+Bridge original 0.16 continua conectado e com áudio. Aguardar
+um minuto de janela em primeiro plano antes da decisão de
+publicação. Nenhuma alteração no áudio, instalação ou site.
