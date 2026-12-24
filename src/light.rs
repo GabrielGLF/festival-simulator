@@ -10,6 +10,8 @@ mod sky_light_balance;
 mod camera_sky;
 #[path = "camera_editor.rs"]
 mod camera_editor;
+#[path = "camera_panorama.rs"]
+mod camera_panorama;
 #[path = "camera_clock.rs"]
 mod camera_clock;
 #[path = "camera_flare.rs"]
@@ -3561,10 +3563,10 @@ const SHOTS: &[Shot] = &[
     ),
     shot(
         "aéreo contemplativo",
-        Vec3::new(26.0, 40.0, 72.0),
-        Vec3::new(14.0, 36.0, 66.0),
-        Vec3::new(0.0, 12.0, -30.0),
-        Vec3::new(0.0, 13.0, -30.0),
+        Vec3::from_array(camera_panorama::FROM_POS),
+        Vec3::from_array(camera_panorama::TO_POS),
+        Vec3::from_array(camera_panorama::FROM_LOOK),
+        Vec3::from_array(camera_panorama::TO_LOOK),
         48.0,
         0.2,
     ),
