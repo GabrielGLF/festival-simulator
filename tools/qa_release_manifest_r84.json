@@ -371,6 +371,60 @@
           "sha256": "7fb75b846de6aeddd0d3a8080e8239b480be25d8f4c67fa9b56ba87c7b909287"
         }
       }
+    },
+    "5d8bb19828cbfd08bc0da293ecdaf551f048a9ca": {
+      "artifact_id": 17790185111,
+      "zip_sha256": "c6520d36593aeec21888533d78d178a9a5e64e5d8f13a12072285ff736868406",
+      "files": {
+        "index.html": {
+          "bytes": 46272,
+          "sha256": "1badb561d8c824355f579ecc70631631873cadcc654ccfeb89e91eac54991dd2"
+        },
+        "show3d_webgpu_bg.wasm": {
+          "bytes": 46634580,
+          "sha256": "5d1dd5d8d71146d604a7a1504ff51fdab6cfe96f3182909b3dfc73392f22cee6"
+        },
+        "revision.txt": {
+          "bytes": 41,
+          "sha256": "6fcb60cc433b7138d25209bfc6bf17ab6e66f175db5faeaa30fee25dc7a875c9"
+        },
+        "show3d_webgpu.js": {
+          "bytes": 161360,
+          "sha256": "cf667af1be53886ae2e1d8c09d218577cb9e3bd1c611b67cb9607eaa631e4b08"
+        },
+        "show3d.js": {
+          "bytes": 105585,
+          "sha256": "bf881ec825453e4984d6082255d74702733699af2756e2e57396d9cce10b51da"
+        },
+        "show3d_bg.wasm": {
+          "bytes": 37560644,
+          "sha256": "4181b18c6483d531151bc48f40f4c3879f68acc86df9a2d8f5d698a2e6508a00"
+        },
+        "qa/test_led_perf.cjs": {
+          "bytes": 40525,
+          "sha256": "356e2558c7fbcd5a425eb0bb0c74b5310ebc4551b207baf0fb831f737f09ea2a"
+        },
+        "public/tiktok_live_events.mjs": {
+          "bytes": 8805,
+          "sha256": "37fde255bfa67b15d527b4bc8b728c6374add399f5c19198c4ee4e5c8a7e8e62"
+        },
+        "public/tiktok_crowd_slots.mjs": {
+          "bytes": 3370,
+          "sha256": "02b016b756a550a83dfe1f162c9838fa448005c7622afc25bca9ea5c0e2ad04d"
+        },
+        "public/tiktok_gift_cues.mjs": {
+          "bytes": 2363,
+          "sha256": "253d8c593885cf964e9fb97c14ac84d72680d18a491bfe8e5c7f546fc3f8e9b7"
+        },
+        "public/tiktok_screen_chat.mjs": {
+          "bytes": 2618,
+          "sha256": "b0be474f59d29ab5fd52abcfd5682c68c4950aa710eee4167150cb1f96f800b7"
+        },
+        "public/tiktok_live_ui.mjs": {
+          "bytes": 10074,
+          "sha256": "7fb75b846de6aeddd0d3a8080e8239b480be25d8f4c67fa9b56ba87c7b909287"
+        }
+      }
     }
   }
 }

@@ -13,8 +13,7 @@ jobs:
       fail-fast: false
       matrix:
         include:
-          - {id: r81, revision: 8183dc4cd25accafd2138b2b3890713d56848ea6, build: 51597680754, artifact: festival-micro-tower-rails-r81}
-          - {id: r84, revision: 0cb69bfa459b82fdde82d3bb76b60fba8684cd4f, build: 51627671075, artifact: festival-panorama-r84}
+          - {id: r84v2, revision: 5d8bb19828cbfd08bc0da293ecdaf551f048a9ca, build: 51637229755, artifact: festival-panorama-r84}
     env:
       CANDIDATE_SHA: ${{ matrix.revision }}
     steps:
