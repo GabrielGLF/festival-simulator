@@ -3046,7 +3046,7 @@ Sem publicação.
 
 ## Rodada 80 — 24/12/2026, 09h15 BRT — trilhas de microbatidas no telão
 
-**Status:** compilação e grid de teste aprovados; comparação no palco em andamento.
+**Status:** grid, compilação e QA visual 4/4 aprovados em software.
 Gabriel quer que ataques rápidos de médios e agudos sejam tão
 perceptíveis quanto as batidas graves. Refinamos a camada de
 acentos do telão: rápidas sequências ganham uma linha com núcleo
@@ -3086,3 +3086,32 @@ Corrigido somente o harness, sem relaxar os critérios nem alterar
 qualquer build. Revisão QA `61bc9018c1070b72a832fa61e6ddcd68ae705e3f`,
 nova CI 51592459375. A aprovação do grid permanece válida; a aceitação
 visual no palco continua pendente.
+
+Reteste CI 51592459375 concluído 4/4. Quatro ZIPs verificados e
+vinte capturas comparadas. Todos os HUDs confirmaram áudio novo
+nas quatro fases válidas e recusaram o áudio vencido; zero drops
+em todas as 20 fases. O recorte do telão frontal mostra as trilhas
+violeta e azul nas bordas com leve reforço sem bloquear o cristal
+central. No geral aberto a diferença é pequena; não é um efeito
+hero nem prova de sincronização real. A R80 funciona como detalhe
+de leitura do painel, não substitui os lasers. Evidência
+`docs/qa/r80-micro-led-visual.json`. R80 aprovada em software, sem
+aceite RTX ou publicação. 
+
+## Rodada 81 — 24/12/2026, 10h45 BRT — microacentos ópticos nas torres
+
+**Status:** experimento em compilação, sem alteração de produção.
+As microbatidas de médios/agudos já ocupam quatro slots das torres,
+mas o perfil de feixe suave perde definição longe da câmera.
+Para os ataques rápidos em passagens ordinárias, a geometria
+virtual permanece ancorada e reta, usando o perfil óptico existente
+de raio com maior definição ao longo do percurso. Pequeno reforço
+de intensidade e largura; a duração, cor, alvo e número de slots
+continuam iguais. Graves, intervalos lentos, drop, assinatura,
+hold/blackout e capítulo de fogos conservam o perfil anterior.
+Sem novos emissores, passes ou partículas. Modelo puro com 303
+combinações e diagnóstico QA da contagem de micro-raios.
+Branch `experiment/micro-tower-rails-r81`, revisão
+`8183dc4cd25accafd2138b2b3890713d56848ea6`, CI 51597680754.
+Não é teste de música real ou FPS; a comparação do render será
+feita antes de aceitar. Nenhum deploy.

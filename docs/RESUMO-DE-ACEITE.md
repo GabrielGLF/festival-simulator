@@ -223,4 +223,6 @@ auditoria ou validação; não acrescenta recurso visual.
 | 78 | peônia com brasas coloridas mais legíveis | QA visual 4/4 aprovado; experimento não publicado |
 | 79 | regressão de validade dos controles e áudio na rota normal | 2/2 aprovado, 14 fases por versão sem drops falsos; sem deploy |
 
-| 80 | trilhas laterais para microbatidas rápidas de médios e agudos | Grid aprovado; QA de palco reiniciado após corrigir harness; sem deploy |
+| 80 | trilhas laterais para microbatidas rápidas de médios e agudos | Grid e QA de palco 4/4 aprovados; detalhe sutil; sem deploy |
+
+| 81 | microacentos rápidos nas quatro torres com perfil óptico mais definido | Experimento em compilação; sem deploy |
