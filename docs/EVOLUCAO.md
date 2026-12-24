@@ -3100,7 +3100,7 @@ aceite RTX ou publicação.
 
 ## Rodada 81 — 24/12/2026, 10h45 BRT — microacentos ópticos nas torres
 
-**Status:** experimento em compilação, sem alteração de produção.
+**Status:** compilação e testes aprovados; QA de render em andamento.
 As microbatidas de médios/agudos já ocupam quatro slots das torres,
 mas o perfil de feixe suave perde definição longe da câmera.
 Para os ataques rápidos em passagens ordinárias, a geometria
@@ -3115,3 +3115,16 @@ Branch `experiment/micro-tower-rails-r81`, revisão
 `8183dc4cd25accafd2138b2b3890713d56848ea6`, CI 51597680754.
 Não é teste de música real ou FPS; a comparação do render será
 feita antes de aceitar. Nenhum deploy.
+
+CI 51597680754 concluída com sucesso. Artefato 17771984509,
+SHA256 `630716ac097d8f7148234b37162010ee5b7e027fd704b4494f73c24f3b3ce8ad`,
+18.826.086 bytes, 12 arquivos conferidos. As 18 imagens PPM do
+telão são byte a byte iguais à R80. Módulos TikTok preservados.
+QA `49a14fe330fa801fd0c86489d7a5b1e1915b4c54`, CI 51602548023,
+quatro jobs R80/R81 nas câmeras 0/12: neutro, médios e agudos
+rápidos, graves rápidos, agudos lentos, captura vencida e drop
+confirmado. Exige contagem de até quatro micro-raios, nenhuma
+curva, perfil rail somente nos casos rápidos de médios/agudos
+da R81, nenhum drop falso e um único impacto final. Capturas
+reais do render software 960×540; temporização funcional.
+Sem RTX/latência real, sem publicação.
