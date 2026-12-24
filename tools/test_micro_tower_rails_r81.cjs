@@ -623,6 +623,12 @@ async function clean(){
    await stage("new",{cam,program:28},async(w,audit)=>{
     await ev(w,"("+inject+")(true)");
     const traces=[];
+    const diagnostic=async(label)=>{
+     let state;
+     try{state=await ev(w,"({hud:window.__festivalLastHud,lighting:window.__festivalLighting,prevHud:window.__qaPriorHud,prevLight:window.__qaPriorLight,beat:window.__signalBeat,seq:window.__festivalMusicSeq,input:window.__signalInput,visibility:document.visibilityState,focus:document.hasFocus(),loading:document.getElementById('loading')?.textContent,warning:document.getElementById('webgpuWarning')?.textContent,body:document.body?.innerText?.slice(0,400)})",false,60000)}catch(e){state={error:String(e)};}
+     FS.writeFileSync(P.join(out,"tower-diagnostic-"+label+".json"),JSON.stringify({audit,state,traces},null,2));
+    };
+    await diagnostic("initial");
     const micro=(band,gap)=>[10,30,50].map((age,i)=>({seq:8+i,band,strength:.94-i*.04,age_ms:age,gap_ms:gap}));
     const cases=[
       ["neutral",[],6,true,false,false,"GROOVE",{}],
@@ -637,7 +643,7 @@ async function clean(){
     for(const [label,fixedMicro,audioAge,live,microActive,railActive,state,extras] of cases){
      await ev(w,"window.__qaPriorHud=window.__festivalLastHud;window.__qaPriorLight=window.__festivalLighting;setTestScene("+JSON.stringify({label,state,controlMode:true,quality:"vdj+audio",energy:state==="DROP"?94:62,control:null,fixedMicro,audioAge,...extras})+")",false,60000);
      const predicate="window.__festivalLastHud!==window.__qaPriorHud && window.__festivalLighting!==window.__qaPriorLight && window.__festivalLastHud?.source==='virtualdj' && window.__festivalLastHud?.state==="+JSON.stringify(state)+" && window.__festivalLastHud?.audio_detail_live==="+live;
-     await until(()=>ev(w,predicate,false,60000),120000,label+" fresh HUD and lighting",150);
+     try{await until(()=>ev(w,predicate,false,60000),120000,label+" fresh HUD and lighting",150);}catch(e){await diagnostic(label);throw e;}
      const get=()=>ev(w,"({hud:window.__festivalLastHud,light:window.__festivalLighting})",false,60000);
      const first=await get();if(initial===null)initial=first.hud.drops;
      const wanted=initial+(state==="DROP"?1:0);

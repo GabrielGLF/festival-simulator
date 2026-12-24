@@ -33,7 +33,7 @@ jobs:
         run: |
           browser="$(command -v google-chrome || command -v chromium)"
           test -n "$browser"
-          node tools/test_micro_tower_rails_r81.cjs candidate --mode=micro-tower-visual --micro-cam=${{ matrix.cam }} --software --backend=webgpu --width=640 --chrome="$browser" --expected-new="$CANDIDATE_SHA" --manifest=tools/qa_release_manifest_r81.json --out=evidence
+          node tools/test_micro_tower_rails_r81.cjs candidate --mode=micro-tower-visual --micro-cam=${{ matrix.cam }} --software --backend=webgpu --width=480 --chrome="$browser" --expected-new="$CANDIDATE_SHA" --manifest=tools/qa_release_manifest_r81.json --out=evidence
       - uses: actions/upload-artifact@v4
         if: always()
         with:
