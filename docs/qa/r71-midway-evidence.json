@@ -34,7 +34,102 @@
         "conclusion": null
       }
     ],
-    "scope": "wheel R70/R71 wide, drone; coaster R70/R71 close and loop with pose trace; fountains R67v3/R71 same QA close and wide"
+    "scope": "wheel R70/R71 wide, drone; coaster R70/R71 close and loop with pose trace; fountains R67v3/R71 same QA close and wide",
+    "status": "six paired scenes reviewed, all passed",
+    "artifacts": [
+      {
+        "id": 17745151253,
+        "name": "r71-wheel-drone",
+        "digest": "sha256:a37350fc5e2d648fb33ab5fd7062f1a5dab962a03b3a090400c83f7559d0babb",
+        "bytes": 767462
+      },
+      {
+        "id": 17744532238,
+        "name": "r71-wheel-wide",
+        "digest": "sha256:b96e833648e0fd1dcda6ca5cc0b6854c880f9f644a75f5c18ec97082769ea149",
+        "bytes": 640393
+      },
+      {
+        "id": 17745700003,
+        "name": "r71-chase-close",
+        "digest": "sha256:1711870327aaff071cdb9981c513e041adb7d022df4f4f0212842042db50b942",
+        "bytes": 419990
+      },
+      {
+        "id": 17745500186,
+        "name": "r71-chase-loop",
+        "digest": "sha256:f6d1cb9393015bff8dd62801fffee5e3765a91646211dfe81b0baa98ce801724",
+        "bytes": 416834
+      },
+      {
+        "id": 17745071571,
+        "name": "r71-water-close-high",
+        "digest": "sha256:2065f070a1d1e63122bab9c04be7f59a4fa0d6cf7d8dc90950d276e4cf4914b1",
+        "bytes": 467178
+      },
+      {
+        "id": 17743919468,
+        "name": "r71-water-wide",
+        "digest": "sha256:3ad8f6d87da4bc35c376b6d5f0bbbeacfb2e7fd1931589de8825a437581c9e80",
+        "bytes": 641189
+      }
+    ],
+    "wheelROI": {
+      "n": 3649,
+      "before": {
+        "meanPeak": 33.14,
+        "ge100": 252,
+        "ge160": 231
+      },
+      "after": {
+        "meanPeak": 80.12,
+        "ge100": 1097,
+        "ge160": 1081
+      }
+    },
+    "coaster": {
+      "actualSamples": 25,
+      "close": {
+        "start": 0,
+        "end": 0.0221465,
+        "last": [
+          8,
+          0,
+          0,
+          0,
+          0,
+          8
+        ]
+      },
+      "loop": {
+        "start": 0.52,
+        "end": 0.55822966,
+        "last": [
+          0,
+          0,
+          6,
+          10,
+          0,
+          0
+        ]
+      }
+    },
+    "waterROI": {
+      "n": 2697,
+      "baseline": {
+        "blueGT12": 2692,
+        "p90": 79,
+        "median": 59,
+        "peak": 174
+      },
+      "candidate": {
+        "blueGT12": 2692,
+        "p90": 79,
+        "median": 59,
+        "peak": 174
+      }
+    },
+    "softwareOnly": true
   },
   "deployment": false,
   "nativeAcceptance": false

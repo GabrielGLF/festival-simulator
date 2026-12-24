@@ -2801,7 +2801,7 @@ Não foi publicado.
 
 ## Rodada 71 — 24/12/2026, 03h17 BRT — integrar as atrações do entorno
 
-**Status:** prévia experimental compilada, revisão visual integrada em andamento. R65 permanece prioritária.
+**Status:** QA integrado das atrações aprovado. R65 permanece prioritária.
 A partir da R70 aprovada em QA, inclui a roda ORBIT R62 V2, trilhos
 e portal ORBITAL R63 mais o rastro champanhe ligado à posição do trem
 R64 V2, e os chafarizes ornamentais R67 V3. As três melhorias já foram
@@ -2823,5 +2823,30 @@ real, Bridge e builds WebGL2/WebGPU. Artefato 17744740699, SHA256
 QA em três workflows (51529304265 roda, 51529304168 trilho,
 51529304242 fontes), seis pares de cenas; roda e trilho usam R70 de
 controle, fontes usam R67 V3 já aprovada para manter a mesma câmera QA.
-Rastro é verificado pelo trace da posição real do trem no WASM.
+Os seis pares de cenas passaram nos 3 workflows e foram revisados.
+A roda mantém o halo iluminado sem competir com o palco: no ROI
+anular do plano geral, pico RGB médio 33,14→80,12 e pixels >=160
+231→1.081 (medidas descritivas da captura). O trilho e entrada ciano
+aparecem claramente. Trace real do WASM: 25 amostras em duas posições,
+close fase 0→0,02215, último nível [8,0,0,0,0,8]; loop fase
+0,52→0,55823, último nível [0,0,6,10,0,0]. O espelho d'água R67
+preservou exatamente, no ROI elíptico aplicado aos dois quadros,
+mediana azul59, p90 79, pico174 (2697 px); as outras atrações aparecem
+no fundo sem esconder as fontes. Evidência `docs/qa/r71-midway-evidence.json`.
+Aprovação visual/funcional em software, não desempenho nativo. Não publicado.
+
+## Rodada 72 — 24/12/2026, 04h17 BRT — diálogo musical dos feixes na prévia integrada
+
+**Status:** compilação experimental iniciada, R65 prioritária intacta.
+A prévia R71 passa a incluir R61 V2: resposta alternada dos moving heads
+entre kick e snare com conservação do orçamento de intensidade do par,
+pan suavizado e prioridades de drops, pyro, cenas especiais e controles
+DJ mantidas. A integração de light.rs foi feita por merge de três vias
+(R51 comum, R71 atual e R61 V2), sem conflitos; a diferença contra R71
+é estritamente módulo de diálogo, estado local, gate, trace opt-in e
+multiplicadores de pan/ganho. Direção de câmera e vista QA das fontes
+permanecem. Testes do modelo incluídos sem retirar os anteriores.
+Revisão `f1328085d8e3889ae516352797365faf87ee7f39`, CI 51534162414 em andamento.
+Próximo gate: repetir pares de kick, snare, reverso, neutro e drop
+protegido, traçar o diretor integrado para preservar os closes limitados.
 Não publicado.
