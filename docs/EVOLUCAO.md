@@ -2837,7 +2837,7 @@ Aprovação visual/funcional em software, não desempenho nativo. Não publicado
 
 ## Rodada 72 — 24/12/2026, 04h17 BRT — diálogo musical dos feixes na prévia integrada
 
-**Status:** compilação experimental iniciada, R65 prioritária intacta.
+**Status:** prévia experimental compilada, QA funcional e visual em andamento; R65 prioritária intacta.
 A prévia R71 passa a incluir R61 V2: resposta alternada dos moving heads
 entre kick e snare com conservação do orçamento de intensidade do par,
 pan suavizado e prioridades de drops, pyro, cenas especiais e controles
@@ -2846,7 +2846,11 @@ DJ mantidas. A integração de light.rs foi feita por merge de três vias
 é estritamente módulo de diálogo, estado local, gate, trace opt-in e
 multiplicadores de pan/ganho. Direção de câmera e vista QA das fontes
 permanecem. Testes do modelo incluídos sem retirar os anteriores.
-Revisão `f1328085d8e3889ae516352797365faf87ee7f39`, CI 51534162414 em andamento.
-Próximo gate: repetir pares de kick, snare, reverso, neutro e drop
-protegido, traçar o diretor integrado para preservar os closes limitados.
+Revisão `f1328085d8e3889ae516352797365faf87ee7f39`, CI 51534162414 aprovada,
+modelos, regressões, ambos backends, watchdog real e Bridge.
+Artefato 17747481913 SHA256 `fa4366e015a3d56e58e239dc52b701a7c20dbcb952e3486c1cc022621b8e55af`.
+QA iniciada: CI 51538629072 cinco pares de kick, snare, reverso, neutro
+e drop protegido; CI 51538629065 dois cenários do diretor real no
+WASM integrado. Os oito beats de close e o intervalo de 48 seguem
+como critérios funcionais. Nenhuma métrica de FPS nativo.
 Não publicado.

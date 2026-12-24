@@ -1,0 +1,39 @@
+{
+  "round": 72,
+  "revision": "f1328085d8e3889ae516352797365faf87ee7f39",
+  "parent": "46bb30d2a804ceadf1703598d66eff7aa550de1e",
+  "dialogueSource": "b7fef91ddda29f77d5ed77703d2ff9da1c1b5691",
+  "merge": {
+    "common": "420be1b4bd21875571e0978997c063923edbd6fe",
+    "conflicts": 0,
+    "mergedLightSha256": "8b2b486b9b731317738d4ec5db7981306bf7c5433d7fac4341014bfc20c202b7"
+  },
+  "build": {
+    "run": 51534162414,
+    "job": 159267343231,
+    "artifact": 17747481913,
+    "sha256": "fa4366e015a3d56e58e239dc52b701a7c20dbcb952e3486c1cc022621b8e55af",
+    "bytes": 18822641
+  },
+  "qa": {
+    "sha": "b9809ac0a99682168b81e0fa51b5c6c8e93bf20d",
+    "tree": "447a2d5789dd19b54b3bd199a4831f267d8af42e",
+    "runs": [
+      {
+        "id": 51538629072,
+        "name": "R72 integrated beam dialogue comparison (no deploy)",
+        "status": "queued",
+        "conclusion": null
+      },
+      {
+        "id": 51538629065,
+        "name": "R72 integrated camera director stress (no deploy)",
+        "status": "queued",
+        "conclusion": null
+      }
+    ],
+    "scope": "5 paired moving head visual scenarios and 2 real director stress scenarios, software Chromium"
+  },
+  "deployment": false,
+  "nativeAcceptance": false
+}
