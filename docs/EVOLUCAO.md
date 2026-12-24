@@ -2739,6 +2739,11 @@ artisticamente. V2 usa reentrâncias azul-escuras em cada lâmina, bevel
 mais restrito, reflexos ciano e dourado menos intensos e gemas facetadas
 com contraste; preserva a silhueta, animação e o restante do show.
 Revisão V2 `506087b0f5a64a5e0b6226d98b582c2c85099533`, CI
-51498717804 em andamento. Evidência V1 em `docs/qa/r69-mercury-evidence.json`.
+51498717804 aprovada, com regressões, WebGL2/WebGPU e verificação
+Chromium. Painter e expansão dos LEDs: 0,286 ms/quadro no novo tema,
+0,267 ms/quadro em média nos ciclos (CPU do CI, não FPS real).
+Artefato 17733366127, SHA256 `23036bb3acd04eb6b2a21af40fcddbc455ad21e9082adbc1e42910de3c83250d`.
+QA visual exata V2 iniciada na CI 51502932170 (comparação com os 32
+anteriores e cinco capturas). Evidência V1 em `docs/qa/r69-mercury-evidence.json`.
 Faltam nova revisão visual, validação nativa e eventual integração.
 Nenhuma publicação.

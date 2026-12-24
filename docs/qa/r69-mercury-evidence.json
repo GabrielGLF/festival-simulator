@@ -42,6 +42,15 @@
     "revision": "506087b0f5a64a5e0b6226d98b582c2c85099533",
     "tree": "c0a7c8d76fe7a4ea6022d25ddeea18d3e907931a",
     "ci": 51498717804,
-    "status": "building"
+    "status": "build passed, visual review queued",
+    "artifact": {
+      "id": 17733366127,
+      "digest": "sha256:23036bb3acd04eb6b2a21af40fcddbc455ad21e9082adbc1e42910de3c83250d",
+      "size": 18804405
+    },
+    "painterMs": 0.286,
+    "cycleMeanMs": 0.267,
+    "qaRevision": "6cc316b3a3a29ccd3196eab1e7a546f2f98eaa63",
+    "qaRun": 51502932170
   }
 }
