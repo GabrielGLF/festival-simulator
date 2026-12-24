@@ -214,8 +214,8 @@
   // Keep explicit numeric QA fixtures for testing controls and effects.
   const qa = new URLSearchParams(location.search).get('qa') || '';
   window.__festivalQa = qa === '1' || qa.startsWith('1,') ? qa : '';
-  window.__festivalTestLighting = function (base, sync, washes, vertical, curve, micro = 0) {
-    window.__festivalLighting = {base, sync, washes, vertical, curve, micro};
+  window.__festivalTestLighting = function (base, sync, washes, vertical, curve, micro = 0, microRails = 0) {
+    window.__festivalLighting = {base, sync, washes, vertical, curve, micro, microRails};
   };
   window.__festivalTestShowDirection = function (beat, anticipation, suspense, holding, impact, dropEdge, phraseEdge, rhythm) {
     const last = window.__festivalShowDirection;

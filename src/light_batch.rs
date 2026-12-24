@@ -247,6 +247,7 @@ pub(super) fn choreograph(
     accent: [f32; 3],
     skip_washes: bool,
     signature_motif: Option<Signature>,
+    protect_rapid_micro: bool,
     now: f32,
 ) -> [CueRay; EXTRA_COUNT] {
     let mut rays = [CueRay::OFF; EXTRA_COUNT];
@@ -374,12 +375,15 @@ pub(super) fn choreograph(
                 1 => Vec3::new(side * (12.0 - 18.0 * roll), 31.0, origin.z + 27.0),
                 _ => Vec3::new(-side * (12.0 + 12.0 * roll), 37.0 + 7.0 * roll, origin.z + 24.0),
             };
+            let optical=crate::micro_tower_optics::profile(hit.band,roll,
+                protect_rapid_micro||signature_motif.is_some()||is_drop
+                ||show.pre_drop>0.20||show.direction.holding||impact>0.15||show.blackout>0.05);
             let tint = emissive(mix(hit.color(), accent, 0.16), 2.45);
             rays[MICRO_START + slot] = CueRay {
                 origin, end, tint: [tint.red, tint.green, tint.blue],
-                strength: pulse * (0.71 + 0.26 * roll) * (0.30 + 0.70 * master),
-                width: if hit.band == 0 { 0.24 } else { 0.19 },
-                profile: Profile::Beam,
+                strength: pulse * (0.71 + 0.26 * roll) * (0.30 + 0.70 * master) * optical.gain,
+                width: optical.width,
+                profile: if optical.rail {Profile::Rail}else{Profile::Beam},
             };
         }
     }
@@ -781,7 +785,7 @@ pub(super) fn draw_ribbons(
     let now = time.elapsed_secs();
     if *qa_on && now >= *next {
         *next = now + 0.12;
-        let mut counts = [0; 6];
+        let mut counts = [0; 7];
         for (i, ray) in rays.clone().enumerate() {
             if ray.strength > 0.0 {
                 counts[if i < LASER_COUNT {
@@ -793,6 +797,7 @@ pub(super) fn draw_ribbons(
                 } else {
                     5
                 }] += 1;
+                if i>=LASER_COUNT+MICRO_START && matches!(ray.profile,Profile::Rail){counts[6]+=1;}
                 if i < 18 && rig.vertical_lasers {
                     counts[3] += 1;
                 }
@@ -843,17 +848,17 @@ pub(super) fn draw_ribbons(
 }
 
 #[cfg(target_arch = "wasm32")]
-fn report(counts: [u32; 6]) {
+fn report(counts: [u32; 7]) {
     #[wasm_bindgen::prelude::wasm_bindgen]
     extern "C" {
         #[wasm_bindgen(js_namespace = window, js_name = __festivalTestLighting)]
-        fn test_lighting(base: u32, sync: u32, washes: u32, vertical: u32, curve: u32, micro: u32);
+        fn test_lighting(base: u32, sync: u32, washes: u32, vertical: u32, curve: u32, micro: u32, micro_rails:u32);
     }
-    test_lighting(counts[0], counts[1], counts[2], counts[3], counts[4], counts[5]);
+    test_lighting(counts[0], counts[1], counts[2], counts[3], counts[4], counts[5], counts[6]);
 }
 
 #[cfg(not(target_arch = "wasm32"))]
-fn report(_: [u32; 6]) {}
+fn report(_: [u32; 7]) {}
 
 #[cfg(test)]
 mod tests {

@@ -2,6 +2,7 @@ use bevy::asset::RenderAssetUsages;use bevy::image::{ImageAddressMode,ImageSampl
 mod audio_detail;
 mod dj_control;
 mod micro_led;
+mod micro_tower_optics;
 mod led_layout;
 mod led_varied;
 mod led_holographic;

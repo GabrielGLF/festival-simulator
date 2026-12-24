@@ -2685,6 +2685,7 @@ fn beams_and_lasers(
             accent,
             tuning.skip_volumes,
             signature_motif,
+            sky_active||sky_focus>0.0,
             t,
         )
     };
