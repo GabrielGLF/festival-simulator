@@ -1,0 +1,41 @@
+{
+  "round": 71,
+  "revision": "46bb30d2a804ceadf1703598d66eff7aa550de1e",
+  "parent": "a1c91611fa8f2e45c286956948cb0a827d17e6f3",
+  "build": {
+    "run": 51525022462,
+    "job": 159237549689,
+    "artifact": 17744740699,
+    "sha256": "8d2b144fd3636d864542450fca9c26bef1fba230672daa05e08e1d430cb01e35",
+    "bytes": 18826070,
+    "painterMs": 0.248,
+    "cycleMeanMs": 0.22
+  },
+  "qa": {
+    "sha": "3a6278cdae670a23bc07fe94b30af29f438d9771",
+    "tree": "82c1cca0ff27f90c7acd7be4dbe73321251e9c17",
+    "runs": [
+      {
+        "id": 51529304242,
+        "name": "R71 integrated fountain visual comparison (no deploy)",
+        "status": "queued",
+        "conclusion": null
+      },
+      {
+        "id": 51529304168,
+        "name": "R71 integrated train-follow lighting comparison (no deploy)",
+        "status": "queued",
+        "conclusion": null
+      },
+      {
+        "id": 51529304265,
+        "name": "R71 integrated wheel comparison (no deploy)",
+        "status": "queued",
+        "conclusion": null
+      }
+    ],
+    "scope": "wheel R70/R71 wide, drone; coaster R70/R71 close and loop with pose trace; fountains R67v3/R71 same QA close and wide"
+  },
+  "deployment": false,
+  "nativeAcceptance": false
+}

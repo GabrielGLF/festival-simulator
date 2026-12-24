@@ -2801,7 +2801,7 @@ Não foi publicado.
 
 ## Rodada 71 — 24/12/2026, 03h17 BRT — integrar as atrações do entorno
 
-**Status:** prévia experimental em compilação, R65 permanece prioritária.
+**Status:** prévia experimental compilada, revisão visual integrada em andamento. R65 permanece prioritária.
 A partir da R70 aprovada em QA, inclui a roda ORBIT R62 V2, trilhos
 e portal ORBITAL R63 mais o rastro champanhe ligado à posição do trem
 R64 V2, e os chafarizes ornamentais R67 V3. As três melhorias já foram
@@ -2817,6 +2817,11 @@ trilho; seis grupos estáticos do rastro e um lote opaco do espelho
 d'água serão avaliados futuramente na RTX. Sem mudança do palco, áudio,
 resolução ou Aftermovie/Floating Sky.
 Revisão `46bb30d2a804ceadf1703598d66eff7aa550de1e` sobre R70. CI 51525022462
-compila e testa ambos backends. Próximo gate: renderizar vistas gerais,
-roda, trilho e chafarizes no conjunto e validar a posição do rastro.
+aprovada: os três modelos adicionados, demais regressões, watchdog
+real, Bridge e builds WebGL2/WebGPU. Artefato 17744740699, SHA256
+`8d2b144fd3636d864542450fca9c26bef1fba230672daa05e08e1d430cb01e35`.
+QA em três workflows (51529304265 roda, 51529304168 trilho,
+51529304242 fontes), seis pares de cenas; roda e trilho usam R70 de
+controle, fontes usam R67 V3 já aprovada para manter a mesma câmera QA.
+Rastro é verificado pelo trace da posição real do trem no WASM.
 Não publicado.
