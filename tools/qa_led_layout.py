@@ -239,6 +239,30 @@ if "show_character::" in body:
     }
 """
 
+if "led_mercury::" in body:
+    gate_check += """
+    {
+        let mut selected=0;
+        for style in [show_character::Style::Neutral,show_character::Style::Hypnotic,show_character::Style::Industrial,show_character::Style::Melodic,show_character::Style::Monumental] {
+            for state in ["BREAKDOWN","BUILDUP","HIGH_ENERGY","GROOVE","DROP"] {
+                let mut m=example(0,0);m.playing=true;m.drop=state=="DROP";
+                m.musical_state=state.into();m.festival_energy=65.0;
+                let fam=screen_family(&m);let (_,_,period)=screen_family_table(fam);
+                for slot in 0..10 {
+                    m.beat_total=(slot as f32+0.1)*period;m.beat_phase=m.beat_total.fract();
+                    let mut sc=ScreenScratch::default();sc.character=style;
+                    screen_grid_directed(&m,2.0,primary,accent,128,40,&mut sc,Some((m.beat_total,false,false)));
+                    let expected=style==show_character::Style::Melodic && matches!(fam,ScreenFamily::High|ScreenFamily::Groove) && slot%5==3;
+                    assert_eq!(sc.active_program==Some(32),expected);
+                    if expected { selected+=1; }
+                }
+            }
+        }
+        assert_eq!(selected,4);
+        println!("PASS: mercury wings selected in exactly 4 of 250 musical-character cases");
+    }
+"""
+
 drawing = "render_screen_program(n,&ctx,primary,accent,128,40,&mut out,ART&mut pcol,&mut mask);"
 drawing = drawing.replace("ART", "&mut art," if fitted else "")
 with tempfile.TemporaryDirectory() as d:
@@ -254,6 +278,12 @@ with tempfile.TemporaryDirectory() as d:
         modules += "mod show_character;\n"
     if "led_holographic::" in body:
         modules += "mod led_holographic;\n"
+    if "led_mosaic::" in body:
+        (tmp / "led_mosaic.rs").write_text(contents("src/led_mosaic.rs"))
+        modules += "mod led_mosaic;\n"
+    if "led_mercury::" in body:
+        (tmp / "led_mercury.rs").write_text(contents("src/led_mercury.rs"))
+        modules += "mod led_mercury;\n"
     shim = shim.replace('let mut art=Vec::new();','') if not fitted else shim
     main = main.replace('let mut art=Vec::new();', '') if not fitted else main
     (tmp / "screen.rs").write_text(shim + modules + support + body + main.replace("DRAW", drawing).replace("GATE_CHECK",gate_check))
