@@ -1,0 +1,51 @@
+name: R77 inspect visibility through firework animation phases (no deploy)
+on:
+  push:
+    branches: [qa/firework-visibility-r77]
+permissions:
+  contents: read
+  actions: read
+jobs:
+  sky:
+    runs-on: ubuntu-latest
+    timeout-minutes: 32
+    strategy:
+      fail-fast: false
+      matrix:
+        include:
+          - id: front
+            cam: 12
+            revision: f1328085d8e3889ae516352797365faf87ee7f39
+            build: 51534162414
+            artifact: festival-integrated-light-r72
+          - id: aerial
+            cam: 5
+            revision: f1328085d8e3889ae516352797365faf87ee7f39
+            build: 51534162414
+            artifact: festival-integrated-light-r72
+    env:
+      CANDIDATE_SHA: ${{ matrix.revision }}
+    steps:
+      - uses: actions/checkout@v4
+      - uses: actions/setup-node@v4
+        with:
+          node-version: 22
+      - name: Restore and hash-check exact version
+        env:
+          GH_TOKEN: ${{ github.token }}
+        run: |
+          gh run download ${{ matrix.build }} --name ${{ matrix.artifact }} --dir candidate
+          test "$(cat candidate/revision.txt)" = "$CANDIDATE_SHA"
+          node tools/test_integrated_soak_r74.cjs candidate --verify-only --expected-new="$CANDIDATE_SHA" --manifest=tools/qa_release_manifest_r74.json
+      - name: Capture earlier peony, later comet and falling trails
+        run: |
+          browser="$(command -v google-chrome || command -v chromium)"
+          test -n "$browser"
+          node tools/test_firework_visibility_r77.cjs candidate --mode=sky --sky-cam=${{ matrix.cam }} --software --backend=webgl2 --width=960 --chrome="$browser" --expected-new="$CANDIDATE_SHA" --manifest=tools/qa_release_manifest_r74.json --out=evidence
+      - uses: actions/upload-artifact@v4
+        if: always()
+        with:
+          name: r77-fireworks-${{ matrix.id }}
+          path: evidence/
+          if-no-files-found: warn
+          retention-days: 7
